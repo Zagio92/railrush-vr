@@ -111,7 +111,7 @@ namespace RailRush.Track
             switch (piece.type)
             {
                 case PieceType.Curve:
-                    return Layout.Radius(piece.radiusIndex) * Mathf.Abs(piece.angleDeg) * Mathf.Deg2Rad;
+                    return Layout.RadiusOf(piece) * Mathf.Abs(piece.angleDeg) * Mathf.Deg2Rad;
                 default:
                     return Mathf.Max(0.001f, piece.length);
             }
@@ -128,7 +128,7 @@ namespace RailRush.Track
             float yaw0 = pieceStartYaw[i];
             if (piece.type == PieceType.Curve)
             {
-                float r = Layout.Radius(piece.radiusIndex);
+                float r = Layout.RadiusOf(piece);
                 float side = Mathf.Sign(piece.angleDeg); // +1 izquierda, -1 derecha
                 float thetaDeg = t / r * Mathf.Rad2Deg;
                 Vector3 center = p0 - side * r * Right(yaw0);
@@ -168,7 +168,7 @@ namespace RailRush.Track
             if (piece.type == PieceType.Curve)
             {
                 float side = Mathf.Sign(piece.angleDeg);
-                curvature = side / Layout.Radius(piece.radiusIndex);
+                curvature = side / Layout.RadiusOf(piece);
                 // El peralte entra y sale suavemente en el primer y último 20 % de la curva.
                 float w = Mathf.Clamp01(Mathf.Min(u, 1f - u) / 0.2f);
                 bank = piece.bankDeg * Smooth(w);

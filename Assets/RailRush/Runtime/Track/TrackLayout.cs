@@ -30,6 +30,9 @@ namespace RailRush.Track
         /// <summary>Desplazamiento lateral (positivo = derecha) del carril indicado.</summary>
         public float LaneOffset(int lane) => (lane == 0 ? -0.5f : 0.5f) * laneSpacing;
 
+        /// <summary>Radio de la línea central de una curva: el libre si lo tiene, si no el estándar 1-4.</summary>
+        public float RadiusOf(TrackPiece piece) => piece.radius > 0f ? piece.radius : Radius(piece.radiusIndex);
+
         public float Radius(int radiusIndex)
         {
             int i = Mathf.Clamp(radiusIndex, 1, curveRadii.Length) - 1;

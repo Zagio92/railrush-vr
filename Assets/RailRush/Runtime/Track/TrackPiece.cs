@@ -28,6 +28,9 @@ namespace RailRush.Track
         [Tooltip("Radio de curva 1 a 4 (ver TrackLayout.curveRadii).")]
         [Range(1, 4)] public int radiusIndex;
 
+        [Tooltip("Radio libre en metros. Si es mayor que 0 se usa en lugar de radiusIndex (circuitos calcados de trazados reales).")]
+        public float radius;
+
         [Tooltip("Ángulo de la curva en grados. Positivo = izquierda, negativo = derecha.")]
         public float angleDeg;
 
@@ -45,6 +48,10 @@ namespace RailRush.Track
 
         public static TrackPiece Curve(int radiusIndex, float angleDeg, string label = null, float bankDeg = 0f) =>
             new TrackPiece { type = PieceType.Curve, radiusIndex = radiusIndex, angleDeg = angleDeg, label = label, bankDeg = bankDeg };
+
+        /// <summary>Curva con radio libre (metros), para calcar trazados reales.</summary>
+        public static TrackPiece Arc(float radius, float angleDeg, string label = null, float bankDeg = 0f) =>
+            new TrackPiece { type = PieceType.Curve, radius = radius, radiusIndex = 1, angleDeg = angleDeg, label = label, bankDeg = bankDeg };
 
         public static TrackPiece LaneChange(float length, string label = null) =>
             new TrackPiece { type = PieceType.LaneChange, length = length, label = label };

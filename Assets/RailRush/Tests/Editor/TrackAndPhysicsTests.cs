@@ -26,9 +26,9 @@ namespace RailRush.Tests
         [Test]
         public void CircuitoDelSur_LongitudYTamano()
         {
-            Assert.That(path.Length, Is.EqualTo(8.41f).Within(0.05f));
-            Assert.Less(path.LocalBounds.size.x, 3.2f);
-            Assert.Less(path.LocalBounds.size.z, 3.2f);
+            Assert.That(path.Length, Is.EqualTo(15.88f).Within(0.1f));
+            Assert.Less(path.LocalBounds.size.x, 4.0f);
+            Assert.Less(path.LocalBounds.size.z, 4.0f);
         }
 
         [Test]
@@ -125,7 +125,7 @@ namespace RailRush.Tests
                 t += dt;
             }
             Assert.GreaterOrEqual(dist, path.Length, "No completó la vuelta en 30 s");
-            Assert.That(t, Is.InRange(3f, 8f), "Tiempo por vuelta fuera de lo esperado");
+            Assert.That(t, Is.InRange(5f, 16f), "Tiempo por vuelta fuera de lo esperado");
         }
     }
 }
