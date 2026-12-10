@@ -68,6 +68,13 @@ Con la escena *Prototipo* abierta pulsa **Play**. Verás la sala, la mesa y la p
 | Q / E | Cambiar de lado de la mesa |
 | Re Pág / Av Pág | Subir o bajar la mesa |
 | Intro | Reiniciar la carrera |
+| Botón derecho del ratón + mover ratón | Mirar alrededor (cámara libre) |
+| Botón derecho + W A S D | Moverse por la sala (Q / E bajan y suben; Mayús = más rápido) |
+| Rueda del ratón | Acercar o alejar |
+| Botón central + mover ratón | Desplazar la vista |
+| V | Volver a la vista fija junto a la mesa |
+
+Mientras tengas el botón derecho pulsado, la W mueve la cámara y no acelera: acelera con Espacio.
 
 Un mando de Xbox o PlayStation también vale: gatillo derecho para acelerar, A / X para recolocar,
 Y / Triángulo para el cambio de carril y Start para reiniciar.

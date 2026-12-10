@@ -18,6 +18,8 @@ namespace RailRush.Player
     /// Controles: joystick derecho izquierda/derecha = cambiar de lado de la mesa,
     /// cualquier joystick arriba/abajo = subir o bajar la mesa, clic del joystick derecho = recentrar.
     /// En el editor: Q / E cambian de lado y las teclas Re Pág / Av Pág suben y bajan la mesa.
+    /// Cámara libre en el editor: botón derecho + ratón para mirar, botón derecho + WASD/QE para volar
+    /// (Mayús = rápido), rueda para acercar, botón central para desplazar y V para volver a la vista fija.
     /// </summary>
     public class PlayerRig : MonoBehaviour
     {
@@ -155,28 +157,106 @@ namespace RailRush.Player
             if (r.stickClickDown || l.stickClickDown) ApplySpot();
         }
 
+        // Cámara libre en el editor (sin visor).
+        bool freeCam;
+        Vector3 freePos;
+        float freeYaw, freePitch;
+
         void HandleDesktopControls()
         {
             int dir = 0;
             float height = 0f;
+            bool look = false, pan = false, fast = false;
+            Vector2 mouse = Vector2.zero;
+            float scroll = 0f;
+            Vector3 move = Vector3.zero;
 #if ENABLE_INPUT_SYSTEM
             var kb = Keyboard.current;
+            var ms = Mouse.current;
+            if (ms != null)
+            {
+                look = ms.rightButton.isPressed;
+                pan = ms.middleButton.isPressed;
+                mouse = ms.delta.ReadValue() * 0.1f;
+                scroll = ms.scroll.ReadValue().y;
+            }
             if (kb != null)
             {
-                if (kb.qKey.wasPressedThisFrame) dir = -1;
-                if (kb.eKey.wasPressedThisFrame) dir = 1;
+                fast = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
+                if (look)
+                {
+                    // Con el botón derecho pulsado, WASD/QE vuelan (como en la vista de escena de Unity).
+                    if (kb.wKey.isPressed) move.z += 1f;
+                    if (kb.sKey.isPressed) move.z -= 1f;
+                    if (kb.dKey.isPressed) move.x += 1f;
+                    if (kb.aKey.isPressed) move.x -= 1f;
+                    if (kb.eKey.isPressed) move.y += 1f;
+                    if (kb.qKey.isPressed) move.y -= 1f;
+                }
+                else
+                {
+                    if (kb.qKey.wasPressedThisFrame) dir = -1;
+                    if (kb.eKey.wasPressedThisFrame) dir = 1;
+                }
+                if (kb.vKey.wasPressedThisFrame) { freeCam = false; ApplySpot(); }
                 if (kb.pageUpKey.isPressed) height = 1f;
                 if (kb.pageDownKey.isPressed) height = -1f;
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER
-            if (UnityEngine.Input.GetKeyDown(KeyCode.Q)) dir = -1;
-            if (UnityEngine.Input.GetKeyDown(KeyCode.E)) dir = 1;
+            look = UnityEngine.Input.GetMouseButton(1);
+            pan = UnityEngine.Input.GetMouseButton(2);
+            mouse = new Vector2(UnityEngine.Input.GetAxis("Mouse X"), UnityEngine.Input.GetAxis("Mouse Y")) * 2f;
+            scroll = UnityEngine.Input.mouseScrollDelta.y;
+            fast = UnityEngine.Input.GetKey(KeyCode.LeftShift);
+            if (look)
+            {
+                if (UnityEngine.Input.GetKey(KeyCode.W)) move.z += 1f;
+                if (UnityEngine.Input.GetKey(KeyCode.S)) move.z -= 1f;
+                if (UnityEngine.Input.GetKey(KeyCode.D)) move.x += 1f;
+                if (UnityEngine.Input.GetKey(KeyCode.A)) move.x -= 1f;
+                if (UnityEngine.Input.GetKey(KeyCode.E)) move.y += 1f;
+                if (UnityEngine.Input.GetKey(KeyCode.Q)) move.y -= 1f;
+            }
+            else
+            {
+                if (UnityEngine.Input.GetKeyDown(KeyCode.Q)) dir = -1;
+                if (UnityEngine.Input.GetKeyDown(KeyCode.E)) dir = 1;
+            }
+            if (UnityEngine.Input.GetKeyDown(KeyCode.V)) { freeCam = false; ApplySpot(); }
             if (UnityEngine.Input.GetKey(KeyCode.PageUp)) height = 1f;
             if (UnityEngine.Input.GetKey(KeyCode.PageDown)) height = -1f;
 #endif
             if (dir != 0) CycleSpot(dir);
             if (height != 0f) area.AdjustHeight(height * 0.25f * Time.unscaledDeltaTime);
-            ApplyDesktopCamera();
+
+            bool wantsFree = look || pan || Mathf.Abs(scroll) > 0.01f;
+            if (wantsFree && !freeCam)
+            {
+                // Empezar la cámara libre desde donde está ahora la vista fija.
+                freeCam = true;
+                freePos = Head.position;
+                var e = Head.rotation.eulerAngles;
+                freeYaw = e.y;
+                freePitch = e.x > 180f ? e.x - 360f : e.x;
+            }
+            if (!freeCam)
+            {
+                ApplyDesktopCamera();
+                return;
+            }
+
+            float dt = Time.unscaledDeltaTime;
+            if (look)
+            {
+                freeYaw += mouse.x * 1.5f;
+                freePitch = Mathf.Clamp(freePitch - mouse.y * 1.5f, -89f, 89f);
+            }
+            var rot = Quaternion.Euler(freePitch, freeYaw, 0f);
+            float speed = fast ? 3f : 1f;
+            if (pan) freePos -= (rot * new Vector3(mouse.x, mouse.y, 0f)) * 0.01f;
+            if (Mathf.Abs(scroll) > 0.01f) freePos += rot * Vector3.forward * Mathf.Sign(scroll) * 0.15f * speed;
+            freePos += (rot * new Vector3(move.x, 0f, move.z) + Vector3.up * move.y) * speed * dt;
+            Head.SetPositionAndRotation(freePos, rot);
         }
 
         public void CycleSpot(int dir)
@@ -184,6 +264,7 @@ namespace RailRush.Player
             int n = area.ViewSpots.Count;
             if (n == 0) return;
             spotIndex = ((spotIndex + dir) % n + n) % n;
+            freeCam = false;
             ApplySpot();
         }
 

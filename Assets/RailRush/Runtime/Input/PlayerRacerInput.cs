@@ -72,7 +72,9 @@ namespace RailRush.Input
             var kb = Keyboard.current;
             if (kb != null)
             {
-                accel = kb.spaceKey.isPressed || kb.upArrowKey.isPressed || kb.wKey.isPressed;
+                // Con el botón derecho del ratón pulsado, W mueve la cámara libre en vez de acelerar.
+                bool flying = Mouse.current != null && Mouse.current.rightButton.isPressed;
+                accel = kb.spaceKey.isPressed || kb.upArrowKey.isPressed || (kb.wKey.isPressed && !flying);
                 half = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
                 reset |= kb.rKey.wasPressedThisFrame;
                 lane |= kb.lKey.wasPressedThisFrame;
@@ -85,7 +87,7 @@ namespace RailRush.Input
                 lane |= gp.buttonNorth.wasPressedThisFrame;
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER
-            accel = UnityEngine.Input.GetKey(KeyCode.Space) || UnityEngine.Input.GetKey(KeyCode.UpArrow) || UnityEngine.Input.GetKey(KeyCode.W);
+            accel = UnityEngine.Input.GetKey(KeyCode.Space) || UnityEngine.Input.GetKey(KeyCode.UpArrow) || (UnityEngine.Input.GetKey(KeyCode.W) && !UnityEngine.Input.GetMouseButton(1));
             half = UnityEngine.Input.GetKey(KeyCode.LeftShift) || UnityEngine.Input.GetKey(KeyCode.RightShift);
             reset |= UnityEngine.Input.GetKeyDown(KeyCode.R);
             lane |= UnityEngine.Input.GetKeyDown(KeyCode.L);
