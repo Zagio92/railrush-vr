@@ -46,7 +46,7 @@ namespace RailRush.Core
         [Range(0.5f, 1.1f)] public float aiSkill = 0.9f;
         [Tooltip("Probabilidad de que la IA entre pasada en cada curva (derrape o salida de pista).")]
         [Range(0f, 0.5f)] public float aiMistakeChance = 0.07f;
-        public CarModelChoice rivalModel = CarModelChoice.GT;
+        public CarModelChoice rivalModel = CarModelChoice.Saeta;
         public CarSpec rivalCar = new CarSpec
         {
             displayName = "Rival",
@@ -150,9 +150,11 @@ namespace RailRush.Core
             sessionObjects.Add(Race.gameObject);
 
             var playerInput = new PlayerRacerInput(throttleCurve);
+            car = CarCatalog.Valid(car, CarModelChoice.BestiaV8);
             CarCatalog.Apply(playerCar, car);
             // El rival lleva otro coche distinto al del jugador.
-            var rivalChoice = rivalModel != car ? rivalModel : (car == CarModelChoice.GT ? CarModelChoice.Turismo : CarModelChoice.GT);
+            var rivalChoice = CarCatalog.Valid(rivalModel, CarModelChoice.Saeta);
+            if (rivalChoice == car) rivalChoice = car == CarModelChoice.Saeta ? CarModelChoice.BestiaV8 : CarModelChoice.Saeta;
             CarCatalog.Apply(rivalCar, rivalChoice);
             var playerCarObj = CreateCar("Coche jugador", trackRoot, playerLane, playerCar, playerInput);
             playerCarObj.gameObject.AddComponent<CarFeedback>().playerInput = playerInput;

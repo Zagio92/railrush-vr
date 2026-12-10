@@ -37,7 +37,7 @@ Assets/RailRush/
 └── Resources/RailRush/         portada, materiales base y modelos de coche
 
 Tools/
-├── car_model/                  generate_gt.py / generate_tc.py generan coches; import_glb.py importa un .glb
+├── car_model/                  import_glb.py importa un .glb con atlas; import_glb_scene.py importa un .glb de muchas piezas (reduce polígonos, separa ruedas y luces)
 └── track_trace/trace_track.py  calca un circuito desde una imagen del trazado y escribe las piezas
 ```
 

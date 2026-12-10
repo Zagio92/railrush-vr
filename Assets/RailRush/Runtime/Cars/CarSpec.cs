@@ -17,9 +17,9 @@ namespace RailRush.Cars
     [Serializable]
     public class CarSpec
     {
-        public string displayName = "Prototipo GT";
+        public string displayName = "Bestia V8";
         [Tooltip("Modelo 3D en Resources/RailRush/Cars (vacío = modelo provisional con primitivas).")]
-        public string model = "gt";
+        public string model = "muscle";
         public Color bodyColor = new Color(0.9f, 0.15f, 0.1f);
         public Color accentColor = new Color(0.95f, 0.95f, 0.95f);
 

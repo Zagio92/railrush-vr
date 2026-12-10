@@ -6,7 +6,7 @@ RailRush VR es un juego de coches de ranura (slot cars) para Meta Quest 3 donde 
 
 ## Estado: primer prototipo jugable
 
-- El **Bestia V8** (modelo .glb importado) como coche principal, con guía y trencillas de cobre; también el **Turismo 25** y el **Prototipo GT**, en el **Circuito del Sur**, calcado del trazado de Jerez (unos 16,4 m por
+- El **Bestia V8** (modelo .glb importado) como coche principal, con guía y trencillas de cobre; y el **Saeta 57** (barchetta de los 50, rival por defecto), los dos con faros y pilotos, en el **Circuito del Sur**, calcado del trazado de Jerez (unos 16,4 m por
   vuelta), con rampa en la recta de atrás.
 - **Ambientación de maqueta**: césped, escapatorias de grava, guardarraíles, tribuna, boxes, vallas
   publicitarias y bosquecillos de coníferas, generados alrededor del trazado.

@@ -49,7 +49,11 @@ namespace RailRush.Cars
                 case "number": return MaterialLibrary.Lit(new Color(0.04f, 0.04f, 0.05f), 0.6f);
                 case "sponsor": return MaterialLibrary.Lit(new Color(0.12f, 0.37f, 0.84f), 0.7f);
                 case "tire": return MaterialLibrary.Lit(new Color(0.035f, 0.035f, 0.035f), 0.15f);
-                default: return MaterialLibrary.Lit(new Color(0.05f, 0.05f, 0.06f), 0.3f); // dark
+                default:
+                    // Color fijo del modelo importado: "rgb:RRGGBB".
+                    if (name != null && name.StartsWith("rgb:") && ColorUtility.TryParseHtmlString("#" + name.Substring(4), out var c))
+                        return MaterialLibrary.Lit(c, 0.55f);
+                    return MaterialLibrary.Lit(new Color(0.05f, 0.05f, 0.06f), 0.3f); // dark
             }
         }
 
@@ -101,7 +105,10 @@ namespace RailRush.Cars
             }
             wheels = list.ToArray();
 
-            BuildLights(bodyShell, body.mesh.bounds, k);
+            // Si el modelo trae sus propios faros y pilotos (submallas lightFront / lightRear), se usan ésos;
+            // si no, se añaden unos pegados al morro y a la cola.
+            if (!UseModelLights(bodyShell.GetComponent<MeshRenderer>(), body.materialNames))
+                BuildLights(bodyShell, body.mesh.bounds, k);
 
             float top = body.mesh.bounds.max.y;
             var ind = MaterialLibrary.Primitive(PrimitiveType.Sphere, root, new Vector3(0f, top * k + 0.02f, -data.guideZ * k), Vector3.one * 0.012f, MaterialLibrary.Unlit(new Color(1f, 0.8f, 0.1f)), "IndicadorCarril");
@@ -178,11 +185,7 @@ namespace RailRush.Cars
         /// <summary>Faros y pilotos pegados al morro y a la cola del modelo (en unidades del modelo, escala k).</summary>
         void BuildLights(Transform shell, Bounds b, float k)
         {
-            headOn = MaterialLibrary.Unlit(new Color(1f, 0.97f, 0.82f));
-            headOff = MaterialLibrary.Lit(new Color(0.55f, 0.55f, 0.5f), 0.9f);
-            tailOn = MaterialLibrary.Unlit(new Color(0.85f, 0.05f, 0.03f));
-            tailBrake = MaterialLibrary.Unlit(new Color(1f, 0.25f, 0.18f));
-            tailOff = MaterialLibrary.Lit(new Color(0.25f, 0.03f, 0.03f), 0.8f);
+            EnsureLightMaterials();
 
             float inv = 1f / Mathf.Max(1e-5f, k);
             float len = b.size.z, w = b.size.x, h = b.size.y;
@@ -204,6 +207,37 @@ namespace RailRush.Cars
             }
         }
 
+        // Luces que son submallas del propio modelo.
+        MeshRenderer modelLightRenderer;
+        int[] modelHeadSlots = new int[0], modelTailSlots = new int[0];
+
+        bool UseModelLights(MeshRenderer r, string[] names)
+        {
+            var head = new System.Collections.Generic.List<int>();
+            var tail = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < names.Length; i++)
+            {
+                if (names[i] == "lightFront") head.Add(i);
+                else if (names[i] == "lightRear") tail.Add(i);
+            }
+            if (head.Count == 0 || tail.Count == 0) return false;
+            EnsureLightMaterials();
+            modelLightRenderer = r;
+            modelHeadSlots = head.ToArray();
+            modelTailSlots = tail.ToArray();
+            return true;
+        }
+
+        void EnsureLightMaterials()
+        {
+            if (headOn != null) return;
+            headOn = MaterialLibrary.Unlit(new Color(1f, 0.97f, 0.82f));
+            headOff = MaterialLibrary.Lit(new Color(0.55f, 0.55f, 0.5f), 0.9f);
+            tailOn = MaterialLibrary.Unlit(new Color(0.85f, 0.05f, 0.03f));
+            tailBrake = MaterialLibrary.Unlit(new Color(1f, 0.25f, 0.18f));
+            tailOff = MaterialLibrary.Lit(new Color(0.25f, 0.03f, 0.03f), 0.8f);
+        }
+
         void UpdateLights(SlotCar car)
         {
             // 0 = apagadas (fuera de la ranura, sin corriente), 1 = encendidas, 2 = frenando.
@@ -212,6 +246,13 @@ namespace RailRush.Cars
             lightState = state;
             foreach (var r in headLights) r.sharedMaterial = state == 0 ? headOff : headOn;
             foreach (var r in tailLights) r.sharedMaterial = state == 0 ? tailOff : state == 2 ? tailBrake : tailOn;
+            if (modelLightRenderer != null)
+            {
+                var mats = modelLightRenderer.sharedMaterials;
+                foreach (int i in modelHeadSlots) mats[i] = state == 0 ? headOff : headOn;
+                foreach (int i in modelTailSlots) mats[i] = state == 0 ? tailOff : state == 2 ? tailBrake : tailOn;
+                modelLightRenderer.sharedMaterials = mats;
+            }
         }
 
         /// <summary>
