@@ -30,7 +30,7 @@ namespace RailRush.Modes
 
         void BuildInternal(Vector2 trackSize, float tableHeight)
         {
-            const float margin = 0.22f;
+            const float margin = 0.3f; // hueco para tribuna, boxes y árboles
             Vector2 table = trackSize + Vector2.one * margin * 2f;
             SurfaceSize = table;
             float roomW = Mathf.Max(7f, table.x + 4.5f);
@@ -42,7 +42,7 @@ namespace RailRush.Modes
             var ceilMat = MaterialLibrary.Lit(new Color(0.12f, 0.12f, 0.14f), 0.1f);
             var rugMat = MaterialLibrary.Lit(new Color(0.12f, 0.16f, 0.3f), 0.05f);
             var woodMat = MaterialLibrary.Lit(new Color(0.42f, 0.27f, 0.16f), 0.45f);
-            var feltMat = MaterialLibrary.Lit(new Color(0.12f, 0.36f, 0.2f), 0.05f);
+            var feltMat = MaterialLibrary.LitTextured(RailRush.Track.TrackScenery.GrassTexture(Mathf.Max(6, Mathf.RoundToInt(table.x / 0.3f))), 0.05f);
             var lampMat = MaterialLibrary.Unlit(new Color(1f, 0.95f, 0.85f));
 
             // Suelo con colisionador (por si un coche sale volando de la mesa).

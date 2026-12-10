@@ -32,6 +32,9 @@ namespace RailRush.Core
         [Tooltip("Carril de salida del jugador: 0 = izquierdo, 1 = derecho.")]
         [Range(0, 1)] public int playerLane = 1;
 
+        [Tooltip("Árboles, grava, tribuna, boxes y vallas alrededor del circuito.")]
+        public bool scenery = true;
+
         [Header("Rival IA (experimental)")]
         public bool aiRival = false;
         [Range(0.5f, 1.1f)] public float aiSkill = 0.9f;
@@ -76,6 +79,14 @@ namespace RailRush.Core
             var mr = meshGo.AddComponent<MeshRenderer>();
             mr.sharedMaterials = TrackMeshBuilder.Materials();
             var lights = StartLights.Build(trackRoot, Path);
+
+            // Decorado de maqueta (césped, grava, guardarraíles, tribuna, boxes, vallas y árboles).
+            if (scenery)
+            {
+                var free = Area.SurfaceSize / scale;
+                var areaRect = new Rect(bounds.center.x - free.x * 0.5f, bounds.center.z - free.y * 0.5f, free.x, free.y);
+                TrackScenery.Build(trackRoot, Path, areaRect);
+            }
 
             // 3) Carrera y coches.
             Race = new GameObject("Carrera").AddComponent<RaceController>();
