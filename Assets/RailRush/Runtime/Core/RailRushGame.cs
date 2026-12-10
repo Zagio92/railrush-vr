@@ -104,6 +104,18 @@ namespace RailRush.Core
             // 3) Jugador en el lado de la mesa más cercano a la línea de meta.
             Rig = PlayerRig.Build(Area, NearestSpot(trackRoot.TransformPoint(Path.Evaluate(0f).position)));
 
+            // Tablón de tiempos en el suelo, al otro lado de la mesa, mirando al jugador.
+            {
+                int start = NearestSpot(trackRoot.TransformPoint(Path.Evaluate(0f).position));
+                var spots = Area.ViewSpots;
+                var root = Area.Surface.root;
+                var far = root.TransformPoint(spots[(start + 2) % spots.Count].floorPosition);
+                var near = root.TransformPoint(spots[start].floorPosition);
+                var toPlayer = near - far;
+                toPlayer.y = 0f;
+                Board = TimingBoard.Build(far - toPlayer.normalized * 0.15f, toPlayer, Area.Surface.position.y + 0.85f, layout.trackId);
+            }
+
             // 4) Menú principal (o carrera directa si se desactiva en el Inspector).
             if (showMenu)
             {
@@ -124,6 +136,7 @@ namespace RailRush.Core
         readonly List<GameObject> sessionObjects = new List<GameObject>();
 
         public MainMenu Menu { get; private set; }
+        public TimingBoard Board { get; private set; }
 
         /// <summary>Monta una carrera: coches, marcador y semáforo. Se llama desde el menú.</summary>
         public void StartSession(bool withAI, CarModelChoice car, int lapCount)
@@ -163,6 +176,7 @@ namespace RailRush.Core
                 if (go != null && go.TryGetComponent<SlotCar>(out var sc)) collisions.Add(sc);
 
             sessionObjects.Add(RaceHud.Build(Race, Rig, Area).gameObject);
+            if (Board != null) Board.SetRace(Race);
             Race.StartRace();
         }
 
@@ -173,6 +187,7 @@ namespace RailRush.Core
                 if (go != null) Destroy(go);
             sessionObjects.Clear();
             Race = null;
+            if (Board != null) Board.SetRace(null);
             Time.timeScale = 1f;
             Time.fixedDeltaTime = 1f / 72f;
         }
