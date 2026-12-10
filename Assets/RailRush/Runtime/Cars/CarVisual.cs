@@ -37,6 +37,9 @@ namespace RailRush.Cars
                 case "lightRear": return MaterialLibrary.Unlit(new Color(1f, 0.12f, 0.06f));
                 case "chrome": return MaterialLibrary.Lit(new Color(0.78f, 0.78f, 0.8f), 0.85f, 0.9f);
                 case "darkRim": return MaterialLibrary.Lit(new Color(0.08f, 0.08f, 0.09f), 0.4f, 0.3f);
+                case "white": return MaterialLibrary.Lit(new Color(0.95f, 0.95f, 0.93f), 0.78f, 0.1f);
+                case "number": return MaterialLibrary.Lit(new Color(0.04f, 0.04f, 0.05f), 0.6f);
+                case "sponsor": return MaterialLibrary.Lit(new Color(0.12f, 0.37f, 0.84f), 0.7f);
                 case "tire": return MaterialLibrary.Lit(new Color(0.035f, 0.035f, 0.035f), 0.15f);
                 default: return MaterialLibrary.Lit(new Color(0.05f, 0.05f, 0.06f), 0.3f); // dark
             }

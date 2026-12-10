@@ -28,6 +28,8 @@ namespace RailRush.Core
 
         [Header("Coche del jugador")]
         public ThrottleCurve throttleCurve = ThrottleCurve.Lineal;
+        [Tooltip("Coche del jugador (modelo, colores y medidas). La física se ajusta en Player Car.")]
+        public CarModelChoice playerModel = CarModelChoice.Turismo;
         public CarSpec playerCar = new CarSpec();
         [Tooltip("Carril de salida del jugador: 0 = izquierdo, 1 = derecho.")]
         [Range(0, 1)] public int playerLane = 1;
@@ -38,6 +40,7 @@ namespace RailRush.Core
         [Header("Rival IA (experimental)")]
         public bool aiRival = false;
         [Range(0.5f, 1.1f)] public float aiSkill = 0.9f;
+        public CarModelChoice rivalModel = CarModelChoice.GT;
         public CarSpec rivalCar = new CarSpec
         {
             displayName = "Rival",
@@ -94,6 +97,8 @@ namespace RailRush.Core
             Race.Setup(lights, laps);
 
             var playerInput = new PlayerRacerInput(throttleCurve);
+            CarCatalog.Apply(playerCar, playerModel);
+            CarCatalog.Apply(rivalCar, rivalModel);
             var playerCarObj = CreateCar("Coche jugador", trackRoot, playerLane, playerCar, playerInput);
             playerCarObj.gameObject.AddComponent<CarFeedback>().playerInput = playerInput;
             Race.AddRacer("Tú", playerCarObj, playerInput, true, playerLane);

@@ -6,7 +6,7 @@ RailRush VR es un juego de coches de ranura (slot cars) para Meta Quest 3 donde 
 
 ## Estado: primer prototipo jugable
 
-- Un **GT** con modelo 3D propio en el **Circuito del Sur**, calcado del trazado de Jerez (unos 16,4 m por
+- El **Turismo 25** (turismo de los 80 inventado, amarillo con dorsal 25) como coche principal y el **Prototipo GT** para el rival, en el **Circuito del Sur**, calcado del trazado de Jerez (unos 16,4 m por
   vuelta), con rampa en la recta de atrás.
 - **Ambientación de maqueta**: césped, escapatorias de grava, guardarraíles, tribuna, boxes, vallas
   publicitarias y bosquecillos de coníferas, generados alrededor del trazado.
