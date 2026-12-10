@@ -109,7 +109,7 @@ Lo más útil para ajustar el juego:
    y la vibración avisan con tiempo? ¿El margen de derrape (15 %) es demasiado corto o largo?
 2. **El gatillo.** ¿Es demasiado sensible? En el objeto *RailRush* de la escena, en el Inspector,
    prueba *Throttle Curve* = *Suave* o *Agresiva*.
-3. **Velocidad y escala.** Una vuelta ronda los 4 segundos con buena conducción. ¿Se siente como un Scalextric?
+3. **Velocidad y escala.** Una vuelta al Circuito del Sur ronda los 8 o 9 segundos con buena conducción. ¿Se siente como un Scalextric?
    ¿Los coches se ven bien de tamaño?
 4. **Comodidad.** ¿Marea algo? ¿El marcador molesta donde está?
 5. **Rendimiento.** Si notas tirones, dímelo (o mira el FPS con el OVR Metrics Tool).
@@ -134,4 +134,5 @@ que las curvas a fondo sacan el coche y que una vuelta prudente se completa sin 
   puedes limpiar la consola e ignorarlo. Lo revisaremos al montar la realidad mixta.
 - **Rival IA:** hay un rival de prueba que se activa marcando *Ai Rival* en el Inspector. Todavía no hay choques
   entre coches, así que en el cambio de carril se pueden atravesar.
+- **Ambientación:** se puede quitar desmarcando *Scenery* en el componente *RailRush Game* (útil para comparar rendimiento).
 - **Realidad mixta:** aún no está; si eliges ese modo, el juego usa el inmersivo y lo avisa en la consola.

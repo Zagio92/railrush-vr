@@ -6,15 +6,19 @@ RailRush VR es un juego de coches de ranura (slot cars) para Meta Quest 3 donde 
 
 ## Estado: primer prototipo jugable
 
-- Un coche en el **Circuito del Sur**, un trazado inspirado en Jerez con 13 curvas, recta larga con rampa,
-  horquillas y curvas peraltadas.
+- Un **GT** con modelo 3D propio en el **Circuito del Sur**, calcado del trazado de Jerez (unos 15,9 m por
+  vuelta), con rampa en la recta de atrás.
+- **Ambientación de maqueta**: césped, escapatorias de grava, guardarraíles, tribuna, boxes, vallas
+  publicitarias y bosquecillos de coníferas, generados alrededor del trazado.
 - **Gatillo analógico** como acelerador; soltarlo frena, como el mando de un Scalextric.
 - **Derrape y salida de pista**: si entras demasiado rápido la cola se abre, y si te pasas sale volando
   (con cámara lenta breve) y el comisario lo devuelve a la pista.
 - **Cambio de carril** con B / Y en la pieza de cambio de la recta de meta.
 - **Modo inmersivo**: una sala de juegos virtual con una mesa de slot; puedes cambiar de lado de la mesa
   y ajustar su altura.
-- Semáforo de salida, vueltas, tiempos, vuelta rápida guardada, vibración y sonido del motor.
+- Semáforo de salida, vueltas, tiempos, vuelta rápida guardada y vibración.
+- **Sonido sintetizado en tiempo real**: zumbido del motor eléctrico, engranajes, rodadura, chirrido al derrapar,
+  "clac" en las uniones de la pista y golpes de plástico al salirse.
 - Rival IA experimental (desactivado por defecto).
 
 La **realidad mixta** (pista sobre tu mesa real) es el siguiente paso.

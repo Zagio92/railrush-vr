@@ -9,16 +9,19 @@ Assets/RailRush/
 ├── Runtime/                    (ensamblado RailRush.Runtime)
 │   ├── Core/RailRushGame.cs    punto de entrada: monta sala, pista, coches, jugador y carrera
 │   ├── Track/                  pista modular
-│   │   ├── TrackPiece.cs       una pieza: recta, curva (radio 1-4, ángulo), cambio de carril; peralte y rampa
+│   │   ├── TrackPiece.cs       una pieza: recta, curva (radio 1-4 o libre, ángulo), cambio de carril; peralte y rampa
 │   │   ├── TrackLayout.cs      un circuito = lista de piezas (ScriptableObject, se puede crear como asset)
 │   │   ├── TrackLibrary.cs     circuitos incluidos: "Circuito del Sur" (inspirado en Jerez)
 │   │   ├── TrackPath.cs        geometría calculada: posición, orientación y curvatura en cada punto
-│   │   └── TrackMeshBuilder.cs malla de la pista (asfalto, ranuras, pianos, línea de meta)
+│   │   ├── TrackMeshBuilder.cs malla de la pista (asfalto, ranuras, pianos, línea de meta)
+│   │   └── TrackScenery.cs     ambientación: césped, grava, guardarraíles, tribuna, boxes, vallas, árboles
 │   ├── Cars/
 │   │   ├── CarSpec.cs          parámetros del coche + física pura (SlotCarPhysics)
 │   │   ├── SlotCar.cs          el coche: carril, derrape, salida de pista, recolocación
-│   │   ├── CarVisual.cs        modelo provisional hecho con primitivas
-│   │   └── CarFeedback.cs      sonido del motor y vibración del mando
+│   │   ├── CarVisual.cs        monta el modelo 3D (Resources/RailRush/Cars) y las ruedas
+│   │   ├── CarModelLibrary.cs  carga los modelos de coche generados (JSON)
+│   │   ├── SlotCarSynth.cs     sintetizador del sonido del coche (motor, rodadura, derrape, uniones)
+│   │   └── CarFeedback.cs      conecta coche, sonido y vibración del mando
 │   ├── Input/
 │   │   ├── IRacerInput.cs      lo que un piloto pide al coche (gatillo, cambio de carril, recolocar)
 │   │   ├── PlayerRacerInput.cs jugador: mandos de Quest, teclado o mando de consola
@@ -31,7 +34,11 @@ Assets/RailRush/
 │   └── Util/                   materiales y sonidos generados por código
 ├── Editor/                     menú "RailRush" que configura URP y crea la escena
 ├── Tests/Editor/               pruebas de pista y física
-└── Resources/RailRush/         portada del juego y materiales base
+└── Resources/RailRush/         portada, materiales base y modelos de coche
+
+Tools/
+├── car_model/generate_gt.py    genera el modelo del GT (Python)
+└── track_trace/trace_track.py  calca un circuito desde una imagen del trazado y escribe las piezas
 ```
 
 ## Decisiones
@@ -52,7 +59,7 @@ Assets/RailRush/
   sobre OpenXR. El SDK de Meta se instala ya (para el Project Setup Tool, passthrough y MRUK) y se usará
   en el modo de realidad mixta.
 - **Sin TextMeshPro ni assets externos.** El marcador usa uGUI con la fuente integrada, y los sonidos
-  se generan por código. Todo se puede sustituir por arte definitivo más adelante.
+  se sintetizan por código. Todo se puede sustituir por arte definitivo más adelante.
 
 ## Siguientes pasos propuestos
 
@@ -62,5 +69,6 @@ Assets/RailRush/
 2. **Rival IA de verdad:** choques entre coches en el cambio de carril, perfiles (prudente, agresiva,
    inconsistente) y posiciones en carrera.
 3. **Menú inicial** con la portada, elección de modo, circuito y coche.
-4. **Coches con modelo 3D** y sonidos grabados.
-5. **Más piezas y circuitos**, y después el editor de pistas.
+4. **Más coches** (un modelo por categoría) y ajuste fino del sonido.
+5. **Catálogo de piezas** (curvas de 4 radios, cambio en curva, cruce, puente, chicane...), **más circuitos**
+   y después el editor de pistas.
