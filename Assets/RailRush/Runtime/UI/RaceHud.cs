@@ -1,4 +1,3 @@
-using System.Text;
 using RailRush.Cars;
 using RailRush.Modes;
 using RailRush.Player;
@@ -10,7 +9,7 @@ namespace RailRush.UI
 {
     /// <summary>
     /// Marcador flotante sobre el borde de la mesa, delante del jugador (no pegado a la cara,
-    /// por comodidad). Muestra vueltas, tiempos, gatillo y la barra de "tensión" del agarre.
+    /// por comodidad). Muestra mensajes, gatillo y la barra de "tensión" del agarre (vueltas y tiempos van en el tablón).
     /// Usa uGUI en el mundo con la fuente integrada para no depender de TextMeshPro.
     /// </summary>
     public class RaceHud : MonoBehaviour
@@ -19,12 +18,11 @@ namespace RailRush.UI
         PlayerRig rig;
         IPlayArea area;
 
-        Text lapText, timesText, centerText, footerText;
+        Text centerText, footerText;
         RectTransform throttleFill, gripFill;
         Image gripImage;
         string message;
         float messageTimer;
-        readonly StringBuilder sb = new StringBuilder();
 
         const float Width = 1100f, Height = 600f, Scale = 0.00036f;
 
@@ -72,9 +70,7 @@ namespace RailRush.UI
                 if (logoTex == null) raw.uvRect = new Rect(0.24f, 0.42f, 0.52f, 0.36f);
             }
 
-            lapText = NewText("Vueltas", font, 60, TextAnchor.UpperRight, new Vector2(1f, 1f), new Vector2(-30f, -24f), new Vector2(700f, 80f));
-            timesText = NewText("Tiempos", font, 40, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(30f, -170f), new Vector2(500f, 250f));
-            centerText = NewText("Mensaje", font, 60, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(270f, -100f), new Vector2(520f, 150f));
+            centerText = NewText("Mensaje", font, 60, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(-260f, -90f), new Vector2(540f, 160f));
             centerText.color = new Color(1f, 0.702f, 0.102f); // #FFB31A
             footerText = NewText("Ayuda", font, 28, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(30f, 16f), new Vector2(1040f, 80f));
             footerText.color = new Color(0.7f, 0.75f, 0.85f);
@@ -145,16 +141,7 @@ namespace RailRush.UI
             if (p == null) return;
             var car = p.Car;
 
-            lapText.text = race.Phase == RacePhase.Countdown
-                ? $"0 / {race.totalLaps}"
-                : $"Vuelta {Mathf.Min(p.LapsCompleted + 1, race.totalLaps)} / {race.totalLaps}";
-
-            sb.Clear();
-            sb.Append("Actual  ").AppendLine(RaceController.FormatTime(race.Phase == RacePhase.Racing ? p.CurrentLapTime : 0f));
-            sb.Append("Última  ").AppendLine(RaceController.FormatTime(p.LastLapTime));
-            sb.Append("Mejor   ").AppendLine(RaceController.FormatTime(p.BestLapTime));
-            sb.Append("Salidas ").Append(p.Deslots);
-            timesText.text = sb.ToString();
+            // Vueltas, tiempos y salidas se ven en el tablón de tiempos del circuito.
 
             // Barras.
             throttleFill.sizeDelta = new Vector2(360f * car.Throttle, 0f);

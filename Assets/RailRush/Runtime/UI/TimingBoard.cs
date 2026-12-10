@@ -22,14 +22,15 @@ namespace RailRush.UI
         static readonly Color LedOff = new Color(0.16f, 0.17f, 0.18f);
         static readonly Color Header = new Color(0.93f, 0.93f, 0.95f);
 
-        const int Rows = 6;
+        const int Rows = 4;
+        const int Cols = 6;
         const float PanelW = 1000f, PanelH = 620f;   // unidades del canvas
-        const float Scale = 0.001f;                  // 1 unidad = 1 mm → panel de 1,0 × 0,62 m
+        const float Scale = 0.0016f;                 // panel de 1,6 × 1,0 m: legible desde lejos en el visor
 
         RaceController race;
         string trackId;
         Text title, lapInfo;
-        readonly Text[,] cells = new Text[Rows, 5];
+        readonly Text[,] cells = new Text[Rows, Cols];
         readonly List<Racer> order = new List<Racer>();
         readonly StringBuilder sb = new StringBuilder();
         float refresh;
@@ -88,21 +89,22 @@ namespace RailRush.UI
             rt.localRotation = Quaternion.Euler(0f, 180f, 0f);
 
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            title = Cell(rt, font, "RAILRUSH VR", 46, new Vector2(-PanelW * 0.5f + 30f, PanelH * 0.5f - 50f), new Vector2(560f, 60f), LedYellow, TextAnchor.MiddleLeft);
-            lapInfo = Cell(rt, font, "", 46, new Vector2(PanelW * 0.5f - 30f - 380f, PanelH * 0.5f - 50f), new Vector2(380f, 60f), LedGreen, TextAnchor.MiddleRight);
+            title = Cell(rt, font, "RAILRUSH VR", 52, new Vector2(-PanelW * 0.5f + 30f, PanelH * 0.5f - 50f), new Vector2(560f, 60f), LedYellow, TextAnchor.MiddleLeft);
+            lapInfo = Cell(rt, font, "", 52, new Vector2(PanelW * 0.5f - 30f - 380f, PanelH * 0.5f - 50f), new Vector2(380f, 60f), LedGreen, TextAnchor.MiddleRight);
 
             // Columnas: POS · Nº · PILOTO · ÚLTIMA · MEJOR.
-            float[] colX = { 30f, 130f, 230f, 520f, 760f };
-            float[] colW = { 90f, 90f, 280f, 230f, 220f };
-            string[] heads = { "POS", "Nº", "PILOTO", "ÚLTIMA", "MEJOR" };
-            float y0 = PanelH * 0.5f - 120f;
-            for (int c = 0; c < 5; c++)
-                Cell(rt, font, heads[c], 34, new Vector2(-PanelW * 0.5f + colX[c], y0), new Vector2(colW[c], 46f), Header, TextAnchor.MiddleLeft);
+            // Columnas: POS · Nº · PILOTO · SALIDAS · ÚLTIMA · MEJOR.
+            float[] colX = { 25f, 115f, 205f, 425f, 545f, 775f };
+            float[] colW = { 85f, 85f, 215f, 115f, 225f, 215f };
+            string[] heads = { "POS", "Nº", "PILOTO", "SAL.", "ÚLTIMA", "MEJOR" };
+            float y0 = PanelH * 0.5f - 125f;
+            for (int c = 0; c < Cols; c++)
+                Cell(rt, font, heads[c], 38, new Vector2(-PanelW * 0.5f + colX[c], y0), new Vector2(colW[c], 50f), Header, TextAnchor.MiddleLeft);
             for (int r = 0; r < Rows; r++)
             {
-                float y = y0 - 70f - r * 72f;
-                for (int c = 0; c < 5; c++)
-                    cells[r, c] = Cell(rt, font, "", 48, new Vector2(-PanelW * 0.5f + colX[c], y), new Vector2(colW[c], 64f), LedOff, TextAnchor.MiddleLeft);
+                float y = y0 - 92f - r * 100f;
+                for (int c = 0; c < Cols; c++)
+                    cells[r, c] = Cell(rt, font, "", 66, new Vector2(-PanelW * 0.5f + colX[c], y), new Vector2(colW[c], 90f), LedOff, TextAnchor.MiddleLeft);
             }
             Refresh();
         }
@@ -174,15 +176,16 @@ namespace RailRush.UI
                     Set(row, 0, (row + 1).ToString(), row == 0 ? LedGreen : LedRed);
                     Set(row, 1, r.IsPlayer ? "25" : (7 + row * 4).ToString(), LedYellow);
                     Set(row, 2, r.IsPlayer ? "TÚ" : r.Name.ToUpperInvariant(), Header);
-                    Set(row, 3, r.LastLapTime > 0f ? RaceController.FormatTime(r.LastLapTime) : "--", LedGreen);
+                    Set(row, 3, r.Deslots.ToString(), r.Deslots > 0 ? LedRed : LedGreen);
+                    Set(row, 4, r.LastLapTime > 0f ? RaceController.FormatTime(r.LastLapTime) : "--", LedGreen);
                     bool fastest = r.BestLapTime > 0f && Mathf.Approximately(r.BestLapTime, bestOverall);
-                    Set(row, 4, r.BestLapTime > 0f ? RaceController.FormatTime(r.BestLapTime) : "--", fastest ? LedPurple : LedYellow);
+                    Set(row, 5, r.BestLapTime > 0f ? RaceController.FormatTime(r.BestLapTime) : "--", fastest ? LedPurple : LedYellow);
                 }
                 else
                 {
                     // Filas apagadas, como los LED sin datos.
                     Set(row, 0, (row + 1).ToString(), LedOff);
-                    for (int c = 1; c < 5; c++) Set(row, c, c >= 3 ? "0:00.000" : "--", LedOff);
+                    for (int c = 1; c < Cols; c++) Set(row, c, c >= 4 ? "0.000" : "--", LedOff);
                 }
             }
         }

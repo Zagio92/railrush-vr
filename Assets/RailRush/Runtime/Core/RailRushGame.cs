@@ -113,7 +113,7 @@ namespace RailRush.Core
                 var near = root.TransformPoint(spots[start].floorPosition);
                 var toPlayer = near - far;
                 toPlayer.y = 0f;
-                Board = TimingBoard.Build(far - toPlayer.normalized * 0.15f, toPlayer, Area.Surface.position.y + 0.85f, layout.trackId);
+                Board = TimingBoard.Build(far - toPlayer.normalized * 0.15f, toPlayer, Area.Surface.position.y + 1.2f, layout.trackId);
             }
 
             // 4) Menú principal (o carrera directa si se desactiva en el Inspector).
