@@ -89,7 +89,7 @@ namespace RailRush.Race
             // Golpe lateral: en el cruce o por la cola abierta en un derrape.
             float rel = Mathf.Abs(a.Speed - b.Speed) + 0.5f * Mathf.Max(a.Speed, b.Speed) * (a.IsChangingLane || b.IsChangingLane ? 1f : 0.4f);
             SlotCar culprit = a.IsChangingLane ? a : b.IsChangingLane ? b
-                : Mathf.Abs(a.SlideAngle) >= Mathf.Abs(b.SlideAngle) ? a : b;
+                : Mathf.Abs(a.SlipAngle) >= Mathf.Abs(b.SlipAngle) ? a : b;
             var victim = culprit == a ? b : a;
             if (rel > sideDeslotSpeed)
             {

@@ -127,5 +127,32 @@ namespace RailRush.Tests
             Assert.GreaterOrEqual(dist, path.Length, "No completó la vuelta en 30 s");
             Assert.That(t, Is.InRange(5f, 16f), "Tiempo por vuelta fuera de lo esperado");
         }
+
+        /// <summary>Ángulo de la carrocería tras recorrer una curva de radio r a velocidad constante.</summary>
+        static float SettledYaw(CarSpec spec, float radius, float gripRatio, bool right)
+        {
+            float k = (right ? -1f : 1f) / radius;
+            float v = Mathf.Sqrt(gripRatio * SlotCarPhysics.LateralLimit(spec, 0f) * radius);
+            float psi = 0f, yawRate = 0f;
+            for (int i = 0; i < 72 * 2; i++)
+                SlotCarPhysics.StepBodyYaw(ref psi, ref yawRate, v, 0f, k, 0f, spec, 1f / 72f);
+            return psi;
+        }
+
+        [Test]
+        public void Derrape_LaColaSaleHaciaFuera()
+        {
+            var spec = new CarSpec();
+            // Curva a derechas: la cola sale a la izquierda, el morro apunta a la derecha (ángulo negativo).
+            float right = SettledYaw(spec, 0.3f, 0.97f, true);
+            Assert.Less(right, -5f, "En curva a derechas la cola debe salir hacia fuera");
+            float left = SettledYaw(spec, 0.3f, 0.97f, false);
+            Assert.Greater(left, 5f, "En curva a izquierdas la cola debe salir hacia fuera");
+            // Más velocidad, más cola fuera; despacio casi recto.
+            Assert.Greater(Mathf.Abs(right), Mathf.Abs(SettledYaw(spec, 0.3f, 0.6f, true)));
+            Assert.Less(Mathf.Abs(SettledYaw(spec, 0.3f, 0.2f, true)), 4f);
+            // Pasado el límite derrapa claramente.
+            Assert.Less(SettledYaw(spec, 0.3f, 1.08f, true), -20f);
+        }
     }
 }

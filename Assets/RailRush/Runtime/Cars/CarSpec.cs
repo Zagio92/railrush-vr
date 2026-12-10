@@ -45,25 +45,25 @@ namespace RailRush.Cars
         [Tooltip("Ángulo máximo de cola abierta al derrapar (grados).")]
         public float maxSlipAngle = 28f;
 
-        [Header("Inercia sobre la guía")]
-        [Tooltip("Exageración general del pivote sobre la guía (1 = normal, 1,5-2 = muy visible).")]
-        [Range(0.5f, 2.5f)] public float pivotAmount = 1f;
-        [Tooltip("Distancia de la guía al eje trasero, en fracción del largo del coche. Las ruedas traseras siguen a la guía como un remolque.")]
+        [Header("Dinámica sobre la guía")]
+        [Tooltip("Distancia de la guía al eje trasero, en fracción del largo del coche.")]
         [Range(0.4f, 0.9f)] public float rearAxleFraction = 0.68f;
-        [Tooltip("Ángulo de cola hacia fuera en el límite de agarre, sin derrapar aún (grados).")]
-        public float limitTailOut = 10f;
-        [Tooltip("Velocidad de reacción de la cola a baja velocidad (rad/s). Más bajo = cola más pesada.")]
-        public float tailResponseLow = 5f;
-        [Tooltip("Velocidad de reacción de la cola a velocidad máxima (rad/s).")]
-        public float tailResponseHigh = 10f;
-        [Tooltip("Amortiguación de la cola (0-1). Más bajo = colea más al salir de las curvas y en las eses.")]
-        [Range(0.1f, 1f)] public float tailDamping = 0.38f;
-        [Tooltip("Sobreviraje con gas: grados extra de cola al pisar a fondo cerca del límite.")]
-        public float throttleTailOut = 6f;
-        [Tooltip("Latigazo al entrar en una curva: cuanto más brusco y rápido se entra, más se abre la cola.")]
-        public float curveEntryKick = 5f;
-        [Tooltip("Trompo: si la cola derrapa más de maxSlipAngle × este factor, el coche se sale.")]
-        public float spinOutLimit = 1.45f;
+        [Tooltip("Distancia de la guía al centro de gravedad, en fracción del largo del coche.")]
+        [Range(0.2f, 0.7f)] public float cogFraction = 0.42f;
+        [Tooltip("Radio de giro de la carrocería (inercia de giro), en fracción del largo. Más alto = cola más pesada.")]
+        [Range(0.1f, 0.5f)] public float gyrationFraction = 0.28f;
+        [Tooltip("Ángulo de deriva de las ruedas traseras en el que dan su máximo agarre (grados). Más alto = la cola se abre más antes del límite.")]
+        public float rearPeakSlip = 12f;
+        [Tooltip("Agarre de las ruedas traseras ya deslizando, respecto al máximo (0,92 = pierde un 8 %).")]
+        [Range(0.6f, 1f)] public float rearSlidingGrip = 0.92f;
+        [Tooltip("Rozamiento de la guía en la ranura que frena el giro de la carrocería. Más bajo = colea más.")]
+        public float guideYawDamping = 0.03f;
+        [Tooltip("Cuánto siguen las ruedas traseras la trazada geométrica por dentro de la curva (0 = nada, 1 = remolque puro).")]
+        [Range(0f, 1f)] public float rearTrackFollow = 0.15f;
+        [Tooltip("Agarre lateral que se pierde al acelerar o frenar fuerte (círculo de adherencia).")]
+        [Range(0f, 1f)] public float tractionLoss = 0.6f;
+        [Tooltip("Trompo: si la carrocería gira más de este ángulo respecto a la ranura, el coche se sale (grados).")]
+        public float spinOutAngle = 70f;
 
         [Header("Cuerpo")]
         public float mass = 0.09f;
@@ -104,6 +104,49 @@ namespace RailRush.Cars
             float diff = target - speed;
             float rate = diff >= 0f ? spec.accelRate : spec.brakeRate;
             return diff * rate - spec.drag * speed * speed;
+        }
+
+        /// <summary>
+        /// Integra el giro de la carrocería alrededor de la guía (ver SlotCar.UpdateBodyYaw).
+        /// psiDeg: ángulo carrocería − ranura (grados, + = izquierda). yawRate: giro absoluto (rad/s, + = izquierda).
+        /// k: curvatura del carril (+ = izquierda). vDot: aceleración longitudinal (m/s²).
+        /// </summary>
+        public static void StepBodyYaw(ref float psiDeg, ref float yawRate, float v, float vDot, float k, float bankDeg, CarSpec spec, float dt)
+        {
+            float len = spec.Size.z;
+            float L = Mathf.Max(0.02f, len * spec.rearAxleFraction);
+            float d = Mathf.Clamp(len * spec.cogFraction, 0.01f, L);
+            float rg = len * spec.gyrationFraction;
+            float inertia = rg * rg + d * d;
+            float peak = Mathf.Max(1f, spec.rearPeakSlip) * Mathf.Deg2Rad;
+
+            float aMax = LateralLimit(spec, bankDeg);
+            float traction = Mathf.Clamp01(Mathf.Abs(vDot) / aMax);
+            float fMax = aMax * (d / L) * Mathf.Sqrt(Mathf.Max(0.2f, 1f - spec.tractionLoss * traction * traction));
+            float geom = 1f - spec.rearTrackFollow;
+
+            float psi = psiDeg * Mathf.Deg2Rad;
+            int steps = Mathf.Max(1, Mathf.CeilToInt(dt / 0.004f));
+            float h = dt / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                // Velocidad lateral del eje trasero en ejes de la carrocería (+ = hacia la izquierda).
+                float vLat = -v * Mathf.Sin(psi) - L * yawRate + geom * L * v * k;
+                float vLong = Mathf.Max(0.05f, v * Mathf.Cos(psi));
+                float alpha = Mathf.Atan2(vLat, vLong);
+                float a = Mathf.Abs(alpha);
+                float f = a <= peak ? fMax * a / peak
+                    : fMax * Mathf.Lerp(1f, spec.rearSlidingGrip, Mathf.Clamp01((a - peak) / (1.5f * peak)));
+                float tire = -Mathf.Sign(alpha) * f;
+
+                // Momento respecto a la guía: agarre trasero + centrífuga e inercia en el centro de gravedad + rozamiento de la guía.
+                float torque = -L * tire
+                               + d * (v * v * k * Mathf.Cos(psi) - vDot * Mathf.Sin(psi))
+                               - spec.guideYawDamping * (yawRate - v * k);
+                yawRate += torque / inertia * h;
+                psi += (yawRate - v * k) * h;
+            }
+            psiDeg = psi * Mathf.Rad2Deg;
         }
 
         /// <summary>Aceleración lateral máxima que aguanta el coche (m/s²), con peralte.</summary>

@@ -101,6 +101,8 @@ namespace RailRush.Cars
             }
             wheels = list.ToArray();
 
+            BuildLights(bodyShell, body.mesh.bounds, k);
+
             float top = body.mesh.bounds.max.y;
             var ind = MaterialLibrary.Primitive(PrimitiveType.Sphere, root, new Vector3(0f, top * k + 0.02f, -data.guideZ * k), Vector3.one * 0.012f, MaterialLibrary.Unlit(new Color(1f, 0.8f, 0.1f)), "IndicadorCarril");
             laneIndicator = ind.GetComponent<Renderer>();
@@ -167,6 +169,51 @@ namespace RailRush.Cars
 
         Transform guide;
 
+        // Luces: faros delanteros y pilotos traseros (se apagan si el coche se sale: pierde corriente).
+        Renderer[] headLights = new Renderer[0];
+        Renderer[] tailLights = new Renderer[0];
+        Material headOn, headOff, tailOn, tailBrake, tailOff;
+        int lightState = -1;
+
+        /// <summary>Faros y pilotos pegados al morro y a la cola del modelo (en unidades del modelo, escala k).</summary>
+        void BuildLights(Transform shell, Bounds b, float k)
+        {
+            headOn = MaterialLibrary.Unlit(new Color(1f, 0.97f, 0.82f));
+            headOff = MaterialLibrary.Lit(new Color(0.55f, 0.55f, 0.5f), 0.9f);
+            tailOn = MaterialLibrary.Unlit(new Color(0.85f, 0.05f, 0.03f));
+            tailBrake = MaterialLibrary.Unlit(new Color(1f, 0.25f, 0.18f));
+            tailOff = MaterialLibrary.Lit(new Color(0.25f, 0.03f, 0.03f), 0.8f);
+
+            float inv = 1f / Mathf.Max(1e-5f, k);
+            float len = b.size.z, w = b.size.x, h = b.size.y;
+            float y = b.min.y + h * 0.42f;
+            // Algo metidos en la carrocería para que asomen aunque el morro sea redondeado.
+            float zFront = b.max.z - len * 0.035f;
+            float zRear = b.min.z + len * 0.03f;
+            float xFront = w * 0.31f, xRear = w * 0.33f;
+            var headSize = new Vector3(0.0075f, 0.0045f, 0.006f) * inv;
+            var tailSize = new Vector3(0.0085f, 0.0035f, 0.005f) * inv;
+
+            headLights = new Renderer[2];
+            tailLights = new Renderer[2];
+            for (int i = 0; i < 2; i++)
+            {
+                float sx = i == 0 ? -1f : 1f;
+                headLights[i] = MaterialLibrary.Primitive(PrimitiveType.Cube, shell, new Vector3(sx * xFront, y, zFront), headSize, headOn, "Faro").GetComponent<Renderer>();
+                tailLights[i] = MaterialLibrary.Primitive(PrimitiveType.Cube, shell, new Vector3(sx * xRear, y, zRear), tailSize, tailOn, "Piloto").GetComponent<Renderer>();
+            }
+        }
+
+        void UpdateLights(SlotCar car)
+        {
+            // 0 = apagadas (fuera de la ranura, sin corriente), 1 = encendidas, 2 = frenando.
+            int state = car.State != CarState.OnTrack ? 0 : car.LongitudinalAccel < -2.5f ? 2 : 1;
+            if (state == lightState) return;
+            lightState = state;
+            foreach (var r in headLights) r.sharedMaterial = state == 0 ? headOff : headOn;
+            foreach (var r in tailLights) r.sharedMaterial = state == 0 ? tailOff : state == 2 ? tailBrake : tailOn;
+        }
+
         /// <summary>
         /// Guía pivotante bajo el morro, como la de un Scalextric: pala negra que entra en la ranura
         /// y dos trencillas de cobre que rozan las pletinas metálicas de la pista.
@@ -210,6 +257,8 @@ namespace RailRush.Cars
                 roll = Mathf.Lerp(roll, targetRoll, a);
                 bodyShell.localRotation = Quaternion.Euler(pitch, 0f, roll);
             }
+
+            UpdateLights(car);
 
             wheelAngle += car.Speed / Mathf.Max(0.001f, wheelRadius) * Mathf.Rad2Deg * dt;
             wheelAngle %= 360f;
