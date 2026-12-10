@@ -312,6 +312,9 @@ namespace RailRush.Track
             }
         }
 
+        /// <summary>Rotación cuyo eje X local va a lo largo de la pista (largo de los bloques) y Z hacia el lateral.</summary>
+        static Quaternion AlongTrack(Vector3 fwd) => Quaternion.LookRotation(Vector3.Cross(fwd, Vector3.up), Vector3.up);
+
         static float Room(Context ctx, float s, float side)
         {
             var smp = ctx.Path.Evaluate(s);
@@ -357,7 +360,7 @@ namespace RailRush.Track
             var smp = ctx.Path.Evaluate(s);
             var fwd = smp.forward; fwd.y = 0f; fwd.Normalize();
             var right = Vector3.Cross(Vector3.up, fwd) * side; // hacia fuera
-            var rot = Quaternion.LookRotation(fwd);
+            var rot = AlongTrack(fwd);
             var basePos = new Vector3(smp.position.x, 0f, smp.position.z) + right * offset;
 
             var concrete = ctx.Mesh.Get("hormigon", new Color(0.72f, 0.72f, 0.7f), 0.2f);
@@ -410,7 +413,7 @@ namespace RailRush.Track
             var smp = ctx.Path.Evaluate(s);
             var fwd = smp.forward; fwd.y = 0f; fwd.Normalize();
             var right = Vector3.Cross(Vector3.up, fwd) * side;
-            var rot = Quaternion.LookRotation(fwd);
+            var rot = AlongTrack(fwd);
             var basePos = new Vector3(smp.position.x, 0f, smp.position.z) + right * offset;
 
             var wall = ctx.Mesh.Get("boxes", new Color(0.95f, 0.95f, 0.96f), 0.4f);
@@ -469,7 +472,7 @@ namespace RailRush.Track
                         if (!ctx.InArea(p, 0.02f) || ctx.Clearance(p, 0.4f, sm, 0.4f) < EdgeHalf + 0.06f || !ctx.FreeOfDecor(p, 0.08f)) continue;
                         var col = colors[colorIdx++ % colors.Length];
                         var mat = ctx.Mesh.Get("valla_" + ColorUtility.ToHtmlStringRGB(col), col, 0.35f);
-                        var rot = Quaternion.LookRotation(fwd);
+                        var rot = AlongTrack(fwd);
                         float bh = 0.024f;
                         mat.Box(c + Vector3.up * (0.006f + bh * 0.5f), new Vector3(0.15f, bh, 0.003f), rot);
                         // Franja blanca para que parezca un anuncio.
