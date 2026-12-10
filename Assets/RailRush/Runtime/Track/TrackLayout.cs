@@ -14,8 +14,11 @@ namespace RailRush.Track
         public string trackId = "nuevo";
         public string displayName = "Nuevo circuito";
 
-        [Tooltip("Ancho total de la pista en metros (2 carriles, escala ~1:32).")]
+        [Tooltip("Ancho total de la pista en metros (0,156 por cada 2 carriles, escala ~1:32).")]
         public float trackWidth = 0.156f;
+
+        [Tooltip("Número de carriles: 2 o 4. Con 4, los cambios de carril cruzan 1↔2 y 3↔4.")]
+        public int laneCount = 2;
 
         [Tooltip("Distancia entre los dos carriles (ranuras) en metros.")]
         public float laneSpacing = 0.078f;
@@ -25,10 +28,13 @@ namespace RailRush.Track
 
         public List<TrackPiece> pieces = new List<TrackPiece>();
 
-        public int LaneCount => 2;
+        public int LaneCount => Mathf.Max(2, laneCount);
 
-        /// <summary>Desplazamiento lateral (positivo = derecha) del carril indicado.</summary>
-        public float LaneOffset(int lane) => (lane == 0 ? -0.5f : 0.5f) * laneSpacing;
+        /// <summary>Desplazamiento lateral (positivo = derecha) del carril indicado (0 = el de más a la izquierda).</summary>
+        public float LaneOffset(int lane) => (Mathf.Clamp(lane, 0, LaneCount - 1) - (LaneCount - 1) * 0.5f) * laneSpacing;
+
+        /// <summary>Carril al que lleva un cambio de carril: los carriles van por parejas (0↔1, 2↔3).</summary>
+        public int CrossLane(int lane) => Mathf.Min(lane ^ 1, LaneCount - 1);
 
         /// <summary>Radio de la línea central de una curva: el libre si lo tiene, si no el estándar 1-4.</summary>
         public float RadiusOf(TrackPiece piece) => piece.radius > 0f ? piece.radius : Radius(piece.radiusIndex);

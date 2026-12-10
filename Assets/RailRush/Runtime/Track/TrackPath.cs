@@ -82,6 +82,17 @@ namespace RailRush.Track
             }
             Length = s;
 
+            // Pendiente en cada unión de piezas (Hermite monótono): las rampas de varias piezas
+            // quedan suaves y una pieza que sube junto a una llana empieza con pendiente cero.
+            int np_ = pieces.Count;
+            jointSlope = new float[np_ + 1];
+            for (int i = 0; i <= np_; i++)
+            {
+                float gPrev = PieceGrade((i - 1 + np_) % np_);
+                float gNext = PieceGrade(i % np_);
+                jointSlope[i] = gPrev * gNext <= 0f ? 0f : 2f * gPrev * gNext / (gPrev + gNext);
+            }
+
             Vector3 closure = pos - Vector3.zero;
             ClosureError = new Vector2(closure.x, closure.z).magnitude;
             ClosureHeadingDeg = Mathf.DeltaAngle(0f, yaw);
@@ -142,6 +153,32 @@ namespace RailRush.Track
             }
         }
 
+        float[] jointSlope;
+
+        float PieceGrade(int i) => pieces[i].Length > 0f ? pieces[i].piece.rise / pieces[i].Length : 0f;
+
+        /// <summary>Altura (sobre la superficie) y pendiente dentro de la pieza i, en u = 0..1.</summary>
+        void HeightAt(int i, float u, out float h, out float slope)
+        {
+            float L = pieces[i].Length;
+            float h0 = pieceStartHeight[i], h1 = h0 + pieces[i].piece.rise;
+            float m0 = jointSlope[i] * L, m1 = jointSlope[i + 1] * L;
+            float u2 = u * u, u3 = u2 * u;
+            h = (2f * u3 - 3f * u2 + 1f) * h0 + (u3 - 2f * u2 + u) * m0 + (-2f * u3 + 3f * u2) * h1 + (u3 - u2) * m1;
+            float dh = (6f * u2 - 6f * u) * h0 + (3f * u2 - 4f * u + 1f) * m0 + (-6f * u2 + 6f * u) * h1 + (3f * u2 - 2f * u) * m1;
+            slope = L > 0f ? dh / L : 0f;
+        }
+
+        /// <summary>Altura de la pista sobre la mesa en la distancia s (para pilares y decorado).</summary>
+        public float HeightAtS(float s)
+        {
+            s = Wrap(s);
+            int i = PieceIndexAt(s);
+            float u = pieces[i].Length > 0f ? Mathf.Clamp01((s - pieces[i].start) / pieces[i].Length) : 0f;
+            HeightAt(i, u, out float h, out _);
+            return h;
+        }
+
         static float Smooth(float x) => x * x * (3f - 2f * x);
         static float SmoothDeriv(float x) => 6f * x * (1f - x);
 
@@ -156,8 +193,7 @@ namespace RailRush.Track
             EvaluatePiece(i, t, out Vector3 flat, out float yaw);
             flat += closureCorrection * (s / Length);
 
-            float h = pieceStartHeight[i] + piece.rise * Smooth(u);
-            float slope = span.Length > 0f ? piece.rise * SmoothDeriv(u) / span.Length : 0f;
+            HeightAt(i, u, out float h, out float slope);
 
             Vector3 fwdFlat = Forward(yaw);
             Vector3 fwd = (fwdFlat + Vector3.up * slope).normalized;

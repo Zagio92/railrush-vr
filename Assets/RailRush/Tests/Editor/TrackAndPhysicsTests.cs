@@ -181,5 +181,32 @@ namespace RailRush.Tests
                 if (v >= 0.25f) Assert.Less(Mathf.Abs(psi), 6f, $"A {v} m/s no se ha enderezado");
             }
         }
+
+        [Test]
+        public void CircuitoDelValle_CierraYTienePuente()
+        {
+            foreach (int lanes in new[] { 2, 4 })
+            {
+                var p = new TrackPath(TrackLibrary.CircuitoDelValle(lanes));
+                Assert.Less(p.ClosureError, 0.01f, $"{lanes} carriles: hueco de cierre");
+                Assert.Less(Mathf.Abs(p.ClosureHeadingDeg), 0.5f, $"{lanes} carriles: ángulo de cierre");
+                Assert.AreEqual(lanes, p.Layout.LaneCount);
+                Assert.Less(Mathf.Abs(p.HeightAtS(0f)), 0.001f, "La salida está a ras de mesa");
+
+                // Donde el trazado se cruza consigo mismo, un paso va al menos 8 cm por encima del otro.
+                float minGap = float.MaxValue;
+                var samples = p.Samples;
+                for (int i = 0; i < samples.Count; i += 2)
+                for (int j = i + 1; j < samples.Count; j += 2)
+                {
+                    float ds = Mathf.Abs(samples[i].s - samples[j].s);
+                    if (Mathf.Min(ds, p.Length - ds) < 1f) continue;
+                    var d = samples[i].position - samples[j].position;
+                    if (new Vector2(d.x, d.z).magnitude > p.Layout.trackWidth) continue;
+                    minGap = Mathf.Min(minGap, Mathf.Abs(d.y));
+                }
+                Assert.Greater(minGap, 0.08f, $"{lanes} carriles: el puente no deja hueco suficiente");
+            }
+        }
     }
 }

@@ -12,15 +12,18 @@ namespace RailRush.Track
     /// Todo se coloca comprobando la distancia a la pista para no tapar nunca el trazado,
     /// y se agrupa en pocas mallas (una por material) para que vaya fluido en Quest.
     /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class TrackScenery
     {
-        const float EdgeHalf = 0.10f;      // media anchura de la pista con pianos
+        // Media anchura de la pista con pianos (0,10 m en 2 carriles; se recalcula en Build según el circuito).
+        static float EdgeHalf = 0.10f;
         const float GroundY = 0.0015f;     // grava, ligeramente sobre el tablero
 
         /// <param name="root">Raíz de la pista (coordenadas locales del trazado).</param>
         /// <param name="area">Rectángulo libre del tablero, en coordenadas locales de la pista (x, z).</param>
         public static GameObject Build(Transform root, TrackPath path, Rect area, int seed = 1234)
         {
+            EdgeHalf = path.Layout.trackWidth * 0.5f + 0.022f;
             var go = new GameObject("Ambientación");
             go.transform.SetParent(root, false);
             var ctx = new Context(path, area, seed);
@@ -152,7 +155,7 @@ namespace RailRush.Track
                 float s1 = corner.end + 0.35f; // la escapatoria sigue un poco tras la salida
                 const float step = 0.02f;
                 int n = Mathf.CeilToInt((s1 - s0) / step);
-                const float inner = EdgeHalf + 0.006f;
+                float inner = EdgeHalf + 0.006f;
                 float maxW = corner.minRadius < 0.2f ? 0.17f : 0.13f;
 
                 var widths = new float[n + 1];

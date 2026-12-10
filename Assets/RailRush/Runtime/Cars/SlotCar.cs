@@ -256,7 +256,7 @@ namespace RailRush.Cars
                     LaneChangeArmed = false;
                     laneChangeSpan = span;
                     laneFrom = LaneOffset;
-                    laneTarget = 1 - Lane;
+                    laneTarget = Path.Layout.CrossLane(Lane);
                     laneTo = Path.Layout.LaneOffset(laneTarget);
                 }
                 lastPieceIndex = piece;

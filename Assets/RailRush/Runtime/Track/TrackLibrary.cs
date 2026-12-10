@@ -5,6 +5,15 @@ namespace RailRush.Track
     /// <summary>
     /// Circuitos incluidos, definidos en código para no depender de assets en el prototipo.
     /// </summary>
+    /// <summary>Circuitos incluidos (valores fijos: se guardan en las preferencias).</summary>
+    public enum TrackChoice
+    {
+        [InspectorName("Circuito del Sur")] Sur = 0,
+        [InspectorName("Circuito del Valle (2 carriles)")] Valle = 1,
+        [InspectorName("Circuito del Valle (4 carriles)")] Valle4 = 2,
+    }
+
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class TrackLibrary
     {
         /// <summary>
@@ -88,5 +97,129 @@ namespace RailRush.Track
             p.Add(TrackPiece.Straight(0.6810f, "Recta de meta"));
             return t;
         }
-    }
+    
+        /// <summary>
+        /// "Circuito del Valle": calcado de la imagen en perspectiva de un circuito de 4 carriles que
+        /// pasó Sergio (se cruza consigo mismo con un puente en el centro). Mide unos 2,2 × 6,1 m.
+        ///
+        /// Se genera con Tools/track_trace/trace_lanes.py: separa los 4 carriles de colores, quita la
+        /// perspectiva (separación de carriles constante), saca la línea central, la ajusta con rectas y
+        /// curvas (radio mínimo 25 cm en la línea central, para que quepan 4 carriles) y eleva 9 cm el
+        /// paso superior con rampas de 1,3 m.
+        /// </summary>
+        public static TrackLayout CircuitoDelValle(int lanes)
+        {
+            var t = ScriptableObject.CreateInstance<TrackLayout>();
+            lanes = lanes >= 4 ? 4 : 2;
+            t.name = "CircuitoDelValle" + lanes;
+            t.trackId = lanes == 4 ? "circuito-del-valle-4c-v1" : "circuito-del-valle-2c-v1";
+            t.displayName = lanes == 4 ? "Circuito del Valle (4 carriles)" : "Circuito del Valle";
+            t.laneCount = lanes;
+            t.trackWidth = 0.078f * lanes;
+
+            var p = t.pieces;
+            // 83 piezas, 20.44 m por vuelta; puente de 9 cm en s = 8.88 m
+            p.Add(TrackPiece.Straight(0.0818f, "Recta de meta"));
+            p.Add(TrackPiece.Arc(4.5618f, -1.00f));
+            p.Add(TrackPiece.Straight(0.0385f, null));
+            p.Add(TrackPiece.LaneChange(0.3500f, "Cambio de carril"));
+            p.Add(TrackPiece.Straight(1.6971f, null));
+            p.Add(TrackPiece.Arc(0.2500f, 37.39f));
+            p.Add(TrackPiece.Arc(0.3449f, 9.04f));
+            p.Add(TrackPiece.Arc(0.2500f, -21.30f));
+            p.Add(TrackPiece.Arc(0.2500f, -34.44f));
+            p.Add(TrackPiece.Arc(0.2500f, -11.46f));
+            p.Add(TrackPiece.Straight(0.0500f, null));
+            p.Add(TrackPiece.Arc(0.5450f, 5.26f));
+            p.Add(TrackPiece.Arc(0.2500f, 16.80f));
+            p.Add(TrackPiece.Arc(0.3062f, 13.76f));
+            p.Add(TrackPiece.Arc(0.4494f, 110.56f));
+            p.Add(TrackPiece.Straight(0.7740f, null));
+            p.Add(TrackPiece.Arc(0.3596f, 118.08f));
+            p.Add(TrackPiece.Arc(0.2618f, 79.92f));
+            p.Add(TrackPiece.Arc(0.5022f, 9.16f));
+            p.Add(TrackPiece.Arc(0.2500f, -17.65f));
+            p.Add(TrackPiece.Arc(0.2500f, -45.71f));
+            p.Add(TrackPiece.Arc(0.2500f, -91.65f));
+            p.Add(TrackPiece.Straight(0.2747f, null));
+            p.Add(TrackPiece.Arc(0.2837f, -11.45f));
+            p.Add(TrackPiece.Arc(0.2500f, -22.55f));
+            p.Add(TrackPiece.Arc(0.4796f, 5.98f));
+            p.Add(TrackPiece.Arc(0.2500f, 24.78f));
+            p.Add(TrackPiece.Arc(0.3249f, 29.93f));
+            p.Add(TrackPiece.Arc(0.7833f, 2.44f));
+            p.Add(TrackPiece.Arc(0.7833f, 2.04f, "Rampa del puente", rise: 0.0019f));
+            p.Add(TrackPiece.Arc(0.4453f, -23.04f, "Rampa del puente", rise: 0.0124f));
+            p.Add(TrackPiece.Arc(0.8416f, -20.45f, "Rampa del puente", rise: 0.0208f));
+            p.Add(TrackPiece.Straight(0.6822f, "Rampa del puente", rise: 0.0472f));
+            p.Add(TrackPiece.Arc(0.2500f, -19.29f, "Rampa del puente", rise: 0.0058f));
+            p.Add(TrackPiece.Arc(0.2500f, -6.04f, "Rampa del puente", rise: 0.0018f));
+            p.Add(TrackPiece.Arc(0.2500f, -40.10f, "Puente", rise: 0.0000f));
+            p.Add(TrackPiece.Arc(0.2500f, -13.48f, "Puente", rise: 0.0000f));
+            p.Add(TrackPiece.Arc(0.4500f, -12.23f, "Puente", rise: 0.0000f));
+            p.Add(TrackPiece.Straight(0.2302f, "Puente"));
+            p.Add(TrackPiece.Straight(0.3278f, "Rampa del puente", rise: -0.0227f));
+            p.Add(TrackPiece.Arc(0.2500f, -22.73f, "Rampa del puente", rise: -0.0069f));
+            p.Add(TrackPiece.Arc(0.2500f, -43.81f, "Rampa del puente", rise: -0.0132f));
+            p.Add(TrackPiece.Arc(0.2500f, -27.66f, "Rampa del puente", rise: -0.0084f));
+            p.Add(TrackPiece.Straight(0.5612f, "Rampa del puente", rise: -0.0389f));
+            p.Add(TrackPiece.Straight(0.0756f, null));
+            p.Add(TrackPiece.Arc(0.3545f, 13.61f));
+            p.Add(TrackPiece.Straight(0.0500f, null));
+            p.Add(TrackPiece.Arc(0.2500f, -26.25f));
+            p.Add(TrackPiece.Arc(0.2500f, -32.21f));
+            p.Add(TrackPiece.Arc(0.2500f, -21.56f));
+            p.Add(TrackPiece.Arc(0.2578f, -93.48f));
+            p.Add(TrackPiece.Straight(0.9030f, null));
+            p.Add(TrackPiece.LaneChange(0.3500f, "Cambio de carril"));
+            p.Add(TrackPiece.Straight(0.9030f, null));
+            p.Add(TrackPiece.Arc(0.4865f, 17.27f));
+            p.Add(TrackPiece.Arc(0.3124f, 50.34f));
+            p.Add(TrackPiece.Arc(0.5292f, 13.27f));
+            p.Add(TrackPiece.Arc(0.2685f, -87.64f));
+            p.Add(TrackPiece.Arc(0.2500f, -24.57f));
+            p.Add(TrackPiece.Arc(0.2500f, -40.12f));
+            p.Add(TrackPiece.Arc(0.2500f, -17.02f));
+            p.Add(TrackPiece.Arc(0.2500f, -23.69f));
+            p.Add(TrackPiece.Straight(0.3829f, null));
+            p.Add(TrackPiece.Arc(0.2500f, 23.67f));
+            p.Add(TrackPiece.Arc(0.2500f, 43.02f));
+            p.Add(TrackPiece.Arc(0.2500f, 37.47f));
+            p.Add(TrackPiece.Arc(0.4120f, 81.14f));
+            p.Add(TrackPiece.Straight(1.0082f, null));
+            p.Add(TrackPiece.Arc(0.3476f, 19.44f));
+            p.Add(TrackPiece.Arc(0.2507f, 80.88f));
+            p.Add(TrackPiece.Arc(0.4617f, 7.51f));
+            p.Add(TrackPiece.Straight(0.6608f, null));
+            p.Add(TrackPiece.Arc(0.4889f, 37.40f));
+            p.Add(TrackPiece.Straight(0.1395f, null));
+            p.Add(TrackPiece.Arc(0.8181f, -7.17f));
+            p.Add(TrackPiece.Arc(0.2582f, -31.17f));
+            p.Add(TrackPiece.Straight(0.3214f, null));
+            p.Add(TrackPiece.Arc(0.2500f, -13.60f));
+            p.Add(TrackPiece.Arc(0.2500f, -25.50f));
+            p.Add(TrackPiece.Arc(0.2500f, -12.05f));
+            p.Add(TrackPiece.Arc(0.8871f, 5.05f));
+            p.Add(TrackPiece.Arc(0.3205f, 46.88f));
+            p.Add(TrackPiece.Straight(0.2213f, "Recta de meta"));
+            return t;
+        }
+
+        /// <summary>Circuitos que se pueden elegir en el menú, en orden.</summary>
+        public static readonly TrackChoice[] All = { TrackChoice.Sur, TrackChoice.Valle, TrackChoice.Valle4 };
+
+        public static TrackLayout Get(TrackChoice c) => c switch
+        {
+            TrackChoice.Valle => CircuitoDelValle(2),
+            TrackChoice.Valle4 => CircuitoDelValle(4),
+            _ => CircuitoDelSur(),
+        };
+
+        public static string Name(TrackChoice c) => c switch
+        {
+            TrackChoice.Valle => "Valle (2 carriles)",
+            TrackChoice.Valle4 => "Valle (4 carriles)",
+            _ => "Del Sur",
+        };
+}
 }

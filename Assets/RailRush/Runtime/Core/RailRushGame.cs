@@ -23,7 +23,9 @@ namespace RailRush.Core
         public GameMode mode = GameMode.Inmersivo;
 
         [Header("Circuito")]
-        [Tooltip("Vacío = Circuito del Sur (inspirado en Jerez).")]
+        [Tooltip("Circuito al empezar (el menú recuerda el último elegido).")]
+        public TrackChoice track = TrackChoice.Sur;
+        [Tooltip("Circuito propio (asset). Si se asigna, se usa en lugar del de arriba.")]
         public TrackLayout trackOverride;
         [Range(1, 50)] public int laps = 10;
 
@@ -59,11 +61,38 @@ namespace RailRush.Core
         public PlayerRig Rig { get; private set; }
         public IPlayArea Area { get; private set; }
 
+        const string PrefTrack = "railrush_circuito";
+        readonly List<GameObject> worldObjects = new List<GameObject>();
+
         void Start()
         {
             Time.fixedDeltaTime = 1f / 72f;
+            if (showMenu && PlayerPrefs.HasKey(PrefTrack))
+            {
+                var saved = (TrackChoice)PlayerPrefs.GetInt(PrefTrack);
+                if (System.Array.IndexOf(TrackLibrary.All, saved) >= 0) track = saved;
+            }
+            BuildWorld();
+        }
 
-            var layout = trackOverride != null ? trackOverride : TrackLibrary.CircuitoDelSur();
+        /// <summary>Cambia de circuito: quita la sala, la pista y el menú y lo monta todo de nuevo.</summary>
+        public void ChangeTrack(TrackChoice choice)
+        {
+            EndSession();
+            track = choice;
+            PlayerPrefs.SetInt(PrefTrack, (int)choice);
+            PlayerPrefs.Save();
+            foreach (var go in worldObjects)
+                if (go != null) Destroy(go);
+            worldObjects.Clear();
+            Menu = null;
+            Board = null;
+            BuildWorld();
+        }
+
+        void BuildWorld()
+        {
+            var layout = trackOverride != null ? trackOverride : TrackLibrary.Get(track);
             Path = new TrackPath(layout);
             if (Path.ClosureError > 0.01f || Mathf.Abs(Path.ClosureHeadingDeg) > 0.5f)
                 Debug.LogWarning($"[RailRush] El circuito '{layout.displayName}' no cierra bien: hueco {Path.ClosureError * 100f:0.0} cm, ángulo {Path.ClosureHeadingDeg:0.0}°.");
@@ -74,6 +103,7 @@ namespace RailRush.Core
             var bounds = Path.LocalBounds;
             var room = VirtualRoom.Build(new Vector2(bounds.size.x, bounds.size.z));
             Area = room;
+            worldObjects.Add(room.gameObject);
 
             // 2) La pista, centrada sobre la superficie y escalada si no cabe.
             var trackRoot = new GameObject("Pista - " + layout.displayName).transform;
@@ -103,6 +133,7 @@ namespace RailRush.Core
 
             // 3) Jugador en el lado de la mesa más cercano a la línea de meta.
             Rig = PlayerRig.Build(Area, NearestSpot(trackRoot.TransformPoint(Path.Evaluate(0f).position)));
+            worldObjects.Add(Rig.gameObject);
 
             // Tablón de tiempos en el suelo, al otro lado de la mesa, mirando al jugador.
             {
@@ -114,13 +145,16 @@ namespace RailRush.Core
                 var toPlayer = near - far;
                 toPlayer.y = 0f;
                 Board = TimingBoard.Build(far - toPlayer.normalized * 0.15f, toPlayer, Area.Surface.position.y + 1.2f, layout.trackId);
+                worldObjects.Add(Board.gameObject);
             }
 
             // 4) Menú principal (o carrera directa si se desactiva en el Inspector).
             if (showMenu)
             {
-                Menu = MainMenu.Build(Rig);
+                Menu = MainMenu.Build(Rig, track, Path.Layout.LaneCount);
+                worldObjects.Add(Menu.gameObject);
                 Menu.Play += sel => StartSession(sel.mode == RaceMode.ContraIA, sel.car, sel.laps);
+                Menu.TrackChanged += ChangeTrack;
                 Rig.SpotApplied += () => { if (Menu.IsOpen) Menu.Reposition(); };
                 Menu.Open();
             }
@@ -156,20 +190,34 @@ namespace RailRush.Core
             var rivalChoice = CarCatalog.Valid(rivalModel, CarModelChoice.Saeta);
             if (rivalChoice == car) rivalChoice = car == CarModelChoice.Saeta ? CarModelChoice.BestiaV8 : CarModelChoice.Saeta;
             CarCatalog.Apply(rivalCar, rivalChoice);
-            var playerCarObj = CreateCar("Coche jugador", trackRoot, playerLane, playerCar, playerInput);
+            int playerLaneUsed = Mathf.Clamp(Path.Layout.LaneCount > 2 ? playerLane + 1 : playerLane, 0, Path.Layout.LaneCount - 1);
+            var playerCarObj = CreateCar("Coche jugador", trackRoot, playerLaneUsed, playerCar, playerInput);
             playerCarObj.gameObject.AddComponent<CarFeedback>().playerInput = playerInput;
             sessionObjects.Add(playerCarObj.gameObject);
-            Race.AddRacer("Tú", playerCarObj, playerInput, true, playerLane);
+            Race.AddRacer("Tú", playerCarObj, playerInput, true, playerLaneUsed);
 
             if (withAI)
             {
-                int aiLane = 1 - playerLane;
-                var aiCar = CreateCar("Coche IA", trackRoot, aiLane, rivalCar, null);
-                var ai = new AIRacerInput(aiCar, aiSkill) { mistakeChance = aiMistakeChance, opponent = playerCarObj };
-                aiCar.Driver = ai;
-                aiCar.gameObject.AddComponent<CarFeedback>();
-                sessionObjects.Add(aiCar.gameObject);
-                Race.AddRacer(rivalCar.displayName, aiCar, ai, false, aiLane);
+                // Un rival en cada carril libre (1 en pistas de 2 carriles, 3 en las de 4).
+                int lanes = Path.Layout.LaneCount;
+                int n = 0;
+                for (int lane = 0; lane < lanes; lane++)
+                {
+                    if (lane == playerLaneUsed) continue;
+                    var spec = n == 0 ? rivalCar : CloneSpec(rivalCar);
+                    var choice = n % 2 == 0 ? rivalChoice : (rivalChoice == CarModelChoice.Saeta ? CarModelChoice.BestiaV8 : CarModelChoice.Saeta);
+                    CarCatalog.Apply(spec, choice);
+                    if (n > 0) CarCatalog.Livery(spec, choice, n);
+                    var aiCar = CreateCar("Coche IA " + (n + 1), trackRoot, lane, spec, null);
+                    float skill = Mathf.Clamp(aiSkill - 0.03f * n, 0.5f, 1.1f);
+                    var ai = new AIRacerInput(aiCar, skill) { mistakeChance = aiMistakeChance, opponent = playerCarObj };
+                    aiCar.Driver = ai;
+                    aiCar.gameObject.AddComponent<CarFeedback>();
+                    sessionObjects.Add(aiCar.gameObject);
+                    string name = lanes > 2 ? $"{spec.displayName} {n + 1}" : spec.displayName;
+                    Race.AddRacer(name, aiCar, ai, false, lane);
+                    n++;
+                }
             }
 
             // Choques entre coches.
@@ -219,6 +267,8 @@ namespace RailRush.Core
 #endif
             return pressed;
         }
+
+        static CarSpec CloneSpec(CarSpec src) => JsonUtility.FromJson<CarSpec>(JsonUtility.ToJson(src));
 
         SlotCar CreateCar(string name, Transform trackRoot, int lane, CarSpec spec, IRacerInput driver)
         {

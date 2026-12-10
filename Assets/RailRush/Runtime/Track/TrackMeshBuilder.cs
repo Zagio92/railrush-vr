@@ -104,7 +104,9 @@ namespace RailRush.Track
                 int t0 = Mathf.Clamp(Mathf.CeilToInt(span.end / path.Length * last), 0, last);
                 for (int k = f0; k <= t0; k++) isCross[k] = true;
             }
-            float o0 = layout.LaneOffset(0), o1 = layout.LaneOffset(1);
+            int nl = layout.LaneCount;
+            var lanes = new float[nl];
+            for (int i = 0; i < nl; i++) lanes[i] = layout.LaneOffset(i);
             float g = GrooveHalfWidth;
             int runStart = 0;
             for (int k = 1; k <= last; k++)
@@ -116,16 +118,22 @@ namespace RailRush.Track
                 {
                     // Asfalto entero; las ranuras rectas y cruzadas van pintadas encima.
                     b.Strip(Sub.Road, path, from, to, _ => (-half, half), 0f);
-                    foreach (float o in new[] { o0, o1 })
+                    foreach (float o in lanes)
                         b.Strip(Sub.Groove, path, from, to, _ => (o - g, o + g), Lift);
                 }
                 else
                 {
                     // Asfalto con hueco en cada ranura, paredes y fondo: se ve el rail hundido.
-                    b.Strip(Sub.Road, path, from, to, _ => (-half, o0 - g), 0f);
-                    b.Strip(Sub.Road, path, from, to, _ => (o0 + g, o1 - g), 0f);
-                    b.Strip(Sub.Road, path, from, to, _ => (o1 + g, half), 0f);
-                    foreach (float o in new[] { o0, o1 })
+                    float edge = -half;
+                    foreach (float o in lanes)
+                    {
+                        float e0 = edge, e1 = o - g;
+                        b.Strip(Sub.Road, path, from, to, _ => (e0, e1), 0f);
+                        edge = o + g;
+                    }
+                    float eLast = edge;
+                    b.Strip(Sub.Road, path, from, to, _ => (eLast, half), 0f);
+                    foreach (float o in lanes)
                     {
                         b.Strip(Sub.Groove, path, from, to, _ => (o - g, o + g), -SlotDepth);
                         b.Wall(Sub.Groove, path, from, to, o - g, SlotDepth);
@@ -133,7 +141,7 @@ namespace RailRush.Track
                     }
                 }
                 // Pletinas metálicas a ambos lados de cada ranura.
-                foreach (float o in new[] { o0, o1 })
+                foreach (float o in lanes)
                 {
                     b.Strip(Sub.Rail, path, from, to, _ => (o - g - RailWidth, o - g), Lift);
                     b.Strip(Sub.Rail, path, from, to, _ => (o + g, o + g + RailWidth), Lift);
@@ -154,10 +162,16 @@ namespace RailRush.Track
                 {
                     // Ranuras cruzadas: de cada carril al otro.
                     var sp = span;
-                    b.Strip(Sub.Groove, path, from, to, smp => CrossOffsets(smp, sp, o0, o1), Lift * 1.5f);
-                    b.Strip(Sub.Groove, path, from, to, smp => CrossOffsets(smp, sp, o1, o0), Lift * 1.5f);
+                    var pairs = new List<(float, float)>();
+                    for (int i = 0; i < nl; i++)
+                    {
+                        int j = layout.CrossLane(i);
+                        if (j != i) pairs.Add((lanes[i], lanes[j]));
+                    }
+                    foreach (var (fa, fb) in pairs)
+                        b.Strip(Sub.Groove, path, from, to, smp => CrossOffsets(smp, sp, fa, fb), Lift * 1.5f);
                     // Pletinas de los cruces.
-                    foreach (var (fa, fb) in new[] { (o0, o1), (o1, o0) })
+                    foreach (var (fa, fb) in pairs)
                     {
                         b.Strip(Sub.Rail, path, from, to, smp => Shift(CrossOffsets(smp, sp, fa, fb), -GrooveHalfWidth - RailWidth, -GrooveHalfWidth), Lift * 1.2f);
                         b.Strip(Sub.Rail, path, from, to, smp => Shift(CrossOffsets(smp, sp, fa, fb), GrooveHalfWidth, GrooveHalfWidth + RailWidth), Lift * 1.2f);
@@ -186,21 +200,37 @@ namespace RailRush.Track
             }
 
             // Laterales: de los bordes de la pista hasta la base (y = 0), para dar volumen y tapar rampas.
+            // En los tramos altos (puentes) la pista es un tablero de grosor fijo con su cara inferior,
+            // para que por debajo pueda pasar otro tramo; lo sujetan pilares.
             for (int k = 0; k < last; k++)
             {
                 var s0 = path.Samples[k];
                 var s1 = path.Samples[k + 1];
+                // Hasta 3 cm de altura la rampa es maciza; por encima, tablero con pilares.
+                bool deck = s0.position.y - TrackPath.SurfaceHeight > 0.03f && s1.position.y - TrackPath.SurfaceHeight > 0.03f;
+                float bottom0 = deck ? s0.position.y - BridgeDeck : 0f;
+                float bottom1 = deck ? s1.position.y - BridgeDeck : 0f;
                 foreach (float side in new[] { -1f, 1f })
                 {
                     Vector3 top0 = s0.position + s0.right * side * half;
                     Vector3 top1 = s1.position + s1.right * side * half;
-                    Vector3 bot0 = new Vector3(top0.x, 0f, top0.z);
-                    Vector3 bot1 = new Vector3(top1.x, 0f, top1.z);
+                    Vector3 bot0 = new Vector3(top0.x, bottom0, top0.z);
+                    Vector3 bot1 = new Vector3(top1.x, bottom1, top1.z);
                     Vector3 n = s0.right * side;
                     if (side > 0) b.Quad(Sub.Side, top0, bot0, bot1, top1, n);
                     else b.Quad(Sub.Side, bot0, top0, top1, bot1, n);
                 }
+                if (deck)
+                {
+                    // Cara inferior del tablero.
+                    Vector3 l0 = s0.position + s0.right * -half, r0 = s0.position + s0.right * half;
+                    Vector3 l1 = s1.position + s1.right * -half, r1 = s1.position + s1.right * half;
+                    l0.y = r0.y = bottom0; l1.y = r1.y = bottom1;
+                    b.Quad(Sub.Side, l0, l1, r1, r0, Vector3.down);
+                }
             }
+
+            BuildPillars(b, path, half);
 
             // Línea de meta a cuadros en s = 0.
             {
@@ -216,7 +246,7 @@ namespace RailRush.Track
                         Vector3 o = s0.position + s0.up * Lift * 2f;
                         // Los cuadros no tapan las ranuras ni las pletinas.
                         var pieces = new List<(float, float)> { (l, rr) };
-                        foreach (float lo in new[] { layout.LaneOffset(0), layout.LaneOffset(1) })
+                        foreach (float lo in lanes)
                         {
                             float cut0 = lo - GrooveHalfWidth - RailWidth, cut1 = lo + GrooveHalfWidth + RailWidth;
                             var next = new List<(float, float)>();
@@ -249,6 +279,68 @@ namespace RailRush.Track
             for (int i = 0; i < (int)Sub.Count; i++) mesh.SetTriangles(b.tris[i], i);
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        /// <summary>Grosor del tablero en los tramos elevados (m).</summary>
+        public const float BridgeDeck = 0.012f;
+
+        /// <summary>
+        /// Pilares bajo los tramos elevados: parejas a los dos lados cada ~22 cm, sin ponerlos encima
+        /// de otro tramo de pista que pase por debajo.
+        /// </summary>
+        static void BuildPillars(Builder b, TrackPath path, float half)
+        {
+            const float spacing = 0.22f, size = 0.014f;
+            float lastS = -1f;
+            for (int k = 0; k < path.Samples.Count; k++)
+            {
+                var smp = path.Samples[k];
+                float h = smp.position.y - TrackPath.SurfaceHeight - BridgeDeck;
+                if (h < 0.03f) { lastS = -1f; continue; }
+                if (lastS >= 0f && smp.s - lastS < spacing) continue;
+                lastS = smp.s;
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    Vector3 top = smp.position + smp.right * side * (half - size);
+                    top.y -= BridgeDeck;
+                    if (OverOtherTrack(path, top, smp.s, half + size)) continue;
+                    Vector3 bottom = new Vector3(top.x, TrackPath.SurfaceHeight, top.z);
+                    Box(b, (top + bottom) * 0.5f, new Vector3(size, top.y - bottom.y, size), smp.forward);
+                }
+            }
+        }
+
+        static bool OverOtherTrack(TrackPath path, Vector3 p, float ownS, float clearance)
+        {
+            foreach (var o in path.Samples)
+            {
+                float ds = Mathf.Abs(o.s - ownS);
+                ds = Mathf.Min(ds, path.Length - ds);
+                if (ds < 0.5f) continue;
+                if (o.position.y > p.y) continue;
+                var d = o.position - p;
+                d.y = 0f;
+                if (d.sqrMagnitude < clearance * clearance) return true;
+            }
+            return false;
+        }
+
+        static void Box(Builder b, Vector3 center, Vector3 size, Vector3 fwd)
+        {
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-6f) fwd = Vector3.forward;
+            fwd.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, fwd);
+            Vector3 ex = right * size.x * 0.5f, ey = Vector3.up * size.y * 0.5f, ez = fwd * size.z * 0.5f;
+            void Face(Vector3 n, Vector3 u, Vector3 v)
+            {
+                Vector3 c = center + n;
+                b.Quad(Sub.Side, c - u - v, c - u + v, c + u + v, c + u - v, n.normalized);
+            }
+            // Caras exteriores (u × v apunta hacia fuera, orden de Unity).
+            Face(ex, ey, ez); Face(-ex, ez, ey);
+            Face(ez, ex, ey); Face(-ez, ey, ex);
+            Face(ey, ez, ex);
         }
 
         /// <summary>Banda paralela a una ranura cruzada (centro de la ranura + desplazamientos).</summary>

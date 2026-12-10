@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using RailRush.Cars;
 using RailRush.Input;
 using RailRush.Player;
+using RailRush.Track;
 using RailRush.Util;
 using UnityEngine;
 using UnityEngine.UI;
@@ -38,6 +39,9 @@ namespace RailRush.UI
     public class MainMenu : MonoBehaviour
     {
         public event Action<MenuSelection> Play;
+        /// <summary>El jugador ha elegido otro circuito (hay que reconstruir la pista).</summary>
+        public event Action<TrackChoice> TrackChanged;
+        TrackChoice track;
 
         static readonly Color Bg = new Color(0.078f, 0.094f, 0.141f, 0.94f);   // #141824
         static readonly Color Blue = new Color(0.161f, 0.659f, 1f);            // #29A8FF
@@ -63,7 +67,7 @@ namespace RailRush.UI
         readonly List<MenuButton> mainButtons = new List<MenuButton>();
         readonly List<MenuButton> carButtons = new List<MenuButton>();
         List<MenuButton> active;
-        MenuButton carButton, lapsButton;
+        MenuButton carButton, lapsButton, trackButton;
         Text carName, carDesc, hint;
         Transform turntable;
         GameObject previewCar;
@@ -76,11 +80,12 @@ namespace RailRush.UI
 
         public bool IsOpen => gameObject.activeSelf;
 
-        public static MainMenu Build(PlayerRig rig)
+        public static MainMenu Build(PlayerRig rig, TrackChoice track = TrackChoice.Sur, int laneCount = 2)
         {
             var go = new GameObject("Menu principal", typeof(RectTransform));
             var menu = go.AddComponent<MainMenu>();
             menu.rig = rig;
+            menu.track = track;
             menu.BuildInternal();
             return menu;
         }
@@ -115,12 +120,14 @@ namespace RailRush.UI
                 var logo = NewRect("Logo", pageMain, new Vector2(0f, 255f), new Vector2(460f, 211f));
                 logo.gameObject.AddComponent<RawImage>().texture = logoTex;
             }
-            float y = 100f;
-            AddButton(mainButtons, pageMain, "Contrarreloj", y, () => StartRace(RaceMode.Contrarreloj)); y -= 74f;
-            AddButton(mainButtons, pageMain, "Carrera contra la IA", y, () => StartRace(RaceMode.ContraIA)); y -= 74f;
-            var mr = AddButton(mainButtons, pageMain, "Realidad mixta  (próximamente)", y, null); mr.enabled = false; y -= 74f;
-            carButton = AddButton(mainButtons, pageMain, "", y, () => ShowPage(false)); y -= 74f;
-            lapsButton = AddButton(mainButtons, pageMain, "", y, CycleLaps); y -= 74f;
+            float y = 110f;
+            const float dy = 68f;
+            AddButton(mainButtons, pageMain, "Contrarreloj", y, () => StartRace(RaceMode.Contrarreloj)); y -= dy;
+            AddButton(mainButtons, pageMain, "Carrera contra la IA", y, () => StartRace(RaceMode.ContraIA)); y -= dy;
+            var mr = AddButton(mainButtons, pageMain, "Realidad mixta  (próximamente)", y, null); mr.enabled = false; y -= dy;
+            trackButton = AddButton(mainButtons, pageMain, "", y, CycleTrack); y -= dy;
+            carButton = AddButton(mainButtons, pageMain, "", y, () => ShowPage(false)); y -= dy;
+            lapsButton = AddButton(mainButtons, pageMain, "", y, CycleLaps); y -= dy;
             AddButton(mainButtons, pageMain, "Salir", y, Quit);
 
             // Página de coche.
@@ -206,6 +213,7 @@ namespace RailRush.UI
         {
             carButton.label.text = "Coche:  " + CarCatalog.Name(SelectedCar);
             lapsButton.label.text = "Vueltas:  " + LapOptions[lapIndex];
+            trackButton.label.text = "Circuito:  " + TrackLibrary.Name(track);
             carName.text = CarCatalog.Name(SelectedCar);
             carDesc.text = CarCatalog.Description(SelectedCar);
         }
@@ -230,6 +238,14 @@ namespace RailRush.UI
             carIndex = (carIndex + dir + CarCatalog.All.Length) % CarCatalog.All.Length;
             RefreshLabels();
             BuildPreview();
+        }
+
+        void CycleTrack()
+        {
+            int i = Mathf.Max(0, Array.IndexOf(TrackLibrary.All, track));
+            track = TrackLibrary.All[(i + 1) % TrackLibrary.All.Length];
+            RefreshLabels();
+            TrackChanged?.Invoke(track);
         }
 
         void CycleLaps()

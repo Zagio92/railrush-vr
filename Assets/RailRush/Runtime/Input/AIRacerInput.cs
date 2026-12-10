@@ -149,7 +149,7 @@ namespace RailRush.Input
 
         bool WantsToCross(TrackPath path, TrackPath.PieceSpan crossing)
         {
-            float otherLane = path.Layout.LaneOffset(1 - car.Lane);
+            float otherLane = path.Layout.LaneOffset(path.Layout.CrossLane(car.Lane));
             if (opponent != null && opponent.State == CarState.OnTrack)
             {
                 float ds = opponent.S - car.S;

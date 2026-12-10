@@ -37,6 +37,21 @@ namespace RailRush.Cars
             _ => "Muscle car con compresor sobre el capó.\nPotente y con mucho carácter.",
         };
 
+        /// <summary>Decoraciones alternativas para rivales repetidos (solo coches pintables).</summary>
+        public static void Livery(CarSpec spec, CarModelChoice choice, int index)
+        {
+            if (choice != CarModelChoice.Saeta) return;
+            var liveries = new[]
+            {
+                (new Color(0.78f, 0.06f, 0.08f), new Color(0.95f, 0.95f, 0.92f)), // rojo con franjas blancas
+                (new Color(0.98f, 0.72f, 0.05f), new Color(0.06f, 0.06f, 0.07f)), // amarillo con negro
+                (new Color(0.05f, 0.36f, 0.18f), new Color(0.96f, 0.85f, 0.3f)),  // verde con oro
+            };
+            var l = liveries[(index - 1 + liveries.Length) % liveries.Length];
+            spec.bodyColor = l.Item1;
+            spec.accentColor = l.Item2;
+        }
+
         public static void Apply(CarSpec spec, CarModelChoice choice)
         {
             switch (choice)
