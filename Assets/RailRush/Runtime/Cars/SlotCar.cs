@@ -44,8 +44,11 @@ namespace RailRush.Cars
         public float LateralAccel { get; private set; }
 
         // Dinámica de la carrocería pivotando sobre la guía.
-        float slipVel;
+        float slideVel;
+        float trailerYaw;
         float prevRatio;
+        /// <summary>Parte del ángulo de cola que viene del derrape (+ = cola hacia fuera de la curva × signo de la curvatura).</summary>
+        public float SlideAngle { get; private set; }
         public int Lane { get; private set; }
         public float LaneOffset { get; private set; }
         public bool LaneChangeArmed { get; private set; }
@@ -135,7 +138,9 @@ namespace RailRush.Cars
             Speed = 0f;
             SlipAngle = 0f;
             GripRatio = 0f;
-            slipVel = 0f;
+            slideVel = 0f;
+            trailerYaw = 0f;
+            SlideAngle = 0f;
             prevRatio = 0f;
             coastTimer = 0f;
             LongitudinalAccel = 0f;
@@ -214,9 +219,12 @@ namespace RailRush.Cars
         }
 
         /// <summary>
-        /// La carrocería gira alrededor de la guía como un muelle amortiguado: la cola se abre
-        /// hacia fuera según la fuerza lateral, se pasa y colea al cambiar de curva, y reacciona
-        /// más rápido cuanto más rápido va el coche. Devuelve true si hace un trompo.
+        /// La carrocería gira alrededor de la guía. Dos efectos se suman:
+        /// 1) Las ruedas traseras siguen a la guía como un remolque: despacio, la cola va por dentro
+        ///    de la curva (como un slot real a poca velocidad) y entra y sale de forma progresiva.
+        /// 2) La fuerza lateral empuja la cola hacia fuera: cerca del límite el coche va cruzado,
+        ///    al pasarse derrapa, y la cola tiene inercia (muelle amortiguado), así que colea.
+        /// Devuelve true si hace un trompo.
         /// </summary>
         bool UpdateBodyYaw(float k, float prevSpeed, float dt)
         {
@@ -224,38 +232,48 @@ namespace RailRush.Cars
             float side = Mathf.Abs(k) > 1e-4f ? Mathf.Sign(k) : 0f;
             float ratio = GripRatio;
             float speedFrac = Mathf.Clamp01(Speed / Mathf.Max(0.1f, Spec.maxSpeed));
+            float amount = Spec.pivotAmount;
+            float wheelbase = Mathf.Max(0.02f, Spec.Size.z * Spec.rearAxleFraction);
 
-            // Ángulo al que tiende la cola.
-            float target = Spec.baseSlipFraction * Spec.maxSlipAngle * Mathf.Clamp01(ratio) * Mathf.Clamp01(ratio);
+            // Cola hacia fuera que pide la fuerza lateral.
+            float r = Mathf.Clamp01(ratio);
+            float target = Spec.limitTailOut * r * r;
             if (ratio > 1f)
-                target += Spec.maxSlipAngle * (ratio - 1f) / Mathf.Max(0.01f, Spec.slideMargin);
-            if (ratio > 0.85f)
-                target += Throttle * Spec.powerOversteer * Mathf.Clamp01((ratio - 0.85f) / 0.15f);
-            target *= side;
+                target += (Spec.maxSlipAngle - Spec.limitTailOut) * (ratio - 1f) / Mathf.Max(0.01f, Spec.slideMargin);
+            if (ratio > 0.8f)
+                target += Throttle * Spec.throttleTailOut * Mathf.Clamp01((ratio - 0.8f) / 0.2f);
+            target *= side * amount;
 
             // Latigazo al entrar de golpe en una curva (la curvatura cambia de pieza a pieza).
             float dRatio = ratio - prevRatio;
-            if (dRatio > 0.05f && ratio > 0.5f)
-                slipVel += Spec.entryKick * dRatio * Spec.maxSlipAngle * speedFrac * side;
+            if (dRatio > 0.05f && ratio > 0.4f)
+                slideVel += Spec.curveEntryKick * dRatio * Spec.maxSlipAngle * speedFrac * side * amount;
             prevRatio = ratio;
 
-            // Muelle amortiguado (semi-implícito, estable con pasos grandes).
-            float w = Mathf.Lerp(Spec.pivotFrequencyLow, Spec.pivotFrequencyHigh, speedFrac);
-            float z = Spec.pivotDamping;
-            float steps = Mathf.Ceil(dt / 0.008f);
+            float w = Mathf.Lerp(Spec.tailResponseLow, Spec.tailResponseHigh, speedFrac);
+            float z = Spec.tailDamping;
+            int steps = Mathf.Max(1, Mathf.CeilToInt(dt / 0.008f));
             float h = dt / steps;
+            float grip = 1f - r * r; // cuanto más cerca del límite, menos manda la trayectoria de remolque
             for (int i = 0; i < steps; i++)
             {
-                slipVel += (w * w * (target - SlipAngle) - 2f * z * w * slipVel) * h;
-                SlipAngle += slipVel * h;
+                // Remolque: ángulo del eje trasero respecto a la ranura (negativo = cola por dentro).
+                float trailerRate = -Speed * Mathf.Sin(trailerYaw * Mathf.Deg2Rad) / wheelbase - Speed * k;
+                trailerYaw += trailerRate * Mathf.Rad2Deg * h;
+                trailerYaw = Mathf.Clamp(trailerYaw, -60f, 60f);
+
+                // Inercia de la cola hacia fuera.
+                slideVel += (w * w * (target - SlideAngle) - 2f * z * w * slideVel) * h;
+                SlideAngle += slideVel * h;
             }
+            SlipAngle = trailerYaw * grip + SlideAngle;
 
             // Aceleraciones filtradas para el cabeceo y balanceo de la carrocería.
             float a = 1f - Mathf.Exp(-10f * dt);
             LongitudinalAccel = Mathf.Lerp(LongitudinalAccel, (Speed - prevSpeed) / dt, a);
             LateralAccel = Mathf.Lerp(LateralAccel, Speed * Speed * k, a);
 
-            return Mathf.Abs(SlipAngle) > Spec.maxSlipAngle * Spec.spinOutFactor;
+            return Mathf.Abs(SlideAngle) > Spec.maxSlipAngle * Spec.spinOutLimit * Mathf.Max(1f, amount);
         }
 
         void HandleLaneChange(TrackPath.Sample smp)
@@ -353,7 +371,9 @@ namespace RailRush.Cars
             Speed = 0f;
             GripRatio = 0f;
             SlipAngle = 0f;
-            slipVel = 0f;
+            slideVel = 0f;
+            trailerYaw = 0f;
+            SlideAngle = 0f;
             prevRatio = 0f;
             LongitudinalAccel = 0f;
             LateralAccel = 0f;

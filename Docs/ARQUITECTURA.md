@@ -51,11 +51,12 @@ Tools/
 - **Física arcade predecible.** Fuerza lateral = v² / radio del carril; límite = (agarre de neumáticos + imán + peralte) · g.
   Por encima del límite el coche derrapa y pierde velocidad; más de un 15 % por encima se sale con física de
   cuerpo rígido. La IA usa las mismas funciones para saber a qué velocidad puede entrar en cada curva.
-- **La carrocería pivota sobre la guía.** El ángulo de cola es un muelle amortiguado (`SlotCar.UpdateBodyYaw`):
-  tiende a abrirse según la fuerza lateral, recibe un latigazo al entrar de golpe en una curva, se pasa y colea
-  al salir o en las eses, y reacciona más rápido cuanto más rápido va. Si la cola pasa de `maxSlipAngle × spinOutFactor`
-  el coche hace un trompo y se sale. La carrocería además cabecea al acelerar o frenar y se balancea en curva
-  (`CarVisual`), sin mover la guía. Los ajustes están en `CarSpec`, apartado "Inercia sobre la guía".
+- **La carrocería pivota sobre la guía.** (`SlotCar.UpdateBodyYaw`) Las ruedas traseras siguen a la guía como
+  un remolque: despacio la cola va por dentro de la curva y entra y sale de forma progresiva. Al acercarse al
+  límite, la fuerza lateral la empuja hacia fuera (muelle amortiguado con inercia, latigazo al entrar fuerte,
+  coleo en las eses). Si el derrape pasa de `maxSlipAngle × spinOutLimit`, trompo. La carrocería cabecea y se
+  balancea (`CarVisual`) sin mover la guía. Ajustes en `CarSpec`, apartado "Inercia sobre la guía";
+  `pivotAmount` lo exagera todo a la vez.
 - **Cada carril tiene su radio.** El carril exterior de una curva es más largo pero permite ir más rápido,
   como en la realidad. Por eso el cambio de carril tiene valor táctico.
 - **Todo en el espacio local de la pista.** Los coches se mueven relativos a la pista, así que da igual si la

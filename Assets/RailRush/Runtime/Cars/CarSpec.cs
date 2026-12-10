@@ -46,20 +46,24 @@ namespace RailRush.Cars
         public float maxSlipAngle = 28f;
 
         [Header("Inercia sobre la guía")]
-        [Tooltip("Rigidez del giro de la carrocería alrededor de la guía a baja velocidad (rad/s). Más bajo = cola más perezosa.")]
-        public float pivotFrequencyLow = 8f;
-        [Tooltip("Rigidez a velocidad máxima (rad/s). A más velocidad la cola reacciona más rápido y con más golpe.")]
-        public float pivotFrequencyHigh = 16f;
-        [Tooltip("Amortiguación del giro (0-1). Por debajo de 1 la cola se pasa y colea al salir de las curvas o en las eses.")]
-        [Range(0.1f, 1f)] public float pivotDamping = 0.45f;
-        [Tooltip("Ángulo de cola que se ve aun sin derrapar, en el límite de agarre (fracción de maxSlipAngle).")]
-        [Range(0f, 0.5f)] public float baseSlipFraction = 0.12f;
+        [Tooltip("Exageración general del pivote sobre la guía (1 = normal, 1,5-2 = muy visible).")]
+        [Range(0.5f, 2.5f)] public float pivotAmount = 1f;
+        [Tooltip("Distancia de la guía al eje trasero, en fracción del largo del coche. Las ruedas traseras siguen a la guía como un remolque.")]
+        [Range(0.4f, 0.9f)] public float rearAxleFraction = 0.68f;
+        [Tooltip("Ángulo de cola hacia fuera en el límite de agarre, sin derrapar aún (grados).")]
+        public float limitTailOut = 10f;
+        [Tooltip("Velocidad de reacción de la cola a baja velocidad (rad/s). Más bajo = cola más pesada.")]
+        public float tailResponseLow = 5f;
+        [Tooltip("Velocidad de reacción de la cola a velocidad máxima (rad/s).")]
+        public float tailResponseHigh = 10f;
+        [Tooltip("Amortiguación de la cola (0-1). Más bajo = colea más al salir de las curvas y en las eses.")]
+        [Range(0.1f, 1f)] public float tailDamping = 0.38f;
         [Tooltip("Sobreviraje con gas: grados extra de cola al pisar a fondo cerca del límite.")]
-        public float powerOversteer = 5f;
+        public float throttleTailOut = 6f;
         [Tooltip("Latigazo al entrar en una curva: cuanto más brusco y rápido se entra, más se abre la cola.")]
-        public float entryKick = 4f;
-        [Tooltip("Trompo: si la cola pasa de maxSlipAngle × este factor, el coche se sale.")]
-        public float spinOutFactor = 1.4f;
+        public float curveEntryKick = 5f;
+        [Tooltip("Trompo: si la cola derrapa más de maxSlipAngle × este factor, el coche se sale.")]
+        public float spinOutLimit = 1.45f;
 
         [Header("Cuerpo")]
         public float mass = 0.09f;
