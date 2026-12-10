@@ -97,9 +97,9 @@ namespace RailRush.UI
             rt.sizeDelta = new Vector2(Width, Height);
             rt.localScale = Vector3.one * Scale;
 
-            var bg = Rect("Fondo", transform, Vector2.zero, new Vector2(Width, Height));
+            var bg = NewRect("Fondo", transform, Vector2.zero, new Vector2(Width, Height));
             bg.gameObject.AddComponent<Image>().color = Bg;
-            var frame = Rect("Marco", transform, new Vector2(0f, -Height * 0.5f + 3f), new Vector2(Width, 6f));
+            var frame = NewRect("Marco", transform, new Vector2(0f, -Height * 0.5f + 3f), new Vector2(Width, 6f));
             frame.gameObject.AddComponent<Image>().color = Blue;
 
             // Preferencias guardadas.
@@ -108,11 +108,11 @@ namespace RailRush.UI
             lapIndex = Mathf.Max(0, Array.IndexOf(LapOptions, PlayerPrefs.GetInt(PrefLaps, 5)));
 
             // Página principal.
-            pageMain = Rect("Principal", transform, Vector2.zero, new Vector2(Width, Height));
+            pageMain = NewRect("Principal", transform, Vector2.zero, new Vector2(Width, Height));
             var logoTex = Resources.Load<Texture2D>("RailRush/Logo");
             if (logoTex != null)
             {
-                var logo = Rect("Logo", pageMain, new Vector2(0f, 235f), new Vector2(520f, 238f));
+                var logo = NewRect("Logo", pageMain, new Vector2(0f, 235f), new Vector2(520f, 238f));
                 logo.gameObject.AddComponent<RawImage>().texture = logoTex;
             }
             float y = 70f;
@@ -124,7 +124,7 @@ namespace RailRush.UI
             AddButton(mainButtons, pageMain, "Salir", y, Quit);
 
             // Página de coche.
-            pageCar = Rect("Coche", transform, Vector2.zero, new Vector2(Width, Height));
+            pageCar = NewRect("Coche", transform, Vector2.zero, new Vector2(Width, Height));
             var title = Label(pageCar, "Elige tu coche", 54, new Vector2(-250f, 300f), new Vector2(560f, 80f), Amber);
             title.fontStyle = FontStyle.Bold;
             carName = Label(pageCar, "", 64, new Vector2(-250f, 180f), new Vector2(560f, 90f), Color.white);
@@ -161,7 +161,7 @@ namespace RailRush.UI
 
         MenuButton AddButton(List<MenuButton> list, Transform page, string text, float y, Action onClick, float x = 0f, float width = 640f)
         {
-            var rt = Rect("Boton", page, new Vector2(x, y), new Vector2(width, 66f));
+            var rt = NewRect("Boton", page, new Vector2(x, y), new Vector2(width, 66f));
             var b = new MenuButton { rt = rt, bg = rt.gameObject.AddComponent<Image>(), onClick = onClick };
             b.label = Label(rt, text, 36, Vector2.zero, new Vector2(width, 66f), Color.white);
             b.label.alignment = TextAnchor.MiddleCenter;
@@ -169,7 +169,7 @@ namespace RailRush.UI
             return b;
         }
 
-        static RectTransform Rect(string name, Transform parent, Vector2 pos, Vector2 size)
+        static RectTransform NewRect(string name, Transform parent, Vector2 pos, Vector2 size)
         {
             var go = new GameObject(name, typeof(RectTransform));
             var rt = (RectTransform)go.transform;
@@ -181,7 +181,7 @@ namespace RailRush.UI
 
         Text Label(Transform parent, string text, int size, Vector2 pos, Vector2 box, Color color)
         {
-            var rt = Rect("Texto", parent, pos, box);
+            var rt = NewRect("Texto", parent, pos, box);
             var t = rt.gameObject.AddComponent<Text>();
             t.font = font;
             t.fontSize = size;
