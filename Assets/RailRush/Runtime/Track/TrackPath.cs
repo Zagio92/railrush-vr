@@ -1,0 +1,266 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace RailRush.Track
+{
+    /// <summary>
+    /// Geometría calculada de un circuito: la línea central muestreada a lo largo de su
+    /// distancia "s" (metros), en el espacio local de la pista (Y arriba, origen en la salida).
+    /// Todo lo demás (coches, IA, malla, tiempos) se apoya en esta clase.
+    /// No depende de escenas ni de componentes, así que se puede probar en tests de editor.
+    /// </summary>
+    public sealed class TrackPath
+    {
+        public struct Sample
+        {
+            public float s;
+            public Vector3 position;   // centro de la pista, a nivel de la superficie
+            public Vector3 forward;
+            public Vector3 up;
+            public Vector3 right;
+            /// <summary>Curvatura con signo de la línea central (1/radio). Positiva = gira a la izquierda.</summary>
+            public float curvature;
+            public float bankDeg;
+            public int pieceIndex;
+        }
+
+        public struct PieceSpan
+        {
+            public int index;
+            public TrackPiece piece;
+            public float start;
+            public float end;
+            public float Length => end - start;
+        }
+
+        /// <summary>Altura de la superficie sobre la base de la pista (grosor de las piezas).</summary>
+        public const float SurfaceHeight = 0.012f;
+
+        public TrackLayout Layout { get; }
+        public float Length { get; }
+        public IReadOnlyList<PieceSpan> Pieces => pieces;
+        public IReadOnlyList<Sample> Samples => samples;
+        /// <summary>Distancia entre el final y el principio antes de corregir (debería ser ~0).</summary>
+        public float ClosureError { get; }
+        /// <summary>Diferencia de rumbo al cerrar, en grados (debería ser múltiplo de 360).</summary>
+        public float ClosureHeadingDeg { get; }
+        public Bounds LocalBounds { get; }
+
+        readonly List<PieceSpan> pieces = new List<PieceSpan>();
+        readonly List<Sample> samples = new List<Sample>();
+        readonly float step;
+
+        // Estado de inicio de cada pieza, para la evaluación analítica.
+        readonly List<Vector3> pieceStartPos = new List<Vector3>();
+        readonly List<float> pieceStartYaw = new List<float>();
+        readonly List<float> pieceStartHeight = new List<float>();
+        Vector3 closureCorrection;
+
+        public TrackPath(TrackLayout layout, float sampleStep = 0.01f)
+        {
+            Layout = layout ?? throw new ArgumentNullException(nameof(layout));
+            if (layout.pieces == null || layout.pieces.Count == 0)
+                throw new ArgumentException("El circuito no tiene piezas", nameof(layout));
+
+            // 1) Recorrer las piezas acumulando posición y rumbo (yaw en grados, + = derecha).
+            Vector3 pos = Vector3.zero;
+            float yaw = 0f;
+            float height = 0f;
+            float s = 0f;
+            for (int i = 0; i < layout.pieces.Count; i++)
+            {
+                var piece = layout.pieces[i];
+                float len = PieceLength(piece);
+                pieces.Add(new PieceSpan { index = i, piece = piece, start = s, end = s + len });
+                pieceStartPos.Add(pos);
+                pieceStartYaw.Add(yaw);
+                pieceStartHeight.Add(height);
+                EvaluatePiece(i, len, out pos, out yaw);
+                height += piece.rise;
+                s += len;
+            }
+            Length = s;
+
+            Vector3 closure = pos - Vector3.zero;
+            ClosureError = new Vector2(closure.x, closure.z).magnitude;
+            ClosureHeadingDeg = Mathf.DeltaAngle(0f, yaw);
+            // Si el circuito no cierra exacto (redondeos), repartimos el error a lo largo de la vuelta.
+            closureCorrection = -new Vector3(closure.x, 0f, closure.z);
+
+            // 2) Muestrear a paso fijo.
+            int n = Mathf.Max(8, Mathf.CeilToInt(Length / sampleStep));
+            step = Length / n;
+            var min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+            var max = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+            for (int k = 0; k <= n; k++)
+            {
+                var smp = ComputeSample(Mathf.Min(k * step, Length));
+                samples.Add(smp);
+                min = Vector3.Min(min, smp.position);
+                max = Vector3.Max(max, smp.position);
+            }
+            var b = new Bounds();
+            b.SetMinMax(min, max);
+            b.Expand(new Vector3(layout.trackWidth, 0f, layout.trackWidth));
+            LocalBounds = b;
+        }
+
+        public float PieceLength(TrackPiece piece)
+        {
+            switch (piece.type)
+            {
+                case PieceType.Curve:
+                    return Layout.Radius(piece.radiusIndex) * Mathf.Abs(piece.angleDeg) * Mathf.Deg2Rad;
+                default:
+                    return Mathf.Max(0.001f, piece.length);
+            }
+        }
+
+        static Vector3 Forward(float yawDeg) => Quaternion.Euler(0f, yawDeg, 0f) * Vector3.forward;
+        static Vector3 Right(float yawDeg) => Quaternion.Euler(0f, yawDeg, 0f) * Vector3.right;
+
+        /// <summary>Posición plana (XZ) y rumbo tras recorrer t metros de la pieza i.</summary>
+        void EvaluatePiece(int i, float t, out Vector3 pos, out float yaw)
+        {
+            var piece = Layout.pieces[i];
+            Vector3 p0 = pieceStartPos[i];
+            float yaw0 = pieceStartYaw[i];
+            if (piece.type == PieceType.Curve)
+            {
+                float r = Layout.Radius(piece.radiusIndex);
+                float side = Mathf.Sign(piece.angleDeg); // +1 izquierda, -1 derecha
+                float thetaDeg = t / r * Mathf.Rad2Deg;
+                Vector3 center = p0 - side * r * Right(yaw0);
+                yaw = yaw0 - side * thetaDeg;
+                pos = center + side * r * Right(yaw);
+            }
+            else
+            {
+                yaw = yaw0;
+                pos = p0 + Forward(yaw0) * t;
+            }
+        }
+
+        static float Smooth(float x) => x * x * (3f - 2f * x);
+        static float SmoothDeriv(float x) => 6f * x * (1f - x);
+
+        Sample ComputeSample(float s)
+        {
+            int i = PieceIndexAt(s);
+            var span = pieces[i];
+            var piece = span.piece;
+            float t = Mathf.Clamp(s - span.start, 0f, span.Length);
+            float u = span.Length > 0f ? t / span.Length : 0f;
+
+            EvaluatePiece(i, t, out Vector3 flat, out float yaw);
+            flat += closureCorrection * (s / Length);
+
+            float h = pieceStartHeight[i] + piece.rise * Smooth(u);
+            float slope = span.Length > 0f ? piece.rise * SmoothDeriv(u) / span.Length : 0f;
+
+            Vector3 fwdFlat = Forward(yaw);
+            Vector3 fwd = (fwdFlat + Vector3.up * slope).normalized;
+            Vector3 rightFlat = Right(yaw);
+
+            float curvature = 0f;
+            float bank = 0f;
+            if (piece.type == PieceType.Curve)
+            {
+                float side = Mathf.Sign(piece.angleDeg);
+                curvature = side / Layout.Radius(piece.radiusIndex);
+                // El peralte entra y sale suavemente en el primer y último 20 % de la curva.
+                float w = Mathf.Clamp01(Mathf.Min(u, 1f - u) / 0.2f);
+                bank = piece.bankDeg * Smooth(w);
+            }
+
+            // Arriba perpendicular a la pendiente; el peralte levanta el lado exterior.
+            Vector3 up = Vector3.Cross(fwd, rightFlat).normalized;
+            float roll = Mathf.Sign(curvature) * bank;
+            Quaternion rollQ = Quaternion.AngleAxis(roll, fwd);
+            up = rollQ * up;
+            Vector3 right = Vector3.Cross(up, fwd).normalized;
+
+            return new Sample
+            {
+                s = s,
+                position = new Vector3(flat.x, SurfaceHeight + h, flat.z),
+                forward = fwd,
+                up = up,
+                right = right,
+                curvature = curvature,
+                bankDeg = bank,
+                pieceIndex = i,
+            };
+        }
+
+        /// <summary>Normaliza una distancia al rango [0, Length).</summary>
+        public float Wrap(float s)
+        {
+            s %= Length;
+            if (s < 0f) s += Length;
+            return s;
+        }
+
+        public int PieceIndexAt(float s)
+        {
+            s = Mathf.Clamp(s, 0f, Length);
+            // Búsqueda binaria sobre los tramos.
+            int lo = 0, hi = pieces.Count - 1;
+            while (lo < hi)
+            {
+                int mid = (lo + hi + 1) / 2;
+                if (pieces[mid].start <= s) lo = mid; else hi = mid - 1;
+            }
+            return lo;
+        }
+
+        /// <summary>Muestra interpolada en la distancia s (se normaliza a la vuelta).</summary>
+        public Sample Evaluate(float s)
+        {
+            s = Wrap(s);
+            float f = s / step;
+            int i = Mathf.Clamp((int)f, 0, samples.Count - 2);
+            float t = f - i;
+            var a = samples[i];
+            var b = samples[i + 1];
+            return new Sample
+            {
+                s = s,
+                position = Vector3.Lerp(a.position, b.position, t),
+                forward = Vector3.Slerp(a.forward, b.forward, t).normalized,
+                up = Vector3.Slerp(a.up, b.up, t).normalized,
+                right = Vector3.Slerp(a.right, b.right, t).normalized,
+                curvature = t < 0.5f ? a.curvature : b.curvature,
+                bankDeg = Mathf.Lerp(a.bankDeg, b.bankDeg, t),
+                pieceIndex = t < 0.5f ? a.pieceIndex : b.pieceIndex,
+            };
+        }
+
+        /// <summary>Posición en un carril desplazado lateralmente (positivo = derecha).</summary>
+        public Vector3 PositionAt(float s, float lateralOffset, float heightOffset = 0f)
+        {
+            var smp = Evaluate(s);
+            return smp.position + smp.right * lateralOffset + smp.up * heightOffset;
+        }
+
+        /// <summary>
+        /// Curvatura efectiva de un carril desplazado. Un carril exterior tiene un radio mayor
+        /// (curvatura menor) que el interior.
+        /// </summary>
+        public static float LaneCurvature(float centerCurvature, float lateralOffset)
+        {
+            float denom = 1f + lateralOffset * centerCurvature;
+            return denom > 0.05f ? centerCurvature / denom : centerCurvature / 0.05f;
+        }
+
+        /// <summary>
+        /// Cuánto avanza la línea central cuando un coche recorre "laneDistance" metros por su carril.
+        /// </summary>
+        public static float CenterDistanceFromLane(float laneDistance, float centerCurvature, float lateralOffset)
+        {
+            float denom = 1f + lateralOffset * centerCurvature;
+            return laneDistance / Mathf.Max(0.05f, denom);
+        }
+    }
+}

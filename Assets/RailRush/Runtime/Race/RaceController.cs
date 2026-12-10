@@ -1,0 +1,215 @@
+using System;
+using System.Collections.Generic;
+using RailRush.Cars;
+using RailRush.Input;
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace RailRush.Race
+{
+    public enum RacePhase
+    {
+        Countdown,
+        Racing,
+        Finished,
+    }
+
+    /// <summary>
+    /// Flujo de la carrera: semáforo, vueltas, fin de carrera y reinicio.
+    /// Se ejecuta antes que los coches para que lean el mando de este mismo frame.
+    /// </summary>
+    [DefaultExecutionOrder(-50)]
+    public class RaceController : MonoBehaviour
+    {
+        public int totalLaps = 10;
+        public float lightInterval = 0.8f;
+
+        public RacePhase Phase { get; private set; }
+        public IReadOnlyList<Racer> Racers => racers;
+        public Racer Player { get; private set; }
+        /// <summary>Etapa del semáforo: 0 apagado, 1-3 rojas, 4 verde.</summary>
+        public int LightStage { get; private set; }
+        public string TrackId { get; set; } = "pista";
+
+        /// <summary>Mensaje temporal para el marcador ("¡Vuelta rápida!", "Fuera de pista"...).</summary>
+        public event Action<string, float> Message;
+        public event Action<Racer> LapCompleted;
+
+        readonly List<Racer> racers = new List<Racer>();
+        readonly List<int> gridLanes = new List<int>();
+        StartLights lights;
+        float timer;
+        float greenDelay;
+        int lastStage = -1;
+        float slowMoTimer;
+        float baseFixedDelta;
+
+        string BestKey => "railrush_mejor_vuelta_" + TrackId;
+
+        public void Setup(StartLights startLights, int laps)
+        {
+            lights = startLights;
+            totalLaps = laps;
+            baseFixedDelta = Time.fixedDeltaTime;
+        }
+
+        public Racer AddRacer(string name, SlotCar car, IRacerInput input, bool isPlayer, int lane)
+        {
+            var r = new Racer(name, car, input, isPlayer);
+            racers.Add(r);
+            gridLanes.Add(lane);
+            if (isPlayer)
+            {
+                Player = r;
+                r.SeedBest(PlayerPrefs.GetFloat(BestKey, -1f));
+                car.Deslotted += OnPlayerDeslotted;
+                car.LaneChanged += _ => Message?.Invoke("Cambio de carril", 0.8f);
+            }
+            return r;
+        }
+
+        public void StartRace()
+        {
+            for (int i = 0; i < racers.Count; i++)
+            {
+                racers[i].Car.ResetTo(0f, gridLanes[i]);
+                racers[i].ResetTimes();
+            }
+            Phase = RacePhase.Countdown;
+            timer = 0f;
+            greenDelay = UnityEngine.Random.Range(0.3f, 1.1f);
+            LightStage = 0;
+            lastStage = -1;
+            lights?.Show(0);
+            RestoreTime();
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            foreach (var r in racers) r.Input?.Tick(dt);
+
+            UpdateSlowMo();
+
+            switch (Phase)
+            {
+                case RacePhase.Countdown: UpdateCountdown(dt); break;
+                case RacePhase.Racing: UpdateRacing(dt); break;
+                case RacePhase.Finished:
+                    if (RestartPressed(true)) StartRace();
+                    break;
+            }
+
+            if (Phase != RacePhase.Finished && RestartPressed(false)) StartRace();
+        }
+
+        void UpdateCountdown(float dt)
+        {
+            timer += dt;
+            int stage = Mathf.Min(3, Mathf.FloorToInt(timer / lightInterval) + 1);
+            if (timer >= lightInterval * 3f + greenDelay) stage = 4;
+            if (stage != lastStage)
+            {
+                lastStage = stage;
+                LightStage = stage;
+                lights?.Show(stage);
+                lights?.Beep(stage == 4);
+            }
+            if (stage == 4)
+            {
+                Phase = RacePhase.Racing;
+                foreach (var r in racers) r.Car.Frozen = false;
+                Message?.Invoke("¡YA!", 0.8f);
+            }
+        }
+
+        void UpdateRacing(float dt)
+        {
+            if (LightStage == 4 && timer > lightInterval * 3f + greenDelay + 2f)
+            {
+                LightStage = 0;
+                lights?.Show(0);
+            }
+            timer += dt;
+
+            foreach (var r in racers)
+            {
+                if (!r.Tick(dt, totalLaps)) continue;
+                LapCompleted?.Invoke(r);
+                if (r.IsPlayer)
+                {
+                    if (r.NewBestThisLap)
+                    {
+                        PlayerPrefs.SetFloat(BestKey, r.BestLapTime);
+                        PlayerPrefs.Save();
+                        Message?.Invoke("¡Vuelta rápida! " + FormatTime(r.BestLapTime), 1.5f);
+                    }
+                    if (r.Finished)
+                    {
+                        Phase = RacePhase.Finished;
+                        foreach (var other in racers) other.Car.InputEnabled = false;
+                        Message?.Invoke("¡Bandera a cuadros!", 2f);
+                    }
+                }
+                else if (r.Finished)
+                {
+                    r.Car.InputEnabled = false;
+                }
+            }
+        }
+
+        void OnPlayerDeslotted(SlotCar car)
+        {
+            Message?.Invoke("¡Fuera de pista!", 1.2f);
+            // Cámara lenta breve: el momento más divertido de un Scalextric.
+            slowMoTimer = 0.45f;
+            Time.timeScale = 0.35f;
+            Time.fixedDeltaTime = baseFixedDelta * Time.timeScale;
+        }
+
+        void UpdateSlowMo()
+        {
+            if (slowMoTimer <= 0f) return;
+            slowMoTimer -= Time.unscaledDeltaTime;
+            if (slowMoTimer <= 0f) RestoreTime();
+        }
+
+        void RestoreTime()
+        {
+            slowMoTimer = 0f;
+            Time.timeScale = 1f;
+            if (baseFixedDelta > 0f) Time.fixedDeltaTime = baseFixedDelta;
+        }
+
+        /// <summary>Menú (cualquier momento) o, al terminar, A/X o el gatillo; Intro en el teclado.</summary>
+        bool RestartPressed(bool finished)
+        {
+            XRControllers.Update();
+            var l = XRControllers.Left;
+            var r = XRControllers.Right;
+            bool pressed = l.menuDown || r.menuDown;
+            if (finished) pressed |= l.primaryDown || r.primaryDown;
+#if ENABLE_INPUT_SYSTEM
+            var kb = Keyboard.current;
+            if (kb != null) pressed |= kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
+            var gp = Gamepad.current;
+            if (gp != null) pressed |= gp.startButton.wasPressedThisFrame;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            pressed |= UnityEngine.Input.GetKeyDown(KeyCode.Return);
+#endif
+            return pressed;
+        }
+
+        void OnDestroy() => RestoreTime();
+
+        public static string FormatTime(float seconds)
+        {
+            if (seconds < 0f) return "--.---";
+            int m = Mathf.FloorToInt(seconds / 60f);
+            float s = seconds - m * 60f;
+            return m > 0 ? $"{m}:{s:00.000}" : $"{s:0.000}";
+        }
+    }
+}

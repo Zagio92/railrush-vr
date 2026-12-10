@@ -1,0 +1,66 @@
+# Arquitectura del prototipo
+
+El prototipo construye toda la escena por código desde un único componente (`RailRushGame`).
+Así la escena casi no tiene contenido que se pueda romper al fusionar cambios en Git, y cada pieza
+del juego se puede sustituir por otra sin tocar las demás.
+
+```
+Assets/RailRush/
+├── Runtime/                    (ensamblado RailRush.Runtime)
+│   ├── Core/RailRushGame.cs    punto de entrada: monta sala, pista, coches, jugador y carrera
+│   ├── Track/                  pista modular
+│   │   ├── TrackPiece.cs       una pieza: recta, curva (radio 1-4, ángulo), cambio de carril; peralte y rampa
+│   │   ├── TrackLayout.cs      un circuito = lista de piezas (ScriptableObject, se puede crear como asset)
+│   │   ├── TrackLibrary.cs     circuitos incluidos: "Circuito del Sur" (inspirado en Jerez)
+│   │   ├── TrackPath.cs        geometría calculada: posición, orientación y curvatura en cada punto
+│   │   └── TrackMeshBuilder.cs malla de la pista (asfalto, ranuras, pianos, línea de meta)
+│   ├── Cars/
+│   │   ├── CarSpec.cs          parámetros del coche + física pura (SlotCarPhysics)
+│   │   ├── SlotCar.cs          el coche: carril, derrape, salida de pista, recolocación
+│   │   ├── CarVisual.cs        modelo provisional hecho con primitivas
+│   │   └── CarFeedback.cs      sonido del motor y vibración del mando
+│   ├── Input/
+│   │   ├── IRacerInput.cs      lo que un piloto pide al coche (gatillo, cambio de carril, recolocar)
+│   │   ├── PlayerRacerInput.cs jugador: mandos de Quest, teclado o mando de consola
+│   │   ├── AIRacerInput.cs     IA que mira la pista por delante y frena a tiempo
+│   │   └── XRControllers.cs    lectura de mandos y vibración vía OpenXR
+│   ├── Race/                   semáforo, vueltas, tiempos, récord guardado, cámara lenta
+│   ├── Modes/                  dónde se juega (IPlayArea): sala virtual hoy, mesa real mañana
+│   ├── Player/PlayerRig.cs     cámara y manos, puntos de vista alrededor de la mesa
+│   ├── UI/RaceHud.cs           marcador flotante
+│   └── Util/                   materiales y sonidos generados por código
+├── Editor/                     menú "RailRush" que configura URP y crea la escena
+├── Tests/Editor/               pruebas de pista y física
+└── Resources/RailRush/         portada del juego y materiales base
+```
+
+## Decisiones
+
+- **La pista es datos.** Un circuito es una lista de piezas como las de un Scalextric real.
+  El futuro editor de pistas solo tiene que producir un `TrackLayout`; la malla, la física, la IA y los
+  tiempos salen de `TrackPath`. Añadir una pieza nueva (cruce, loop, salto) es añadir un tipo y su geometría.
+- **El coche no sabe quién lo conduce.** `SlotCar` lee un `IRacerInput`. El jugador, la IA y en el futuro
+  un jugador en red son intercambiables.
+- **Física arcade predecible.** Fuerza lateral = v² / radio del carril; límite = (agarre de neumáticos + imán + peralte) · g.
+  Por encima del límite el coche derrapa y pierde velocidad; más de un 15 % por encima se sale con física de
+  cuerpo rígido. La IA usa las mismas funciones para saber a qué velocidad puede entrar en cada curva.
+- **Cada carril tiene su radio.** El carril exterior de una curva es más largo pero permite ir más rápido,
+  como en la realidad. Por eso el cambio de carril tiene valor táctico.
+- **Todo en el espacio local de la pista.** Los coches se mueven relativos a la pista, así que da igual si la
+  pista está sobre la mesa virtual o sobre una mesa real detectada por MR Utility Kit, o si está escalada.
+- **Sin dependencias de prefabs del SDK de Meta.** La cámara y los mandos usan la API XR estándar de Unity
+  sobre OpenXR. El SDK de Meta se instala ya (para el Project Setup Tool, passthrough y MRUK) y se usará
+  en el modo de realidad mixta.
+- **Sin TextMeshPro ni assets externos.** El marcador usa uGUI con la fuente integrada, y los sonidos
+  se generan por código. Todo se puede sustituir por arte definitivo más adelante.
+
+## Siguientes pasos propuestos
+
+1. **Realidad mixta:** passthrough + MR Utility Kit para encontrar la mesa más grande de la habitación y
+   colocar la pista encima (escalada para que quepa), con colocación manual si no hay mesa y modo "alfombra"
+   en el suelo. Encaja como otra implementación de `IPlayArea`.
+2. **Rival IA de verdad:** choques entre coches en el cambio de carril, perfiles (prudente, agresiva,
+   inconsistente) y posiciones en carrera.
+3. **Menú inicial** con la portada, elección de modo, circuito y coche.
+4. **Coches con modelo 3D** y sonidos grabados.
+5. **Más piezas y circuitos**, y después el editor de pistas.

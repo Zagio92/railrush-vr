@@ -1,2 +1,29 @@
-# railrush-vr
+# RailRush VR
+
 RailRush VR es un juego de coches de ranura (slot cars) para Meta Quest 3 donde el jugador solo controla una cosa: cuánto aprieta el gatillo.
+
+![Portada](Assets/RailRush/Resources/RailRush/Portada.jpg)
+
+## Estado: primer prototipo jugable
+
+- Un coche en el **Circuito del Sur**, un trazado inspirado en Jerez con 13 curvas, recta larga con rampa,
+  horquillas y curvas peraltadas.
+- **Gatillo analógico** como acelerador; soltarlo frena, como el mando de un Scalextric.
+- **Derrape y salida de pista**: si entras demasiado rápido la cola se abre, y si te pasas sale volando
+  (con cámara lenta breve) y el comisario lo devuelve a la pista.
+- **Cambio de carril** con B / Y en la pieza de cambio de la recta de meta.
+- **Modo inmersivo**: una sala de juegos virtual con una mesa de slot; puedes cambiar de lado de la mesa
+  y ajustar su altura.
+- Semáforo de salida, vueltas, tiempos, vuelta rápida guardada, vibración y sonido del motor.
+- Rival IA experimental (desactivado por defecto).
+
+La **realidad mixta** (pista sobre tu mesa real) es el siguiente paso.
+
+## Empezar
+
+- **[Cómo abrir y probar el prototipo](Docs/CONFIGURACION.md)** (Unity 6.7, SDK de Meta, Quest 3).
+- **[Arquitectura](Docs/ARQUITECTURA.md)**: cómo está organizado el código y qué viene después.
+
+## Tecnología
+
+Unity 6.7 LTS · Universal Render Pipeline · OpenXR · Meta XR All-in-One SDK (incluye MR Utility Kit).

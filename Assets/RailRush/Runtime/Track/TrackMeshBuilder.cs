@@ -1,0 +1,197 @@
+using System.Collections.Generic;
+using RailRush.Util;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace RailRush.Track
+{
+    /// <summary>
+    /// Genera la malla visual de la pista a partir de un <see cref="TrackPath"/>:
+    /// asfalto, ranuras, líneas, pianos en las curvas, laterales y línea de meta.
+    /// Una sola malla con varios submeshes (uno por material) para pocas draw calls en Quest.
+    /// </summary>
+    public static class TrackMeshBuilder
+    {
+        enum Sub { Road, Groove, Line, CurbRed, CurbWhite, Side, Checker, Count }
+
+        const float GrooveHalfWidth = 0.0025f;
+        const float LineHalfWidth = 0.002f;
+        const float LineInset = 0.008f;
+        const float CurbWidth = 0.022f;
+        const float CurbStripe = 0.03f;
+        const float Lift = 0.0006f; // separa capas para evitar z-fighting
+
+        class Builder
+        {
+            public readonly List<Vector3> verts = new List<Vector3>();
+            public readonly List<Vector3> normals = new List<Vector3>();
+            public readonly List<int>[] tris = new List<int>[(int)Sub.Count];
+
+            public Builder()
+            {
+                for (int i = 0; i < tris.Length; i++) tris[i] = new List<int>();
+            }
+
+            public void Quad(Sub sub, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n)
+            {
+                // a-b en el borde inicial (izq-der), d-c en el borde final.
+                int i = verts.Count;
+                verts.Add(a); verts.Add(b); verts.Add(c); verts.Add(d);
+                normals.Add(n); normals.Add(n); normals.Add(n); normals.Add(n);
+                var t = tris[(int)sub];
+                t.Add(i); t.Add(i + 3); t.Add(i + 1);
+                t.Add(i + 1); t.Add(i + 3); t.Add(i + 2);
+            }
+
+            /// <summary>Tira continua entre dos desplazamientos laterales, con normales suaves.</summary>
+            public void Strip(Sub sub, TrackPath path, int from, int to, System.Func<TrackPath.Sample, (float l, float r)> offsets, float lift)
+            {
+                var samples = path.Samples;
+                int start = verts.Count;
+                int count = 0;
+                for (int k = from; k <= to; k++)
+                {
+                    var smp = samples[k];
+                    var (l, r) = offsets(smp);
+                    verts.Add(smp.position + smp.right * l + smp.up * lift);
+                    verts.Add(smp.position + smp.right * r + smp.up * lift);
+                    normals.Add(smp.up); normals.Add(smp.up);
+                    count++;
+                }
+                var t = tris[(int)sub];
+                for (int k = 0; k < count - 1; k++)
+                {
+                    int a = start + k * 2;
+                    // Orden de vértices para que la cara mire hacia arriba (Unity: horario visto de frente).
+                    t.Add(a); t.Add(a + 2); t.Add(a + 1);
+                    t.Add(a + 1); t.Add(a + 2); t.Add(a + 3);
+                }
+            }
+        }
+
+        public static Mesh Build(TrackPath path)
+        {
+            var b = new Builder();
+            var layout = path.Layout;
+            float half = layout.trackWidth * 0.5f;
+            int last = path.Samples.Count - 1;
+
+            // Asfalto.
+            b.Strip(Sub.Road, path, 0, last, _ => (-half, half), 0f);
+
+            // Ranuras de los dos carriles.
+            for (int lane = 0; lane < layout.LaneCount; lane++)
+            {
+                float o = layout.LaneOffset(lane);
+                b.Strip(Sub.Groove, path, 0, last, _ => (o - GrooveHalfWidth, o + GrooveHalfWidth), Lift);
+            }
+
+            // Líneas blancas de borde.
+            b.Strip(Sub.Line, path, 0, last, _ => (-half + LineInset - LineHalfWidth, -half + LineInset + LineHalfWidth), Lift);
+            b.Strip(Sub.Line, path, 0, last, _ => (half - LineInset - LineHalfWidth, half - LineInset + LineHalfWidth), Lift);
+
+            foreach (var span in path.Pieces)
+            {
+                int from = Mathf.Clamp(Mathf.FloorToInt(span.start / path.Length * last), 0, last);
+                int to = Mathf.Clamp(Mathf.CeilToInt(span.end / path.Length * last), 0, last);
+
+                if (span.piece.type == PieceType.LaneChange)
+                {
+                    // Ranuras cruzadas: de cada carril al otro.
+                    float o0 = layout.LaneOffset(0), o1 = layout.LaneOffset(1);
+                    var sp = span;
+                    b.Strip(Sub.Groove, path, from, to, smp => CrossOffsets(smp, sp, o0, o1), Lift * 1.5f);
+                    b.Strip(Sub.Groove, path, from, to, smp => CrossOffsets(smp, sp, o1, o0), Lift * 1.5f);
+                }
+
+                if (span.piece.IsCurve)
+                {
+                    // Pianos rojos y blancos en el exterior de la curva.
+                    float side = Mathf.Sign(span.piece.angleDeg); // exterior: derecha (+1) si gira a la izquierda
+                    for (int k = from; k < to; k++)
+                    {
+                        var s0 = path.Samples[k];
+                        var s1 = path.Samples[k + 1];
+                        int stripe = Mathf.FloorToInt(s0.s / CurbStripe);
+                        var sub = (stripe & 1) == 0 ? Sub.CurbRed : Sub.CurbWhite;
+                        float inner = side * half, outer = side * (half + CurbWidth);
+                        Vector3 a = s0.position + s0.right * inner;
+                        Vector3 bb = s0.position + s0.right * outer + s0.up * 0.002f;
+                        Vector3 c = s1.position + s1.right * outer + s1.up * 0.002f;
+                        Vector3 d = s1.position + s1.right * inner;
+                        if (side > 0) b.Quad(sub, a, bb, c, d, s0.up);
+                        else b.Quad(sub, bb, a, d, c, s0.up);
+                    }
+                }
+            }
+
+            // Laterales: de los bordes de la pista hasta la base (y = 0), para dar volumen y tapar rampas.
+            for (int k = 0; k < last; k++)
+            {
+                var s0 = path.Samples[k];
+                var s1 = path.Samples[k + 1];
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    Vector3 top0 = s0.position + s0.right * side * half;
+                    Vector3 top1 = s1.position + s1.right * side * half;
+                    Vector3 bot0 = new Vector3(top0.x, 0f, top0.z);
+                    Vector3 bot1 = new Vector3(top1.x, 0f, top1.z);
+                    Vector3 n = s0.right * side;
+                    if (side > 0) b.Quad(Sub.Side, top0, bot0, bot1, top1, n);
+                    else b.Quad(Sub.Side, bot0, top0, top1, bot1, n);
+                }
+            }
+
+            // Línea de meta a cuadros en s = 0.
+            {
+                var s0 = path.Evaluate(0.0f);
+                const int cols = 8, rows = 2;
+                float cell = layout.trackWidth / cols;
+                for (int r = 0; r < rows; r++)
+                    for (int c = 0; c < cols; c++)
+                    {
+                        var sub = ((r + c) & 1) == 0 ? Sub.Checker : Sub.Line;
+                        float l = -half + c * cell, rr = l + cell;
+                        float f0 = r * cell, f1 = f0 + cell;
+                        Vector3 o = s0.position + s0.up * Lift * 2f;
+                        b.Quad(sub,
+                            o + s0.right * l + s0.forward * f0,
+                            o + s0.right * rr + s0.forward * f0,
+                            o + s0.right * rr + s0.forward * f1,
+                            o + s0.right * l + s0.forward * f1,
+                            s0.up);
+                    }
+            }
+
+            var mesh = new Mesh { name = "Pista_" + layout.trackId, indexFormat = IndexFormat.UInt32 };
+            mesh.SetVertices(b.verts);
+            mesh.SetNormals(b.normals);
+            mesh.subMeshCount = (int)Sub.Count;
+            for (int i = 0; i < (int)Sub.Count; i++) mesh.SetTriangles(b.tris[i], i);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        static (float, float) CrossOffsets(TrackPath.Sample smp, TrackPath.PieceSpan span, float from, float to)
+        {
+            float u = Mathf.Clamp01((smp.s - span.start) / span.Length);
+            float o = Mathf.Lerp(from, to, u * u * (3f - 2f * u));
+            return (o - GrooveHalfWidth, o + GrooveHalfWidth);
+        }
+
+        /// <summary>Materiales en el mismo orden que los submeshes.</summary>
+        public static Material[] Materials()
+        {
+            return new[]
+            {
+                MaterialLibrary.Lit(new Color(0.16f, 0.16f, 0.17f), 0.25f), // asfalto
+                MaterialLibrary.Lit(new Color(0.02f, 0.02f, 0.02f), 0.1f),  // ranura
+                MaterialLibrary.Lit(new Color(0.92f, 0.92f, 0.9f), 0.3f),   // líneas
+                MaterialLibrary.Lit(new Color(0.85f, 0.1f, 0.1f), 0.35f),   // piano rojo
+                MaterialLibrary.Lit(new Color(0.95f, 0.95f, 0.95f), 0.35f), // piano blanco
+                MaterialLibrary.Lit(new Color(0.08f, 0.08f, 0.09f), 0.2f),  // laterales
+                MaterialLibrary.Lit(new Color(0.05f, 0.05f, 0.05f), 0.3f),  // cuadros negros
+            };
+        }
+    }
+}

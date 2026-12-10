@@ -1,0 +1,186 @@
+using System.IO;
+using System.Linq;
+using RailRush.Core;
+using RailRush.Util;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+
+namespace RailRush.EditorTools
+{
+    /// <summary>
+    /// Menú "RailRush" del editor. Deja el proyecto listo en un clic:
+    /// URP configurado para Quest, materiales base en Resources y la escena del prototipo.
+    /// Se puede ejecutar varias veces sin romper nada.
+    /// </summary>
+    public static class RailRushProjectSetup
+    {
+        const string Root = "Assets/RailRush";
+        const string SettingsFolder = Root + "/Settings";
+        const string ResourcesFolder = Root + "/Resources/RailRush";
+        const string ScenesFolder = Root + "/Scenes";
+        const string ScenePath = ScenesFolder + "/Prototipo.unity";
+
+        [MenuItem("RailRush/1. Configurar proyecto y crear escena", priority = 1)]
+        public static void SetupAll()
+        {
+            bool urpOk = EnsureUrp(out string urpReport);
+            EnsureMaterials();
+            EnsurePlayerSettings();
+            CreateScene();
+
+            EditorUtility.DisplayDialog("RailRush",
+                "Proyecto configurado.\n\n" + urpReport +
+                "\nMateriales base creados en " + ResourcesFolder +
+                "\nEscena creada y abierta: " + ScenePath +
+                "\n\nSiguiente paso: Meta > Tools > Project Setup Tool > Fix All (pestañas Android y Windows)." +
+                (urpOk ? "" : "\n\nAVISO: revisa el mensaje de URP de arriba."),
+                "Vale");
+        }
+
+        [MenuItem("RailRush/2. Abrir escena del prototipo", priority = 2)]
+        public static void OpenScene()
+        {
+            if (!File.Exists(ScenePath))
+            {
+                SetupAll();
+                return;
+            }
+            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                EditorSceneManager.OpenScene(ScenePath);
+        }
+
+        static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            string parent = Path.GetDirectoryName(path)?.Replace('\\', '/');
+            if (!string.IsNullOrEmpty(parent)) EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+        }
+
+        /// <summary>Busca o crea un asset de URP y lo asigna como pipeline por defecto y en todos los niveles de calidad.</summary>
+        static bool EnsureUrp(out string report)
+        {
+            var asset = GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;
+            string origin = "ya estaba asignado";
+            if (asset == null)
+            {
+                // ¿Hay alguno en el proyecto (por ejemplo, el del SDK de Meta o una plantilla)?
+                string guid = AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets" }).FirstOrDefault();
+                if (guid != null)
+                {
+                    asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
+                    origin = "se reutilizó " + AssetDatabase.GUIDToAssetPath(guid);
+                }
+            }
+            if (asset == null)
+            {
+                try
+                {
+                    EnsureFolder(SettingsFolder);
+                    var rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
+                    AssetDatabase.CreateAsset(rendererData, SettingsFolder + "/RailRush_Quest_Renderer.asset");
+                    asset = UniversalRenderPipelineAsset.Create(rendererData);
+                    AssetDatabase.CreateAsset(asset, SettingsFolder + "/RailRush_Quest_URP.asset");
+                    origin = "se creó " + SettingsFolder + "/RailRush_Quest_URP.asset";
+                }
+                catch (System.Exception e)
+                {
+                    report = "No se pudo crear el asset de URP automáticamente (" + e.Message + ").\n" +
+                             "Créalo a mano: Assets > Create > Rendering > URP Asset (with Universal Renderer), " +
+                             "asígnalo en Project Settings > Graphics y en Project Settings > Quality, y vuelve a ejecutar este menú.\n";
+                    return false;
+                }
+            }
+
+            // Ajustes pensados para Quest 3: MSAA 4x, sin HDR, sombras cercanas.
+            asset.msaaSampleCount = 4;
+            asset.supportsHDR = false;
+            asset.renderScale = 1f;
+            asset.shadowDistance = 6f;
+            asset.shadowCascadeCount = 1;
+            EditorUtility.SetDirty(asset);
+
+            GraphicsSettings.defaultRenderPipeline = asset;
+            int current = QualitySettings.GetQualityLevel();
+            for (int i = 0; i < QualitySettings.names.Length; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.renderPipeline = asset;
+            }
+            QualitySettings.SetQualityLevel(current, false);
+            AssetDatabase.SaveAssets();
+
+            report = "URP: " + origin + " y asignado en Graphics y en todos los niveles de Quality.\n";
+            return true;
+        }
+
+        static void EnsureMaterials()
+        {
+            EnsureFolder(ResourcesFolder);
+            CreateMaterialIfMissing(ResourcesFolder + "/RR_Lit.mat", "Universal Render Pipeline/Lit");
+            CreateMaterialIfMissing(ResourcesFolder + "/RR_Unlit.mat", "Universal Render Pipeline/Unlit");
+            AssetDatabase.SaveAssets();
+        }
+
+        static void CreateMaterialIfMissing(string path, string shaderName)
+        {
+            if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) return;
+            var shader = Shader.Find(shaderName);
+            if (shader == null)
+            {
+                Debug.LogError("[RailRush] No se encontró el shader " + shaderName + ". ¿Está instalado URP?");
+                return;
+            }
+            AssetDatabase.CreateAsset(new Material(shader), path);
+        }
+
+        static void EnsurePlayerSettings()
+        {
+            PlayerSettings.productName = "RailRush VR";
+            if (PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android).StartsWith("com.DefaultCompany")
+                || string.IsNullOrEmpty(PlayerSettings.GetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android)))
+            {
+                // Identificador provisional; cámbialo antes de publicar en la tienda.
+                PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.railrush.vr");
+            }
+        }
+
+        static void CreateScene()
+        {
+            EnsureFolder(ScenesFolder);
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+            Scene scene;
+            if (File.Exists(ScenePath))
+            {
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+            else
+            {
+                scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            }
+
+            if (Object.FindAnyObjectByType<RailRushGame>() == null)
+            {
+                var go = new GameObject("RailRush");
+                go.AddComponent<RailRushGame>();
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+
+            // Primera escena de la build.
+            var scenes = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
+            scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
+
+            // Aviso si faltan los materiales (p. ej. URP no instalado aún).
+            if (Resources.Load<Material>(MaterialLibrary.LitResource) == null)
+                Debug.LogWarning("[RailRush] Falta " + MaterialLibrary.LitResource + ". Vuelve a ejecutar el menú cuando URP esté instalado.");
+        }
+    }
+}
