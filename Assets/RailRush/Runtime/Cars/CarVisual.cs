@@ -12,6 +12,14 @@ namespace RailRush.Cars
         Transform[] wheels;
         Renderer laneIndicator;
         float wheelAngle;
+        // Carrocería que se inclina sobre las ruedas (cabeceo al acelerar/frenar y balanceo en curva).
+        Transform bodyShell;
+        float pitch, roll;
+
+        /// <summary>Grados de cabeceo por m/s² de aceleración (morro arriba al acelerar).</summary>
+        const float PitchPerAccel = 0.3f;
+        /// <summary>Grados de balanceo hacia fuera por m/s² de aceleración lateral (unos 3° en el límite).</summary>
+        const float RollPerAccel = 0.18f;
 
         public static CarVisual Build(Transform car, CarSpec spec)
         {
@@ -72,7 +80,7 @@ namespace RailRush.Cars
             float k = data.length > 0f ? spec.Size.z / data.length : spec.scale;
             model.localScale = Vector3.one * k;
             model.localPosition = new Vector3(0f, 0f, -data.guideZ * k);
-            MeshObject("Cuerpo", model, body, spec);
+            bodyShell = MeshObject("Cuerpo", model, body, spec).transform;
 
             wheelRadius = data.wheelRadius > 0f ? data.wheelRadius * k : wheelRadius;
             var list = new System.Collections.Generic.List<Transform>();
@@ -189,6 +197,19 @@ namespace RailRush.Cars
             // La guía sigue a la ranura aunque la carrocería derrape.
             if (guide != null)
                 guide.localRotation = car.State == CarState.OnTrack ? Quaternion.Euler(0f, car.SlipAngle, 0f) : Quaternion.identity;
+
+            // Inercia de la carrocería: cabecea y se balancea sobre las ruedas, sin mover la guía.
+            if (bodyShell != null)
+            {
+                bool on = car.State == CarState.OnTrack;
+                float targetPitch = on ? Mathf.Clamp(-car.LongitudinalAccel * PitchPerAccel, -3f, 3f) : 0f;
+                // Euler z + sube el lado derecho; en curva a la izquierda (lateral +) el lado de fuera es el derecho.
+                float targetRoll = on ? Mathf.Clamp(-car.LateralAccel * RollPerAccel, -4f, 4f) : 0f;
+                float a = 1f - Mathf.Exp(-12f * dt);
+                pitch = Mathf.Lerp(pitch, targetPitch, a);
+                roll = Mathf.Lerp(roll, targetRoll, a);
+                bodyShell.localRotation = Quaternion.Euler(pitch, 0f, roll);
+            }
 
             wheelAngle += car.Speed / Mathf.Max(0.001f, wheelRadius) * Mathf.Rad2Deg * dt;
             wheelAngle %= 360f;

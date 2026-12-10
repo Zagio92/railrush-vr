@@ -45,6 +45,22 @@ namespace RailRush.Cars
         [Tooltip("Ángulo máximo de cola abierta al derrapar (grados).")]
         public float maxSlipAngle = 28f;
 
+        [Header("Inercia sobre la guía")]
+        [Tooltip("Rigidez del giro de la carrocería alrededor de la guía a baja velocidad (rad/s). Más bajo = cola más perezosa.")]
+        public float pivotFrequencyLow = 8f;
+        [Tooltip("Rigidez a velocidad máxima (rad/s). A más velocidad la cola reacciona más rápido y con más golpe.")]
+        public float pivotFrequencyHigh = 16f;
+        [Tooltip("Amortiguación del giro (0-1). Por debajo de 1 la cola se pasa y colea al salir de las curvas o en las eses.")]
+        [Range(0.1f, 1f)] public float pivotDamping = 0.45f;
+        [Tooltip("Ángulo de cola que se ve aun sin derrapar, en el límite de agarre (fracción de maxSlipAngle).")]
+        [Range(0f, 0.5f)] public float baseSlipFraction = 0.12f;
+        [Tooltip("Sobreviraje con gas: grados extra de cola al pisar a fondo cerca del límite.")]
+        public float powerOversteer = 5f;
+        [Tooltip("Latigazo al entrar en una curva: cuanto más brusco y rápido se entra, más se abre la cola.")]
+        public float entryKick = 4f;
+        [Tooltip("Trompo: si la cola pasa de maxSlipAngle × este factor, el coche se sale.")]
+        public float spinOutFactor = 1.4f;
+
         [Header("Cuerpo")]
         public float mass = 0.09f;
         public Vector3 size = new Vector3(0.064f, 0.034f, 0.146f);
