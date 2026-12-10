@@ -57,29 +57,30 @@ namespace RailRush.UI
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
             var bg = NewRect("Fondo", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            bg.gameObject.AddComponent<Image>().color = new Color(0.03f, 0.04f, 0.08f, 0.82f);
+            bg.gameObject.AddComponent<Image>().color = new Color(0.078f, 0.094f, 0.141f, 0.85f); // #141824 (RailRush VR Look)
 
-            // Logotipo (portada recortada) arriba a la izquierda.
-            var portada = Resources.Load<Texture2D>("RailRush/Portada");
-            if (portada != null)
+            // Logotipo oficial (PNG sin fondo) arriba a la izquierda; si no está, el recorte de la portada.
+            var logoTex = Resources.Load<Texture2D>("RailRush/Logo");
+            var portada = logoTex == null ? Resources.Load<Texture2D>("RailRush/Portada") : null;
+            if (logoTex != null || portada != null)
             {
-                var logo = NewRect("Logo", transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -20f), new Vector2(300f, 130f));
+                var logo = NewRect("Logo", transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -14f), new Vector2(310f, 142f));
                 logo.pivot = new Vector2(0f, 1f);
                 var raw = logo.gameObject.AddComponent<RawImage>();
-                raw.texture = portada;
+                raw.texture = logoTex != null ? logoTex : portada;
                 // Zona central de la portada, donde está el logotipo.
-                raw.uvRect = new Rect(0.24f, 0.42f, 0.52f, 0.36f);
+                if (logoTex == null) raw.uvRect = new Rect(0.24f, 0.42f, 0.52f, 0.36f);
             }
 
             lapText = NewText("Vueltas", font, 64, TextAnchor.UpperRight, new Vector2(1f, 1f), new Vector2(-30f, -24f), new Vector2(560f, 90f));
             timesText = NewText("Tiempos", font, 44, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(30f, -170f), new Vector2(620f, 260f));
             centerText = NewText("Mensaje", font, 72, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(170f, -30f), new Vector2(700f, 120f));
-            centerText.color = new Color(1f, 0.82f, 0.2f);
+            centerText.color = new Color(1f, 0.702f, 0.102f); // #FFB31A
             footerText = NewText("Ayuda", font, 30, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(30f, 20f), new Vector2(1040f, 80f));
             footerText.color = new Color(0.7f, 0.75f, 0.85f);
 
             // Barras: gatillo y tensión del agarre.
-            throttleFill = NewBar("Gatillo", new Vector2(700f, -190f), new Color(0.2f, 0.75f, 1f), out _);
+            throttleFill = NewBar("Gatillo", new Vector2(700f, -190f), new Color(0.161f, 0.659f, 1f), out _); // #29A8FF
             gripFill = NewBar("Agarre", new Vector2(700f, -250f), new Color(0.3f, 1f, 0.4f), out gripImage);
             var tl = NewText("EtiquetaGatillo", font, 28, TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(560f, -175f), new Vector2(140f, 40f));
             tl.text = "Gatillo";
@@ -156,7 +157,7 @@ namespace RailRush.UI
             float grip = car.State == CarState.OnTrack ? Mathf.Clamp01(car.GripRatio / (1f + car.Spec.slideMargin)) : 1f;
             gripFill.sizeDelta = new Vector2(360f * grip, 0f);
             gripImage.color = car.GripRatio < 0.85f ? new Color(0.3f, 1f, 0.4f)
-                : car.GripRatio < 1f ? new Color(1f, 0.85f, 0.2f) : new Color(1f, 0.25f, 0.2f);
+                : car.GripRatio < 1f ? new Color(1f, 0.702f, 0.102f) : new Color(1f, 0.25f, 0.2f);
 
             // Mensaje central.
             if (race.Phase == RacePhase.Countdown)
