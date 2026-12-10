@@ -50,6 +50,13 @@ namespace RailRush.Cars
         public event Action<SlotCar> Deslotted;
         public event Action<SlotCar> Recovered;
         public event Action<SlotCar> LaneChanged;
+        /// <summary>Golpe con otro coche (intensidad aproximada en m/s).</summary>
+        public event Action<SlotCar, float> Bumped;
+
+        /// <summary>Está cruzando de un carril a otro en una pieza de cambio.</summary>
+        public bool IsChangingLane => changingLane;
+
+        BoxCollider trackCollider;
 
         Transform trackRoot;
         CarVisual visual;
@@ -80,7 +87,32 @@ namespace RailRush.Cars
             TotalDistance = 0f;
             transform.SetParent(trackRoot, false);
             visual = CarVisual.Build(transform, spec);
+            // Colisionador mientras va en la pista: los coches que salen volando rebotan contra él.
+            var colGo = new GameObject("ColisionPista");
+            colGo.transform.SetParent(transform, false);
+            trackCollider = colGo.AddComponent<BoxCollider>();
+            trackCollider.size = spec.Size;
+            trackCollider.center = new Vector3(0f, spec.Size.y * 0.5f, -spec.Size.z * 0.4f);
             ApplyPose(0f);
+        }
+
+        /// <summary>Golpe de otro coche en la pista: fija la velocidad tras el choque.</summary>
+        public void Bump(float newSpeed, float intensity)
+        {
+            if (State != CarState.OnTrack) return;
+            Speed = Mathf.Max(0f, newSpeed);
+            Bumped?.Invoke(this, intensity);
+        }
+
+        /// <summary>Saca el coche de la ranura por un golpe (lateralSign: hacia qué lado sale, + = derecha).</summary>
+        public void KnockOff(float lateralSign, float intensity)
+        {
+            if (State != CarState.OnTrack) return;
+            Bumped?.Invoke(this, intensity);
+            var smp = Path.Evaluate(S);
+            Speed = Mathf.Max(Speed, 0.6f);
+            // Deslot empuja hacia la derecha cuando la curvatura es positiva.
+            Deslot(smp, lateralSign >= 0f ? 1f : -1f);
         }
 
         /// <summary>Vuelve a la parrilla para una nueva carrera.</summary>
@@ -225,6 +257,7 @@ namespace RailRush.Cars
             Vector3 worldVel = trackRoot.TransformVector(localVel);
 
             transform.SetParent(null, true);
+            if (trackCollider != null) trackCollider.enabled = false;
             body = gameObject.AddComponent<Rigidbody>();
             body.mass = Spec.mass;
             body.linearDamping = 0.05f;
@@ -300,6 +333,7 @@ namespace RailRush.Cars
 
         void DestroyBody()
         {
+            if (trackCollider != null) trackCollider.enabled = true;
             if (bodyCollider != null) Destroy(bodyCollider);
             if (body != null) Destroy(body);
             bodyCollider = null;

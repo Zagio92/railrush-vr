@@ -72,11 +72,11 @@ namespace RailRush.UI
                 if (logoTex == null) raw.uvRect = new Rect(0.24f, 0.42f, 0.52f, 0.36f);
             }
 
-            lapText = NewText("Vueltas", font, 64, TextAnchor.UpperRight, new Vector2(1f, 1f), new Vector2(-30f, -24f), new Vector2(560f, 90f));
-            timesText = NewText("Tiempos", font, 44, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(30f, -170f), new Vector2(620f, 260f));
-            centerText = NewText("Mensaje", font, 72, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(170f, -30f), new Vector2(700f, 120f));
+            lapText = NewText("Vueltas", font, 60, TextAnchor.UpperRight, new Vector2(1f, 1f), new Vector2(-30f, -24f), new Vector2(700f, 80f));
+            timesText = NewText("Tiempos", font, 40, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(30f, -170f), new Vector2(500f, 250f));
+            centerText = NewText("Mensaje", font, 60, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(270f, -100f), new Vector2(520f, 150f));
             centerText.color = new Color(1f, 0.702f, 0.102f); // #FFB31A
-            footerText = NewText("Ayuda", font, 30, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(30f, 20f), new Vector2(1040f, 80f));
+            footerText = NewText("Ayuda", font, 28, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(30f, 16f), new Vector2(1040f, 80f));
             footerText.color = new Color(0.7f, 0.75f, 0.85f);
 
             // Barras: gatillo y tensión del agarre.
@@ -109,8 +109,12 @@ namespace RailRush.UI
             t.fontSize = size;
             t.alignment = align;
             t.color = Color.white;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
+            // Nunca se sale de su caja: ajusta el tamaño de letra si el texto no cabe.
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+            t.resizeTextForBestFit = true;
+            t.resizeTextMinSize = 14;
+            t.resizeTextMaxSize = size;
             t.raycastTarget = false;
             return t;
         }
@@ -175,8 +179,8 @@ namespace RailRush.UI
             }
 
             footerText.text = race.Phase == RacePhase.Finished
-                ? "A / X o Intro: correr otra vez     Menú o Esc: menú principal"
-                : "Gatillo: acelerar   A/X: recolocar   B/Y: cambio de carril   Joystick: lado de la mesa / altura   Menú: menú principal";
+                ? "A / X o Intro: correr otra vez\nMenú o Esc: menú principal"
+                : "Gatillo: acelerar   A/X: recolocar   B/Y: cambio de carril\nJoystick: lado de la mesa / altura   Menú: menú principal";
         }
 
         bool placed;

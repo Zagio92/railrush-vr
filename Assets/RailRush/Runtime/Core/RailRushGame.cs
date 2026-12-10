@@ -44,6 +44,8 @@ namespace RailRush.Core
         [Header("Rival IA (experimental)")]
         public bool aiRival = false;
         [Range(0.5f, 1.1f)] public float aiSkill = 0.9f;
+        [Tooltip("Probabilidad de que la IA entre pasada en cada curva (derrape o salida de pista).")]
+        [Range(0f, 0.5f)] public float aiMistakeChance = 0.07f;
         public CarModelChoice rivalModel = CarModelChoice.GT;
         public CarSpec rivalCar = new CarSpec
         {
@@ -148,12 +150,17 @@ namespace RailRush.Core
             {
                 int aiLane = 1 - playerLane;
                 var aiCar = CreateCar("Coche IA", trackRoot, aiLane, rivalCar, null);
-                var ai = new AIRacerInput(aiCar, aiSkill);
+                var ai = new AIRacerInput(aiCar, aiSkill) { mistakeChance = aiMistakeChance, opponent = playerCarObj };
                 aiCar.Driver = ai;
                 aiCar.gameObject.AddComponent<CarFeedback>();
                 sessionObjects.Add(aiCar.gameObject);
                 Race.AddRacer(rivalCar.displayName, aiCar, ai, false, aiLane);
             }
+
+            // Choques entre coches.
+            var collisions = Race.gameObject.AddComponent<CarCollisions>();
+            foreach (var go in sessionObjects)
+                if (go != null && go.TryGetComponent<SlotCar>(out var sc)) collisions.Add(sc);
 
             sessionObjects.Add(RaceHud.Build(Race, Rig, Area).gameObject);
             Race.StartRace();

@@ -58,9 +58,22 @@ namespace RailRush.Cars
         {
             if (car == null) car = GetComponent<SlotCar>();
             car.Deslotted += OnDeslotted;
+            car.Bumped += OnBumped;
         }
 
-        void OnDisable() => car.Deslotted -= OnDeslotted;
+        void OnDisable()
+        {
+            car.Deslotted -= OnDeslotted;
+            car.Bumped -= OnBumped;
+        }
+
+        void OnBumped(SlotCar c, float intensity)
+        {
+            fx.pitch = Random.Range(0.8f, 1.1f);
+            fx.PlayOneShot(ProceduralAudio.Clack(clackVariant++), Mathf.Clamp(intensity, 0.3f, 1f));
+            if (playerInput != null && XRControllers.XRActive)
+                XRControllers.Haptic(playerInput.ActiveHand, Mathf.Clamp(0.3f + intensity * 0.4f, 0.3f, 1f), 0.08f);
+        }
 
         void Update()
         {

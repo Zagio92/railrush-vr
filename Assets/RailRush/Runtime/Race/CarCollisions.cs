@@ -1,0 +1,121 @@
+using System.Collections.Generic;
+using RailRush.Cars;
+using UnityEngine;
+
+namespace RailRush.Race
+{
+    /// <summary>
+    /// Choques entre coches que van en la pista. Como los coches siguen la ranura (no usan física
+    /// mientras están dentro), los contactos se detectan aquí con cajas orientadas en planta:
+    /// - por detrás en el mismo carril: el de atrás frena y empuja al de delante; si llega muy rápido, se sale;
+    /// - de lado (en un cruce del cambio de carril o con la cola abierta al derrapar): ambos pierden
+    ///   velocidad y, si el golpe es fuerte, el que cruza o derrapa sale de la pista.
+    /// Los coches que ya han salido volando chocan con la física normal de Unity.
+    /// </summary>
+    public class CarCollisions : MonoBehaviour
+    {
+        [Tooltip("Diferencia de velocidad (m/s) a partir de la cual un golpe por detrás saca de pista al que embiste.")]
+        public float rearEndDeslotSpeed = 1.3f;
+        [Tooltip("Velocidad relativa (m/s) a partir de la cual un golpe lateral saca de pista.")]
+        public float sideDeslotSpeed = 0.7f;
+
+        readonly List<SlotCar> cars = new List<SlotCar>();
+        readonly Dictionary<long, float> cooldown = new Dictionary<long, float>();
+
+        public void Add(SlotCar car) => cars.Add(car);
+
+        void LateUpdate()
+        {
+            for (int i = 0; i < cars.Count; i++)
+            for (int j = i + 1; j < cars.Count; j++)
+            {
+                var a = cars[i];
+                var b = cars[j];
+                if (a == null || b == null) continue;
+                if (a.State != CarState.OnTrack || b.State != CarState.OnTrack) continue;
+                if (a.Frozen && b.Frozen) continue;
+                long key = ((long)a.GetInstanceID() << 32) ^ (uint)b.GetInstanceID();
+                if (cooldown.TryGetValue(key, out float until) && Time.time < until) continue;
+                if (!Overlap(a, b)) continue;
+                cooldown[key] = Time.time + 0.25f;
+                Resolve(a, b);
+            }
+        }
+
+        void Resolve(SlotCar a, SlotCar b)
+        {
+            var path = a.Path;
+            // Quién va delante (distancia más corta a lo largo de la vuelta).
+            float ds = b.S - a.S;
+            if (ds > path.Length * 0.5f) ds -= path.Length;
+            if (ds < -path.Length * 0.5f) ds += path.Length;
+            var front = ds >= 0f ? b : a;
+            var rear = ds >= 0f ? a : b;
+
+            bool sameLane = Mathf.Abs(a.LaneOffset - b.LaneOffset) < 0.01f && !a.IsChangingLane && !b.IsChangingLane;
+            if (sameLane)
+            {
+                float closing = rear.Speed - front.Speed;
+                if (closing <= 0f) return;
+                if (closing > rearEndDeslotSpeed)
+                {
+                    front.Bump(front.Speed + closing * 0.4f, closing);
+                    rear.KnockOff(Random.value < 0.5f ? -1f : 1f, closing);
+                }
+                else
+                {
+                    // Empujón: el de delante gana algo de velocidad y el de detrás se queda pegado.
+                    float vFront = front.Speed + closing * 0.35f;
+                    front.Bump(vFront, closing);
+                    rear.Bump(Mathf.Min(rear.Speed, vFront * 0.97f), closing);
+                }
+                return;
+            }
+
+            // Golpe lateral: en el cruce o por la cola abierta en un derrape.
+            float rel = Mathf.Abs(a.Speed - b.Speed) + 0.5f * Mathf.Max(a.Speed, b.Speed) * (a.IsChangingLane || b.IsChangingLane ? 1f : 0.4f);
+            SlotCar culprit = a.IsChangingLane ? a : b.IsChangingLane ? b
+                : Mathf.Abs(a.SlipAngle) >= Mathf.Abs(b.SlipAngle) ? a : b;
+            var victim = culprit == a ? b : a;
+            if (rel > sideDeslotSpeed)
+            {
+                float away = Mathf.Sign(culprit.LaneOffset - victim.LaneOffset);
+                culprit.KnockOff(away == 0f ? 1f : away, rel);
+                victim.Bump(victim.Speed * 0.7f, rel);
+            }
+            else
+            {
+                a.Bump(a.Speed * 0.75f, rel);
+                b.Bump(b.Speed * 0.75f, rel);
+            }
+        }
+
+        /// <summary>Choque de cajas orientadas en planta (teorema de los ejes separadores).</summary>
+        static bool Overlap(SlotCar a, SlotCar b)
+        {
+            Box(a, out var ca, out var fa, out var ra, out var ha);
+            Box(b, out var cb, out var fb, out var rb, out var hb);
+            var axes = new[] { fa, ra, fb, rb };
+            var d = cb - ca;
+            foreach (var ax in axes)
+            {
+                float pa = ha.x * Mathf.Abs(Vector2.Dot(ra, ax)) + ha.y * Mathf.Abs(Vector2.Dot(fa, ax));
+                float pb = hb.x * Mathf.Abs(Vector2.Dot(rb, ax)) + hb.y * Mathf.Abs(Vector2.Dot(fb, ax));
+                if (Mathf.Abs(Vector2.Dot(d, ax)) > pa + pb) return false;
+            }
+            return true;
+        }
+
+        static void Box(SlotCar car, out Vector2 center, out Vector2 fwd, out Vector2 right, out Vector2 half)
+        {
+            var t = car.transform;
+            var size = car.Spec.Size * t.lossyScale.x;
+            Vector3 c = t.TransformPoint(new Vector3(0f, 0f, -car.Spec.Size.z * 0.42f));
+            center = new Vector2(c.x, c.z);
+            fwd = new Vector2(t.forward.x, t.forward.z).normalized;
+            right = new Vector2(fwd.y, -fwd.x);
+            // Un poco más estrecha que la carrocería: en recta, carril con carril no se tocan.
+            half = new Vector2(size.x * 0.45f, size.z * 0.5f);
+        }
+    }
+}

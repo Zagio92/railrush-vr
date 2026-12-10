@@ -112,15 +112,15 @@ namespace RailRush.UI
             var logoTex = Resources.Load<Texture2D>("RailRush/Logo");
             if (logoTex != null)
             {
-                var logo = NewRect("Logo", pageMain, new Vector2(0f, 235f), new Vector2(520f, 238f));
+                var logo = NewRect("Logo", pageMain, new Vector2(0f, 255f), new Vector2(460f, 211f));
                 logo.gameObject.AddComponent<RawImage>().texture = logoTex;
             }
-            float y = 70f;
-            AddButton(mainButtons, pageMain, "Contrarreloj", y, () => StartRace(RaceMode.Contrarreloj)); y -= 82f;
-            AddButton(mainButtons, pageMain, "Carrera contra la IA", y, () => StartRace(RaceMode.ContraIA)); y -= 82f;
-            var mr = AddButton(mainButtons, pageMain, "Realidad mixta  (próximamente)", y, null); mr.enabled = false; y -= 82f;
-            carButton = AddButton(mainButtons, pageMain, "", y, () => ShowPage(false)); y -= 82f;
-            lapsButton = AddButton(mainButtons, pageMain, "", y, CycleLaps); y -= 82f;
+            float y = 100f;
+            AddButton(mainButtons, pageMain, "Contrarreloj", y, () => StartRace(RaceMode.Contrarreloj)); y -= 74f;
+            AddButton(mainButtons, pageMain, "Carrera contra la IA", y, () => StartRace(RaceMode.ContraIA)); y -= 74f;
+            var mr = AddButton(mainButtons, pageMain, "Realidad mixta  (próximamente)", y, null); mr.enabled = false; y -= 74f;
+            carButton = AddButton(mainButtons, pageMain, "", y, () => ShowPage(false)); y -= 74f;
+            lapsButton = AddButton(mainButtons, pageMain, "", y, CycleLaps); y -= 74f;
             AddButton(mainButtons, pageMain, "Salir", y, Quit);
 
             // Página de coche.
@@ -144,7 +144,8 @@ namespace RailRush.UI
             disc.transform.SetParent(turntable, false);
             MaterialLibrary.Primitive(PrimitiveType.Cylinder, turntable, new Vector3(0f, -0.005f, 0f), new Vector3(0.375f, 0.004f, 0.375f), ringMat, "Aro");
 
-            hint = Label(transform, "", 26, new Vector2(0f, -Height * 0.5f + 40f), new Vector2(Width - 60f, 40f), new Color(0.6f, 0.66f, 0.78f));
+            hint = Label(transform, "", 26, new Vector2(0f, -Height * 0.5f + 34f), new Vector2(Width - 80f, 36f), new Color(0.6f, 0.66f, 0.78f));
+            hint.alignment = TextAnchor.MiddleCenter;
 
             // Rayo del mando.
             laser = new GameObject("Laser").AddComponent<LineRenderer>();
@@ -161,9 +162,9 @@ namespace RailRush.UI
 
         MenuButton AddButton(List<MenuButton> list, Transform page, string text, float y, Action onClick, float x = 0f, float width = 640f)
         {
-            var rt = NewRect("Boton", page, new Vector2(x, y), new Vector2(width, 66f));
+            var rt = NewRect("Boton", page, new Vector2(x, y), new Vector2(width, 62f));
             var b = new MenuButton { rt = rt, bg = rt.gameObject.AddComponent<Image>(), onClick = onClick };
-            b.label = Label(rt, text, 36, Vector2.zero, new Vector2(width, 66f), Color.white);
+            b.label = Label(rt, text, 34, Vector2.zero, new Vector2(width - 20f, 58f), Color.white);
             b.label.alignment = TextAnchor.MiddleCenter;
             list.Add(b);
             return b;
@@ -189,7 +190,10 @@ namespace RailRush.UI
             t.color = color;
             t.alignment = TextAnchor.MiddleLeft;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+            t.resizeTextForBestFit = true;   // si no cabe, reduce la letra en vez de salirse
+            t.resizeTextMinSize = 14;
+            t.resizeTextMaxSize = size;
             t.raycastTarget = false;
             return t;
         }
