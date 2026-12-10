@@ -175,8 +175,8 @@ namespace RailRush.UI
             }
 
             footerText.text = race.Phase == RacePhase.Finished
-                ? "A / X: correr otra vez     Menú: reiniciar"
-                : "Gatillo: acelerar   A/X: recolocar   B/Y: cambio de carril   Joystick: lado de la mesa / altura   Menú: reiniciar";
+                ? "A / X o Intro: correr otra vez     Menú o Esc: menú principal"
+                : "Gatillo: acelerar   A/X: recolocar   B/Y: cambio de carril   Joystick: lado de la mesa / altura   Menú: menú principal";
         }
 
         bool placed;

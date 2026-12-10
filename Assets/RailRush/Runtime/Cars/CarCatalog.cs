@@ -15,8 +15,26 @@ namespace RailRush.Cars
     /// Aspecto de cada coche: modelo 3D, colores y medidas. La física (velocidad, agarre...) sigue
     /// en el CarSpec de cada coche, editable en el Inspector.
     /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class CarCatalog
     {
+        /// <summary>Orden en el que aparecen en el menú.</summary>
+        public static readonly CarModelChoice[] All = { CarModelChoice.BestiaV8, CarModelChoice.Turismo, CarModelChoice.GT };
+
+        public static string Name(CarModelChoice c) => c switch
+        {
+            CarModelChoice.BestiaV8 => "Bestia V8",
+            CarModelChoice.Turismo => "Turismo 25",
+            _ => "Prototipo GT",
+        };
+
+        public static string Description(CarModelChoice c) => c switch
+        {
+            CarModelChoice.BestiaV8 => "Muscle car con compresor sobre el capó.\nPotente y con mucho carácter.",
+            CarModelChoice.Turismo => "Turismo de carreras de finales de los 80.\nAmarillo, dorsal 25 y llantas de malla.",
+            _ => "Prototipo de resistencia bajo y ancho.\nRojo con franja blanca.",
+        };
+
         public static void Apply(CarSpec spec, CarModelChoice choice)
         {
             switch (choice)

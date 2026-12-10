@@ -289,7 +289,11 @@ namespace RailRush.Player
                 transform.SetPositionAndRotation(spotWorld, Quaternion.Euler(0f, spotYaw, 0f));
                 ApplyDesktopCamera();
             }
+            SpotApplied?.Invoke();
         }
+
+        /// <summary>Se ha colocado al jugador en un punto de vista (al empezar, al recentrar o al cambiar de lado).</summary>
+        public event System.Action SpotApplied;
 
         void ApplyDesktopCamera()
         {

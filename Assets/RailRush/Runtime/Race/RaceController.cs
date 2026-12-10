@@ -183,13 +183,13 @@ namespace RailRush.Race
             if (baseFixedDelta > 0f) Time.fixedDeltaTime = baseFixedDelta;
         }
 
-        /// <summary>Menú (cualquier momento) o, al terminar, A/X o el gatillo; Intro en el teclado.</summary>
+        /// <summary>Al terminar, A/X; en cualquier momento, Intro o Start del mando de consola. (El botón Menú abre el menú principal.)</summary>
         bool RestartPressed(bool finished)
         {
             XRControllers.Update();
             var l = XRControllers.Left;
             var r = XRControllers.Right;
-            bool pressed = l.menuDown || r.menuDown;
+            bool pressed = false;
             if (finished) pressed |= l.primaryDown || r.primaryDown;
 #if ENABLE_INPUT_SYSTEM
             var kb = Keyboard.current;

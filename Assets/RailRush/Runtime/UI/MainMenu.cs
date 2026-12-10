@@ -1,0 +1,454 @@
+using System;
+using System.Collections.Generic;
+using RailRush.Cars;
+using RailRush.Input;
+using RailRush.Player;
+using RailRush.Util;
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.XR;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace RailRush.UI
+{
+    /// <summary>Modos de juego del menú principal.</summary>
+    public enum RaceMode
+    {
+        Contrarreloj,   // solo, contra el reloj
+        ContraIA,       // un rival controlado por la IA
+    }
+
+    /// <summary>Lo que el jugador ha elegido en el menú.</summary>
+    public struct MenuSelection
+    {
+        public RaceMode mode;
+        public CarModelChoice car;
+        public int laps;
+    }
+
+    /// <summary>
+    /// Menú principal en el mundo (panel flotante sobre la mesa), con el estilo RailRush VR Look.
+    /// Se maneja apuntando con el mando y apretando el gatillo (rayo láser), con el joystick + A,
+    /// o en el PC con el ratón o las flechas + Intro. Dos páginas: principal y selección de coche,
+    /// con el coche girando sobre una peana.
+    /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    public class MainMenu : MonoBehaviour
+    {
+        public event Action<MenuSelection> Play;
+
+        static readonly Color Bg = new Color(0.078f, 0.094f, 0.141f, 0.94f);   // #141824
+        static readonly Color Blue = new Color(0.161f, 0.659f, 1f);            // #29A8FF
+        static readonly Color Amber = new Color(1f, 0.702f, 0.102f);           // #FFB31A
+        static readonly Color ButtonIdle = new Color(0.16f, 0.19f, 0.27f, 1f);
+        static readonly Color ButtonOff = new Color(0.12f, 0.13f, 0.17f, 1f);
+        static readonly int[] LapOptions = { 3, 5, 10, 20 };
+        const float Width = 1100f, Height = 760f, Scale = 0.0008f;
+        const string PrefCar = "railrush_coche", PrefLaps = "railrush_vueltas";
+
+        class MenuButton
+        {
+            public RectTransform rt;
+            public Image bg;
+            public Text label;
+            public Action onClick;
+            public bool enabled = true;
+        }
+
+        PlayerRig rig;
+        Font font;
+        Transform pageMain, pageCar;
+        readonly List<MenuButton> mainButtons = new List<MenuButton>();
+        readonly List<MenuButton> carButtons = new List<MenuButton>();
+        List<MenuButton> active;
+        MenuButton carButton, lapsButton;
+        Text carName, carDesc, hint;
+        Transform turntable;
+        GameObject previewCar;
+        LineRenderer laser;
+        int focus;
+        float prevTriggerL, prevTriggerR, stickTimer;
+
+        int carIndex;
+        int lapIndex = 1;
+
+        public bool IsOpen => gameObject.activeSelf;
+
+        public static MainMenu Build(PlayerRig rig)
+        {
+            var go = new GameObject("Menu principal", typeof(RectTransform));
+            var menu = go.AddComponent<MainMenu>();
+            menu.rig = rig;
+            menu.BuildInternal();
+            return menu;
+        }
+
+        // ------------------------------------------------------------------ construcción
+
+        void BuildInternal()
+        {
+            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var canvas = gameObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.worldCamera = rig.Camera;
+            var rt = (RectTransform)transform;
+            rt.sizeDelta = new Vector2(Width, Height);
+            rt.localScale = Vector3.one * Scale;
+
+            var bg = Rect("Fondo", transform, Vector2.zero, new Vector2(Width, Height));
+            bg.gameObject.AddComponent<Image>().color = Bg;
+            var frame = Rect("Marco", transform, new Vector2(0f, -Height * 0.5f + 3f), new Vector2(Width, 6f));
+            frame.gameObject.AddComponent<Image>().color = Blue;
+
+            // Preferencias guardadas.
+            int savedCar = PlayerPrefs.GetInt(PrefCar, (int)CarModelChoice.BestiaV8);
+            carIndex = Mathf.Max(0, Array.IndexOf(CarCatalog.All, (CarModelChoice)savedCar));
+            lapIndex = Mathf.Max(0, Array.IndexOf(LapOptions, PlayerPrefs.GetInt(PrefLaps, 5)));
+
+            // Página principal.
+            pageMain = Rect("Principal", transform, Vector2.zero, new Vector2(Width, Height));
+            var logoTex = Resources.Load<Texture2D>("RailRush/Logo");
+            if (logoTex != null)
+            {
+                var logo = Rect("Logo", pageMain, new Vector2(0f, 235f), new Vector2(520f, 238f));
+                logo.gameObject.AddComponent<RawImage>().texture = logoTex;
+            }
+            float y = 70f;
+            AddButton(mainButtons, pageMain, "Contrarreloj", y, () => StartRace(RaceMode.Contrarreloj)); y -= 82f;
+            AddButton(mainButtons, pageMain, "Carrera contra la IA", y, () => StartRace(RaceMode.ContraIA)); y -= 82f;
+            var mr = AddButton(mainButtons, pageMain, "Realidad mixta  (próximamente)", y, null); mr.enabled = false; y -= 82f;
+            carButton = AddButton(mainButtons, pageMain, "", y, () => ShowPage(false)); y -= 82f;
+            lapsButton = AddButton(mainButtons, pageMain, "", y, CycleLaps); y -= 82f;
+            AddButton(mainButtons, pageMain, "Salir", y, Quit);
+
+            // Página de coche.
+            pageCar = Rect("Coche", transform, Vector2.zero, new Vector2(Width, Height));
+            var title = Label(pageCar, "Elige tu coche", 54, new Vector2(-250f, 300f), new Vector2(560f, 80f), Amber);
+            title.fontStyle = FontStyle.Bold;
+            carName = Label(pageCar, "", 64, new Vector2(-250f, 180f), new Vector2(560f, 90f), Color.white);
+            carName.fontStyle = FontStyle.Bold;
+            carDesc = Label(pageCar, "", 32, new Vector2(-250f, 70f), new Vector2(560f, 120f), new Color(0.8f, 0.85f, 0.95f));
+            AddButton(carButtons, pageCar, "‹  Anterior", -60f, () => ChangeCar(-1), -380f, 260f);
+            AddButton(carButtons, pageCar, "Siguiente  ›", -60f, () => ChangeCar(1), -110f, 260f);
+            AddButton(carButtons, pageCar, "Elegir este coche", -160f, () => ShowPage(true), -250f, 540f);
+            // Peana para el coche, delante de la mitad derecha del panel.
+            var pedestalMat = MaterialLibrary.Lit(new Color(0.12f, 0.14f, 0.2f), 0.6f, 0.3f);
+            var ringMat = MaterialLibrary.Unlit(Blue);
+            turntable = new GameObject("Peana").transform;
+            turntable.SetParent(transform, false);
+            turntable.localPosition = new Vector3(260f, -170f, -120f);
+            turntable.localScale = Vector3.one / Scale; // trabajar en metros dentro de la peana
+            var disc = MaterialLibrary.Primitive(PrimitiveType.Cylinder, turntable, new Vector3(0f, -0.006f, 0f), new Vector3(0.36f, 0.006f, 0.36f), pedestalMat, "Disco");
+            disc.transform.SetParent(turntable, false);
+            MaterialLibrary.Primitive(PrimitiveType.Cylinder, turntable, new Vector3(0f, -0.005f, 0f), new Vector3(0.375f, 0.004f, 0.375f), ringMat, "Aro");
+
+            hint = Label(transform, "", 26, new Vector2(0f, -Height * 0.5f + 40f), new Vector2(Width - 60f, 40f), new Color(0.6f, 0.66f, 0.78f));
+
+            // Rayo del mando.
+            laser = new GameObject("Laser").AddComponent<LineRenderer>();
+            laser.transform.SetParent(rig.transform, false);
+            laser.useWorldSpace = true;
+            laser.positionCount = 2;
+            laser.widthMultiplier = 0.004f;
+            laser.sharedMaterial = MaterialLibrary.Unlit(Blue);
+            laser.enabled = false;
+
+            RefreshLabels();
+            ShowPage(true);
+        }
+
+        MenuButton AddButton(List<MenuButton> list, Transform page, string text, float y, Action onClick, float x = 0f, float width = 640f)
+        {
+            var rt = Rect("Boton", page, new Vector2(x, y), new Vector2(width, 66f));
+            var b = new MenuButton { rt = rt, bg = rt.gameObject.AddComponent<Image>(), onClick = onClick };
+            b.label = Label(rt, text, 36, Vector2.zero, new Vector2(width, 66f), Color.white);
+            b.label.alignment = TextAnchor.MiddleCenter;
+            list.Add(b);
+            return b;
+        }
+
+        static RectTransform Rect(string name, Transform parent, Vector2 pos, Vector2 size)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(parent, false);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            return rt;
+        }
+
+        Text Label(Transform parent, string text, int size, Vector2 pos, Vector2 box, Color color)
+        {
+            var rt = Rect("Texto", parent, pos, box);
+            var t = rt.gameObject.AddComponent<Text>();
+            t.font = font;
+            t.fontSize = size;
+            t.text = text;
+            t.color = color;
+            t.alignment = TextAnchor.MiddleLeft;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.raycastTarget = false;
+            return t;
+        }
+
+        // ------------------------------------------------------------------ lógica
+
+        CarModelChoice SelectedCar => CarCatalog.All[carIndex];
+
+        void RefreshLabels()
+        {
+            carButton.label.text = "Coche:  " + CarCatalog.Name(SelectedCar);
+            lapsButton.label.text = "Vueltas:  " + LapOptions[lapIndex];
+            carName.text = CarCatalog.Name(SelectedCar);
+            carDesc.text = CarCatalog.Description(SelectedCar);
+        }
+
+        void ShowPage(bool main)
+        {
+            pageMain.gameObject.SetActive(main);
+            pageCar.gameObject.SetActive(!main);
+            turntable.gameObject.SetActive(!main);
+            active = main ? mainButtons : carButtons;
+            focus = main ? 0 : carButtons.Count - 1;
+            if (!main) BuildPreview();
+            hint.text = XRControllers.XRActive
+                ? "Apunta con el mando y aprieta el gatillo  ·  Joystick y A también valen"
+                : "Ratón: clic  ·  Flechas e Intro  ·  Esc: volver";
+            PlayerPrefs.SetInt(PrefCar, (int)SelectedCar);
+            PlayerPrefs.SetInt(PrefLaps, LapOptions[lapIndex]);
+        }
+
+        void ChangeCar(int dir)
+        {
+            carIndex = (carIndex + dir + CarCatalog.All.Length) % CarCatalog.All.Length;
+            RefreshLabels();
+            BuildPreview();
+        }
+
+        void CycleLaps()
+        {
+            lapIndex = (lapIndex + 1) % LapOptions.Length;
+            RefreshLabels();
+            PlayerPrefs.SetInt(PrefLaps, LapOptions[lapIndex]);
+        }
+
+        void BuildPreview()
+        {
+            if (previewCar != null) Destroy(previewCar);
+            var spec = new CarSpec();
+            CarCatalog.Apply(spec, SelectedCar);
+            previewCar = new GameObject("CochePrevia");
+            previewCar.transform.SetParent(turntable, false);
+            previewCar.transform.localScale = Vector3.one * 2.6f;
+            var visual = CarVisual.Build(previewCar.transform, spec);
+            // Centrar el coche en la peana (el origen del modelo es la guía, en el morro).
+            visual.transform.localPosition = new Vector3(0f, 0f, spec.Size.z * 0.42f);
+        }
+
+        void StartRace(RaceMode mode)
+        {
+            PlayerPrefs.SetInt(PrefCar, (int)SelectedCar);
+            PlayerPrefs.SetInt(PrefLaps, LapOptions[lapIndex]);
+            PlayerPrefs.Save();
+            Play?.Invoke(new MenuSelection { mode = mode, car = SelectedCar, laps = LapOptions[lapIndex] });
+        }
+
+        static void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        /// <summary>Abre el menú (página principal) delante del jugador.</summary>
+        public void Open()
+        {
+            gameObject.SetActive(true);
+            ShowPage(true);
+            Reposition();
+        }
+
+        /// <summary>Coloca el panel delante de la cabeza, mirando al jugador.</summary>
+        public void Reposition()
+        {
+            var head = rig.Head;
+            Vector3 fwd;
+            if (XRControllers.XRActive)
+            {
+                // En el visor: a la altura de los ojos, sin seguir la inclinación de la cabeza.
+                fwd = head.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude < 1e-4f) fwd = rig.transform.forward;
+                fwd.Normalize();
+                transform.position = head.position + fwd * 0.95f + Vector3.down * 0.12f;
+                transform.rotation = Quaternion.LookRotation(fwd, Vector3.up) * Quaternion.Euler(8f, 0f, 0f);
+            }
+            else
+            {
+                // En el PC: centrado en la vista de la cámara.
+                fwd = head.forward;
+                transform.position = head.position + fwd * 1.0f;
+                transform.rotation = Quaternion.LookRotation(fwd, Vector3.up);
+            }
+        }
+
+        public void Close()
+        {
+            laser.enabled = false;
+            gameObject.SetActive(false);
+        }
+
+        // ------------------------------------------------------------------ entrada
+
+        void Update()
+        {
+            if (active == null) return;
+            if (turntable.gameObject.activeSelf) turntable.Rotate(0f, 40f * Time.unscaledDeltaTime, 0f, Space.Self);
+
+            int hovered = -1;
+            bool click = false;
+
+            if (XRControllers.XRActive)
+            {
+                XRControllers.Update();
+                var l = XRControllers.Left;
+                var r = XRControllers.Right;
+                // El mando que apunte al panel manda; si los dos, el derecho.
+                bool rightOk = TryHandRay(XRNode.RightHand, rig.RightHand, out var rayR);
+                bool leftOk = TryHandRay(XRNode.LeftHand, rig.LeftHand, out var rayL);
+                Vector3 pR = default, pL = default;
+                int hitR = rightOk ? HitButton(rayR, out pR) : -1;
+                int hitL = leftOk ? HitButton(rayL, out pL) : -1;
+                laser.enabled = false;
+                if (hitR >= 0 || (rightOk && hitL < 0))
+                {
+                    hovered = hitR;
+                    DrawLaser(rayR, hitR >= 0 ? pR : rayR.GetPoint(0.6f));
+                    click |= hitR >= 0 && r.trigger > 0.7f && prevTriggerR <= 0.7f;
+                }
+                else if (leftOk)
+                {
+                    hovered = hitL;
+                    DrawLaser(rayL, hitL >= 0 ? pL : rayL.GetPoint(0.6f));
+                    click |= hitL >= 0 && l.trigger > 0.7f && prevTriggerL <= 0.7f;
+                }
+                prevTriggerL = l.trigger;
+                prevTriggerR = r.trigger;
+
+                // Joystick + A como alternativa.
+                float sy = Mathf.Abs(l.stick.y) > Mathf.Abs(r.stick.y) ? l.stick.y : r.stick.y;
+                stickTimer -= Time.unscaledDeltaTime;
+                if (Mathf.Abs(sy) > 0.6f && stickTimer <= 0f) { MoveFocus(sy > 0 ? -1 : 1); stickTimer = 0.3f; }
+                if (Mathf.Abs(sy) < 0.3f) stickTimer = 0f;
+                if (l.primaryDown || r.primaryDown) ActivateFocus();
+                if ((l.secondaryDown || r.secondaryDown) && active == carButtons) ShowPage(true);
+            }
+            else
+            {
+                laser.enabled = false;
+#if ENABLE_INPUT_SYSTEM
+                var ms = Mouse.current;
+                if (ms != null && rig.Camera != null)
+                {
+                    var ray = rig.Camera.ScreenPointToRay(ms.position.ReadValue());
+                    hovered = HitButton(ray, out _);
+                    click = hovered >= 0 && ms.leftButton.wasPressedThisFrame;
+                }
+                var kb = Keyboard.current;
+                if (kb != null)
+                {
+                    if (kb.upArrowKey.wasPressedThisFrame) MoveFocus(-1);
+                    if (kb.downArrowKey.wasPressedThisFrame) MoveFocus(1);
+                    if (kb.leftArrowKey.wasPressedThisFrame && active == carButtons) ChangeCar(-1);
+                    if (kb.rightArrowKey.wasPressedThisFrame && active == carButtons) ChangeCar(1);
+                    if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) ActivateFocus();
+                    if (kb.escapeKey.wasPressedThisFrame && active == carButtons) ShowPage(true);
+                }
+#elif ENABLE_LEGACY_INPUT_MANAGER
+                if (rig.Camera != null)
+                {
+                    var ray = rig.Camera.ScreenPointToRay(UnityEngine.Input.mousePosition);
+                    hovered = HitButton(ray, out _);
+                    click = hovered >= 0 && UnityEngine.Input.GetMouseButtonDown(0);
+                }
+                if (UnityEngine.Input.GetKeyDown(KeyCode.UpArrow)) MoveFocus(-1);
+                if (UnityEngine.Input.GetKeyDown(KeyCode.DownArrow)) MoveFocus(1);
+                if (UnityEngine.Input.GetKeyDown(KeyCode.Return)) ActivateFocus();
+                if (UnityEngine.Input.GetKeyDown(KeyCode.Escape) && active == carButtons) ShowPage(true);
+#endif
+            }
+
+            if (hovered >= 0 && active[hovered].enabled) focus = hovered;
+            if (click && hovered >= 0) Activate(active[hovered]);
+            Paint();
+        }
+
+        bool TryHandRay(XRNode node, Transform hand, out Ray ray)
+        {
+            ray = default;
+            if (hand == null || !hand.gameObject.activeInHierarchy) return false;
+            ray = new Ray(hand.position, hand.forward);
+            return true;
+        }
+
+        int HitButton(Ray ray, out Vector3 point)
+        {
+            point = default;
+            var plane = new Plane(-transform.forward, transform.position);
+            if (!plane.Raycast(ray, out float dist) || dist > 5f) return -1;
+            point = ray.GetPoint(dist);
+            for (int i = 0; i < active.Count; i++)
+            {
+                var b = active[i];
+                if (!b.rt.gameObject.activeInHierarchy) continue;
+                Vector2 local = b.rt.InverseTransformPoint(point);
+                if (b.rt.rect.Contains(local)) return i;
+            }
+            return -1;
+        }
+
+        void DrawLaser(Ray ray, Vector3 end)
+        {
+            laser.enabled = true;
+            laser.SetPosition(0, ray.origin);
+            laser.SetPosition(1, end);
+        }
+
+        void MoveFocus(int dir)
+        {
+            for (int n = 0; n < active.Count; n++)
+            {
+                focus = (focus + dir + active.Count) % active.Count;
+                if (active[focus].enabled) break;
+            }
+        }
+
+        void ActivateFocus()
+        {
+            if (focus >= 0 && focus < active.Count) Activate(active[focus]);
+        }
+
+        void Activate(MenuButton b)
+        {
+            if (!b.enabled || b.onClick == null) return;
+            if (XRControllers.XRActive) XRControllers.Haptic(XRNode.RightHand, 0.3f, 0.05f);
+            b.onClick();
+        }
+
+        void Paint()
+        {
+            for (int i = 0; i < active.Count; i++)
+            {
+                var b = active[i];
+                bool f = i == focus && b.enabled;
+                b.bg.color = !b.enabled ? ButtonOff : f ? Blue : ButtonIdle;
+                b.label.color = !b.enabled ? new Color(0.45f, 0.48f, 0.55f) : f ? new Color(0.05f, 0.06f, 0.1f) : Color.white;
+            }
+        }
+    }
+}

@@ -5,6 +5,7 @@ using RailRush.Player;
 using RailRush.Race;
 using RailRush.Track;
 using RailRush.UI;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace RailRush.Core
@@ -36,6 +37,9 @@ namespace RailRush.Core
 
         [Tooltip("Árboles, grava, tribuna, boxes y vallas alrededor del circuito.")]
         public bool scenery = true;
+
+        [Tooltip("Mostrar el menú principal al empezar. Si se desactiva, arranca directamente una carrera con los valores de abajo.")]
+        public bool showMenu = true;
 
         [Header("Rival IA (experimental)")]
         public bool aiRival = false;
@@ -91,34 +95,105 @@ namespace RailRush.Core
                 TrackScenery.Build(trackRoot, Path, areaRect);
             }
 
-            // 3) Carrera y coches.
+            this.trackRoot = trackRoot;
+            this.lights = lights;
+            trackId = layout.trackId;
+
+            // 3) Jugador en el lado de la mesa más cercano a la línea de meta.
+            Rig = PlayerRig.Build(Area, NearestSpot(trackRoot.TransformPoint(Path.Evaluate(0f).position)));
+
+            // 4) Menú principal (o carrera directa si se desactiva en el Inspector).
+            if (showMenu)
+            {
+                Menu = MainMenu.Build(Rig);
+                Menu.Play += sel => StartSession(sel.mode == RaceMode.ContraIA, sel.car, sel.laps);
+                Rig.SpotApplied += () => { if (Menu.IsOpen) Menu.Reposition(); };
+                Menu.Open();
+            }
+            else
+            {
+                StartSession(aiRival, playerModel, laps);
+            }
+        }
+
+        Transform trackRoot;
+        StartLights lights;
+        string trackId;
+        readonly List<GameObject> sessionObjects = new List<GameObject>();
+
+        public MainMenu Menu { get; private set; }
+
+        /// <summary>Monta una carrera: coches, marcador y semáforo. Se llama desde el menú.</summary>
+        public void StartSession(bool withAI, CarModelChoice car, int lapCount)
+        {
+            EndSession();
+            if (Menu != null) Menu.Close();
+
             Race = new GameObject("Carrera").AddComponent<RaceController>();
-            Race.TrackId = layout.trackId;
-            Race.Setup(lights, laps);
+            Race.TrackId = trackId;
+            Race.Setup(lights, lapCount);
+            sessionObjects.Add(Race.gameObject);
 
             var playerInput = new PlayerRacerInput(throttleCurve);
-            CarCatalog.Apply(playerCar, playerModel);
-            CarCatalog.Apply(rivalCar, rivalModel);
+            CarCatalog.Apply(playerCar, car);
+            // El rival lleva otro coche distinto al del jugador.
+            var rivalChoice = rivalModel != car ? rivalModel : (car == CarModelChoice.GT ? CarModelChoice.Turismo : CarModelChoice.GT);
+            CarCatalog.Apply(rivalCar, rivalChoice);
             var playerCarObj = CreateCar("Coche jugador", trackRoot, playerLane, playerCar, playerInput);
             playerCarObj.gameObject.AddComponent<CarFeedback>().playerInput = playerInput;
+            sessionObjects.Add(playerCarObj.gameObject);
             Race.AddRacer("Tú", playerCarObj, playerInput, true, playerLane);
 
-            if (aiRival)
+            if (withAI)
             {
                 int aiLane = 1 - playerLane;
                 var aiCar = CreateCar("Coche IA", trackRoot, aiLane, rivalCar, null);
                 var ai = new AIRacerInput(aiCar, aiSkill);
                 aiCar.Driver = ai;
                 aiCar.gameObject.AddComponent<CarFeedback>();
+                sessionObjects.Add(aiCar.gameObject);
                 Race.AddRacer(rivalCar.displayName, aiCar, ai, false, aiLane);
             }
 
-            // 4) Jugador en el lado de la mesa más cercano a la línea de meta.
-            Rig = PlayerRig.Build(Area, NearestSpot(trackRoot.TransformPoint(Path.Evaluate(0f).position)));
-
-            // 5) Marcador y salida.
-            RaceHud.Build(Race, Rig, Area);
+            sessionObjects.Add(RaceHud.Build(Race, Rig, Area).gameObject);
             Race.StartRace();
+        }
+
+        /// <summary>Quita la carrera en curso (coches, marcador) y deja la pista vacía.</summary>
+        public void EndSession()
+        {
+            foreach (var go in sessionObjects)
+                if (go != null) Destroy(go);
+            sessionObjects.Clear();
+            Race = null;
+            Time.timeScale = 1f;
+            Time.fixedDeltaTime = 1f / 72f;
+        }
+
+        void Update()
+        {
+            if (Menu == null || Menu.IsOpen) return;
+            if (MenuPressed())
+            {
+                EndSession();
+                Menu.Open();
+            }
+        }
+
+        /// <summary>Botón Menú del mando izquierdo, Esc en el teclado o Select en el mando de consola.</summary>
+        static bool MenuPressed()
+        {
+            XRControllers.Update();
+            bool pressed = XRControllers.Left.menuDown || XRControllers.Right.menuDown;
+#if ENABLE_INPUT_SYSTEM
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb != null) pressed |= kb.escapeKey.wasPressedThisFrame;
+            var gp = UnityEngine.InputSystem.Gamepad.current;
+            if (gp != null) pressed |= gp.selectButton.wasPressedThisFrame;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            pressed |= UnityEngine.Input.GetKeyDown(KeyCode.Escape);
+#endif
+            return pressed;
         }
 
         SlotCar CreateCar(string name, Transform trackRoot, int lane, CarSpec spec, IRacerInput driver)

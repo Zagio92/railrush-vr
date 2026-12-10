@@ -60,6 +60,12 @@ Al terminar verás un mensaje de resumen. Puedes repetirlo cuando quieras; no ro
 
 Con la escena *Prototipo* abierta pulsa **Play**. Verás la sala, la mesa y la pista desde un lado.
 
+Primero aparece el **menú principal**: *Contrarreloj* (tú solo), *Carrera contra la IA*, *Coche* (página de
+selección con el coche girando en una peana), *Vueltas* (3, 5, 10 o 20) y *Salir*. En el PC se usa con el ratón
+(clic) o con las flechas e Intro; en el visor, apuntando con el mando y apretando el gatillo, o con el joystick y A.
+Durante la carrera, **Esc** (o el botón **Menú** del mando izquierdo) vuelve al menú. Si prefieres saltarte el menú
+al probar, desmarca *Show Menu* en el componente *RailRush Game*.
+
 | Tecla | Acción |
 |---|---|
 | Espacio, W o Flecha arriba | Acelerar (Mayús a la vez = medio gas) |
@@ -68,6 +74,7 @@ Con la escena *Prototipo* abierta pulsa **Play**. Verás la sala, la mesa y la p
 | Q / E | Cambiar de lado de la mesa |
 | Re Pág / Av Pág | Subir o bajar la mesa |
 | Intro | Reiniciar la carrera |
+| Esc | Volver al menú principal |
 | Botón derecho del ratón + mover ratón | Mirar alrededor (cámara libre) |
 | Botón derecho + W A S D | Moverse por la sala (Q / E bajan y suben; Mayús = más rápido) |
 | Rueda del ratón | Acercar o alejar |
