@@ -36,27 +36,66 @@ namespace RailRush.Util
             }
         }
 
-        /// <summary>Golpe de plástico al salir de pista.</summary>
+        /// <summary>Salida de pista: chasquido de la guía saltando del carril, roce de trencillas y golpe de plástico.</summary>
         public static AudioClip Crash
         {
             get
             {
                 if (crash != null) return crash;
-                int n = (int)(Rate * 0.35f);
+                int n = (int)(Rate * 0.5f);
                 var data = new float[n];
                 var rng = new System.Random(7);
+                float lp = 0f, hp = 0f;
                 for (int i = 0; i < n; i++)
                 {
                     float t = i / (float)Rate;
-                    float env = Mathf.Exp(-t * 18f);
                     float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
-                    float knock = Mathf.Sin(2f * Mathf.PI * 380f * t) * Mathf.Exp(-t * 40f);
-                    data[i] = (0.6f * noise + 0.6f * knock) * env;
+                    lp += (noise - lp) * 0.35f;
+                    hp = noise - lp;
+                    // Chasquido seco inicial (guía saliendo de la ranura).
+                    float snap = hp * Mathf.Exp(-t * 120f) * 0.9f;
+                    // Golpe de carrocería hueca: dos resonancias de plástico.
+                    float body = (Mathf.Sin(2f * Mathf.PI * 520f * t) * 0.5f + Mathf.Sin(2f * Mathf.PI * 1270f * t) * 0.3f)
+                                 * Mathf.Exp(-t * 35f);
+                    // Arrastre/rebote sobre la mesa.
+                    float scrape = lp * 0.5f * Mathf.Exp(-t * 7f) * (0.6f + 0.4f * Mathf.Sin(2f * Mathf.PI * 23f * t));
+                    data[i] = Mathf.Clamp(snap + body + scrape, -1f, 1f) * 0.9f;
                 }
                 crash = AudioClip.Create("Golpe", n, 1, Rate, false);
                 crash.SetData(data, 0);
                 return crash;
             }
+        }
+
+        static AudioClip[] clacks;
+
+        /// <summary>Golpecitos de plástico (variantes) para rebotes del coche suelto.</summary>
+        public static AudioClip Clack(int variant)
+        {
+            if (clacks == null || clacks[0] == null)
+            {
+                clacks = new AudioClip[4];
+                var rng = new System.Random(11);
+                for (int v = 0; v < clacks.Length; v++)
+                {
+                    int n = (int)(Rate * 0.09f);
+                    var data = new float[n];
+                    float f1 = 700f + 260f * v, f2 = f1 * 2.37f;
+                    float lp = 0f;
+                    for (int i = 0; i < n; i++)
+                    {
+                        float t = i / (float)Rate;
+                        float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                        lp += (noise - lp) * 0.5f;
+                        data[i] = ((noise - lp) * Mathf.Exp(-t * 220f) * 0.7f
+                                   + (Mathf.Sin(2f * Mathf.PI * f1 * t) * 0.5f + Mathf.Sin(2f * Mathf.PI * f2 * t) * 0.25f)
+                                     * Mathf.Exp(-t * 70f)) * 0.8f;
+                    }
+                    clacks[v] = AudioClip.Create("Clac" + v, n, 1, Rate, false);
+                    clacks[v].SetData(data, 0);
+                }
+            }
+            return clacks[((variant % clacks.Length) + clacks.Length) % clacks.Length];
         }
 
         public static AudioClip BeepLow => beepLow != null ? beepLow : (beepLow = Beep("Pitido", 660f, 0.18f));
