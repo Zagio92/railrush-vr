@@ -14,8 +14,10 @@ namespace RailRush.Race
     /// </summary>
     public class CarCollisions : MonoBehaviour
     {
-        [Tooltip("Diferencia de velocidad (m/s) a partir de la cual un golpe por detrás saca de pista al que embiste.")]
-        public float rearEndDeslotSpeed = 1.3f;
+        [Tooltip("Diferencia de velocidad (m/s) a partir de la cual el que embiste también puede salirse.")]
+        public float rearEndDeslotSpeed = 1.6f;
+        [Tooltip("Diferencia de velocidad (m/s) a partir de la cual un golpe por detrás saca de pista al coche golpeado (en recta; en curva basta menos).")]
+        public float frontDeslotSpeed = 1.1f;
         [Tooltip("Velocidad relativa (m/s) a partir de la cual un golpe lateral saca de pista.")]
         public float sideDeslotSpeed = 0.7f;
 
@@ -57,18 +59,29 @@ namespace RailRush.Race
             if (sameLane)
             {
                 float closing = rear.Speed - front.Speed;
-                if (closing <= 0f) return;
-                if (closing > rearEndDeslotSpeed)
+                if (closing <= 0.05f) return;
+                // En curva el golpe saca antes al de delante (ya va apoyado en el límite de agarre).
+                var smp = path.Evaluate(front.S);
+                float curveFactor = Mathf.Clamp01(Mathf.Abs(smp.curvature) * 0.25f); // 0 en recta, ~1 en horquilla
+                float frontOffAt = Mathf.Lerp(frontDeslotSpeed, frontDeslotSpeed * 0.6f, curveFactor);
+
+                if (closing > frontOffAt)
                 {
-                    front.Bump(front.Speed + closing * 0.4f, closing);
-                    rear.KnockOff(Random.value < 0.5f ? -1f : 1f, closing);
+                    // Golpe fuerte: el de delante sale despedido hacia delante y hacia fuera.
+                    float outward = Mathf.Abs(smp.curvature) > 0.5f ? Mathf.Sign(smp.curvature) : (Random.value < 0.5f ? -1f : 1f);
+                    front.KnockOff(outward, closing, front.Speed + closing * 0.75f);
+                    // El que embiste pierde casi toda la velocidad y, si iba muy lanzado, también se sale.
+                    if (closing > rearEndDeslotSpeed && Random.value < 0.5f)
+                        rear.KnockOff(-outward, closing, rear.Speed * 0.5f);
+                    else
+                        rear.Bump(rear.Speed * 0.35f, closing);
                 }
                 else
                 {
-                    // Empujón: el de delante gana algo de velocidad y el de detrás se queda pegado.
-                    float vFront = front.Speed + closing * 0.35f;
-                    front.Bump(vFront, closing);
-                    rear.Bump(Mathf.Min(rear.Speed, vFront * 0.97f), closing);
+                    // Empujón: el de delante sale lanzado y rueda suelto un momento; el de detrás se frena.
+                    float vFront = front.Speed + closing * 0.8f;
+                    front.Bump(vFront, closing, 0.5f);
+                    rear.Bump(Mathf.Min(rear.Speed, vFront * 0.9f), closing);
                 }
                 return;
             }

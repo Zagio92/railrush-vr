@@ -97,20 +97,23 @@ namespace RailRush.Cars
         }
 
         /// <summary>Golpe de otro coche en la pista: fija la velocidad tras el choque.</summary>
-        public void Bump(float newSpeed, float intensity)
+        public void Bump(float newSpeed, float intensity, float coastSeconds = 0f)
         {
             if (State != CarState.OnTrack) return;
             Speed = Mathf.Max(0f, newSpeed);
+            coastTimer = Mathf.Max(coastTimer, coastSeconds);
             Bumped?.Invoke(this, intensity);
         }
 
+        float coastTimer;
+
         /// <summary>Saca el coche de la ranura por un golpe (lateralSign: hacia qué lado sale, + = derecha).</summary>
-        public void KnockOff(float lateralSign, float intensity)
+        public void KnockOff(float lateralSign, float intensity, float launchSpeed = 0.6f)
         {
             if (State != CarState.OnTrack) return;
             Bumped?.Invoke(this, intensity);
             var smp = Path.Evaluate(S);
-            Speed = Mathf.Max(Speed, 0.6f);
+            Speed = Mathf.Max(Speed, launchSpeed);
             // Deslot empuja hacia la derecha cuando la curvatura es positiva.
             Deslot(smp, lateralSign >= 0f ? 1f : -1f);
         }
@@ -162,7 +165,14 @@ namespace RailRush.Cars
 
             float k = TrackPath.LaneCurvature(smp.curvature, LaneOffset);
 
-            Speed = Mathf.Max(0f, Speed + SlotCarPhysics.LongitudinalAccel(Speed, Throttle, Spec) * dt);
+            if (coastTimer > 0f)
+            {
+                // Tras un empujón el coche rueda suelto un momento (el motor no lo frena en seco).
+                coastTimer -= dt;
+                Speed = Mathf.Max(0f, Speed - 1.2f * dt);
+            }
+            else
+                Speed = Mathf.Max(0f, Speed + SlotCarPhysics.LongitudinalAccel(Speed, Throttle, Spec) * dt);
             if (Frozen) Speed = 0f;
 
             GripRatio = SlotCarPhysics.GripRatio(Speed, k, Spec, smp.bankDeg);
