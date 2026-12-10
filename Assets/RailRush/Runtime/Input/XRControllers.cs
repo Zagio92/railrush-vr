@@ -10,6 +10,8 @@ namespace RailRush.Input
     /// Funciona con OpenXR (el proveedor que recomienda Meta) sin depender de prefabs del SDK.
     /// Guarda el estado anterior de los botones para detectar pulsaciones.
     /// </summary>
+    // Cachés que siguen siendo válidas entre sesiones de Play (se revalidan al usarlas).
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class XRControllers
     {
         public struct HandState

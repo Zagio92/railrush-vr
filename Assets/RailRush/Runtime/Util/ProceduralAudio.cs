@@ -6,6 +6,8 @@ namespace RailRush.Util
     /// Sonidos generados por código para el prototipo (sin archivos de audio).
     /// Sustituibles más adelante por grabaciones reales de motores de slot.
     /// </summary>
+    // Cachés que siguen siendo válidas entre sesiones de Play (se revalidan al usarlas).
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class ProceduralAudio
     {
         const int Rate = 44100;

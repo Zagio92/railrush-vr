@@ -9,6 +9,8 @@ namespace RailRush.Util
     /// "RailRush > Configurar proyecto" guarda en Resources/RailRush, para que sus shaders
     /// entren en la build de Quest. En el editor funciona aunque no existan.
     /// </summary>
+    // Cachés que siguen siendo válidas entre sesiones de Play (se revalidan al usarlas).
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class MaterialLibrary
     {
         public const string LitResource = "RailRush/RR_Lit";
