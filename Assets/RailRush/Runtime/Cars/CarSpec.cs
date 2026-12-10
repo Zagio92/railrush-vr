@@ -48,6 +48,11 @@ namespace RailRush.Cars
         [Header("Cuerpo")]
         public float mass = 0.09f;
         public Vector3 size = new Vector3(0.064f, 0.034f, 0.146f);
+        [Tooltip("Escala del coche respecto a 'size' (modelo y colisionador). 0,85 deja sitio para dos coches en las horquillas.")]
+        [Range(0.5f, 1.2f)] public float scale = 0.85f;
+
+        /// <summary>Medidas reales del coche (size × scale).</summary>
+        public Vector3 Size => size * scale;
     }
 
     /// <summary>

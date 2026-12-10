@@ -233,8 +233,8 @@ namespace RailRush.Cars
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             bodyCollider = gameObject.AddComponent<BoxCollider>();
             float scale = trackRoot.lossyScale.x;
-            bodyCollider.size = Spec.size;
-            bodyCollider.center = new Vector3(0f, Spec.size.y * 0.5f, -Spec.size.z * 0.4f);
+            bodyCollider.size = Spec.Size;
+            bodyCollider.center = new Vector3(0f, Spec.Size.y * 0.5f, -Spec.Size.z * 0.4f);
             bodyCollider.sharedMaterial = new PhysicsMaterial("CarroceriaPlastico")
             {
                 bounciness = 0.35f,

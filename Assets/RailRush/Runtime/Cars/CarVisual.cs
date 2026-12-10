@@ -18,7 +18,7 @@ namespace RailRush.Cars
             var root = new GameObject("Modelo").transform;
             root.SetParent(car, false);
             var v = root.gameObject.AddComponent<CarVisual>();
-            v.wheelRadius = spec.size.y * 0.32f;
+            v.wheelRadius = spec.Size.y * 0.32f;
             if (!string.IsNullOrEmpty(spec.model) && v.BuildFromModel(root, spec)) return v;
             v.BuildPrimitives(root, spec);
             return v;
@@ -62,10 +62,13 @@ namespace RailRush.Cars
             // El origen del coche es la guía: el modelo se desplaza hacia atrás.
             var model = new GameObject("Carroceria").transform;
             model.SetParent(root, false);
-            model.localPosition = new Vector3(0f, 0f, -data.guideZ);
+            // Escala: el modelo se ajusta al largo del coche (size.z × scale).
+            float k = data.length > 0f ? spec.Size.z / data.length : spec.scale;
+            model.localScale = Vector3.one * k;
+            model.localPosition = new Vector3(0f, 0f, -data.guideZ * k);
             MeshObject("Cuerpo", model, body, spec);
 
-            wheelRadius = data.wheelRadius > 0f ? data.wheelRadius : wheelRadius;
+            wheelRadius = data.wheelRadius > 0f ? data.wheelRadius * k : wheelRadius;
             var list = new System.Collections.Generic.List<Transform>();
             if (data.wheels != null)
             {
@@ -85,7 +88,7 @@ namespace RailRush.Cars
             wheels = list.ToArray();
 
             float top = body.mesh.bounds.max.y;
-            var ind = MaterialLibrary.Primitive(PrimitiveType.Sphere, root, new Vector3(0f, top + 0.02f, -data.guideZ), Vector3.one * 0.012f, MaterialLibrary.Unlit(new Color(1f, 0.8f, 0.1f)), "IndicadorCarril");
+            var ind = MaterialLibrary.Primitive(PrimitiveType.Sphere, root, new Vector3(0f, top * k + 0.02f, -data.guideZ * k), Vector3.one * 0.012f, MaterialLibrary.Unlit(new Color(1f, 0.8f, 0.1f)), "IndicadorCarril");
             laneIndicator = ind.GetComponent<Renderer>();
             laneIndicator.enabled = false;
             return true;
@@ -96,7 +99,7 @@ namespace RailRush.Cars
         {
             var v = this;
 
-            Vector3 size = spec.size;
+            Vector3 size = spec.Size;
             float w = size.x, h = size.y, l = size.z;
             float back = -l * 0.42f; // centro de la carrocería, detrás de la guía
             var bodyMat = MaterialLibrary.Lit(spec.bodyColor, 0.75f, 0.1f);

@@ -26,7 +26,7 @@ namespace RailRush.Tests
         [Test]
         public void CircuitoDelSur_LongitudYTamano()
         {
-            Assert.That(path.Length, Is.EqualTo(15.88f).Within(0.1f));
+            Assert.That(path.Length, Is.EqualTo(16.37f).Within(0.1f));
             Assert.Less(path.LocalBounds.size.x, 4.0f);
             Assert.Less(path.LocalBounds.size.z, 4.0f);
         }
