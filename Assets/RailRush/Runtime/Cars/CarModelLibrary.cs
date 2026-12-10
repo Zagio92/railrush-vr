@@ -32,7 +32,12 @@ namespace RailRush.Cars
             public string name;
             public float[] vertices;
             public float[] normals;
+            public float[] uvs;
             public SubmeshData[] submeshes;
+            /// <summary>Textura (PNG en la misma carpeta) para el material "texture".</summary>
+            public string texture;
+            /// <summary>Las ruedas ya vienen orientadas (modelos importados): no se giran las del lado izquierdo.</summary>
+            public bool wheelsOriented;
             public WheelData[] wheels;
             public float guideZ;
             public float wheelRadius;
@@ -48,6 +53,20 @@ namespace RailRush.Cars
 
         const string Folder = "RailRush/Cars/";
         static readonly Dictionary<string, Model> cache = new Dictionary<string, Model>();
+
+        static readonly Dictionary<string, Material> textured = new Dictionary<string, Material>();
+
+        /// <summary>Material con la textura de un modelo importado (Resources/RailRush/Cars/&lt;nombre&gt;.png).</summary>
+        public static Material TexturedMaterial(string texture)
+        {
+            if (string.IsNullOrEmpty(texture)) return null;
+            if (textured.TryGetValue(texture, out var mat) && mat != null) return mat;
+            var tex = Resources.Load<Texture2D>(Folder + texture);
+            if (tex == null) return null;
+            mat = RailRush.Util.MaterialLibrary.LitTextured(tex, 0.45f);
+            textured[texture] = mat;
+            return mat;
+        }
 
         public static Model Load(string name)
         {
@@ -79,6 +98,12 @@ namespace RailRush.Cars
             if (n > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.vertices = verts;
             mesh.normals = norms;
+            if (data.uvs != null && data.uvs.Length >= n * 2)
+            {
+                var uv = new Vector2[n];
+                for (int i = 0; i < n; i++) uv[i] = new Vector2(data.uvs[i * 2], data.uvs[i * 2 + 1]);
+                mesh.uv = uv;
+            }
             mesh.subMeshCount = data.submeshes.Length;
             var names = new string[data.submeshes.Length];
             for (int s = 0; s < data.submeshes.Length; s++)

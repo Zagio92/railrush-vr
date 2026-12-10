@@ -13,7 +13,7 @@ Assets/RailRush/
 │   │   ├── TrackLayout.cs      un circuito = lista de piezas (ScriptableObject, se puede crear como asset)
 │   │   ├── TrackLibrary.cs     circuitos incluidos: "Circuito del Sur" (inspirado en Jerez)
 │   │   ├── TrackPath.cs        geometría calculada: posición, orientación y curvatura en cada punto
-│   │   ├── TrackMeshBuilder.cs malla de la pista (asfalto, ranuras, pianos, línea de meta)
+│   │   ├── TrackMeshBuilder.cs malla de la pista (asfalto, ranuras hundidas con pletinas, pianos, meta)
 │   │   └── TrackScenery.cs     ambientación: césped, grava, guardarraíles, tribuna, boxes, vallas, árboles
 │   ├── Cars/
 │   │   ├── CarSpec.cs          parámetros del coche + física pura (SlotCarPhysics)
@@ -37,7 +37,7 @@ Assets/RailRush/
 └── Resources/RailRush/         portada, materiales base y modelos de coche
 
 Tools/
-├── car_model/generate_gt.py    genera el modelo del GT (Python)
+├── car_model/                  generate_gt.py / generate_tc.py generan coches; import_glb.py importa un .glb
 └── track_trace/trace_track.py  calca un circuito desde una imagen del trazado y escribe las piezas
 ```
 

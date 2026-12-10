@@ -19,8 +19,8 @@ namespace RailRush.Cars
             root.SetParent(car, false);
             var v = root.gameObject.AddComponent<CarVisual>();
             v.wheelRadius = spec.Size.y * 0.32f;
-            if (!string.IsNullOrEmpty(spec.model) && v.BuildFromModel(root, spec)) return v;
-            v.BuildPrimitives(root, spec);
+            if (string.IsNullOrEmpty(spec.model) || !v.BuildFromModel(root, spec)) v.BuildPrimitives(root, spec);
+            v.BuildGuide(root);
             return v;
         }
 
@@ -51,7 +51,10 @@ namespace RailRush.Cars
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = model.mesh;
             var mats = new Material[model.materialNames.Length];
-            for (int i = 0; i < mats.Length; i++) mats[i] = MaterialFor(model.materialNames[i], spec);
+            for (int i = 0; i < mats.Length; i++)
+                mats[i] = model.materialNames[i] == "texture" && CarModelLibrary.TexturedMaterial(model.data.texture) != null
+                    ? CarModelLibrary.TexturedMaterial(model.data.texture)
+                    : MaterialFor(model.materialNames[i], spec);
             go.AddComponent<MeshRenderer>().sharedMaterials = mats;
             return go;
         }
@@ -84,7 +87,7 @@ namespace RailRush.Cars
                     pivot.localPosition = new Vector3(w.x, w.y, w.z);
                     var wheel = MeshObject("Llanta", pivot, wm, spec);
                     // La cara con radios mira hacia +X: las ruedas izquierdas se giran.
-                    if (w.x < 0f) wheel.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                    if (w.x < 0f && !data.wheelsOriented) wheel.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
                     list.Add(pivot);
                 }
             }
@@ -154,8 +157,39 @@ namespace RailRush.Cars
             v.laneIndicator.enabled = false;
         }
 
+        Transform guide;
+
+        /// <summary>
+        /// Guía pivotante bajo el morro, como la de un Scalextric: pala negra que entra en la ranura
+        /// y dos trencillas de cobre que rozan las pletinas metálicas de la pista.
+        /// El origen del coche es el centro de la guía.
+        /// </summary>
+        void BuildGuide(Transform root)
+        {
+            guide = new GameObject("Guia").transform;
+            guide.SetParent(root, false);
+            var black = MaterialLibrary.Lit(new Color(0.06f, 0.06f, 0.07f), 0.35f);
+            var copper = MaterialLibrary.Lit(new Color(0.85f, 0.47f, 0.26f), 0.55f, 0.85f);
+            // Pala que va dentro de la ranura (baja por debajo de la superficie de la pista).
+            MaterialLibrary.Primitive(PrimitiveType.Cube, guide, new Vector3(0f, -0.0008f, 0.0015f), new Vector3(0.0011f, 0.0072f, 0.011f), black, "Pala");
+            // Placa redonda y eje del pivote.
+            MaterialLibrary.Primitive(PrimitiveType.Cylinder, guide, new Vector3(0f, 0.0034f, 0f), new Vector3(0.011f, 0.0005f, 0.011f), black, "Placa");
+            MaterialLibrary.Primitive(PrimitiveType.Cylinder, guide, new Vector3(0f, 0.0058f, 0f), new Vector3(0.003f, 0.002f, 0.003f), black, "Eje");
+            // Trencillas: salen de la placa y se apoyan planas sobre las pletinas, hacia atrás.
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                var braid = MaterialLibrary.Primitive(PrimitiveType.Cube, guide, new Vector3(sx * 0.0040f, 0.0012f, -0.0025f), new Vector3(0.0030f, 0.0005f, 0.0135f), copper, "Trencilla");
+                braid.transform.localRotation = Quaternion.Euler(-9f, 0f, 0f); // más alta delante, pegada a la pista detrás
+                MaterialLibrary.Primitive(PrimitiveType.Cube, guide, new Vector3(sx * 0.0040f, 0.0030f, 0.0040f), new Vector3(0.0032f, 0.0012f, 0.0030f), copper, "TrencillaPliegue");
+            }
+        }
+
         public void Animate(SlotCar car, float dt)
         {
+            // La guía sigue a la ranura aunque la carrocería derrape.
+            if (guide != null)
+                guide.localRotation = car.State == CarState.OnTrack ? Quaternion.Euler(0f, car.SlipAngle, 0f) : Quaternion.identity;
+
             wheelAngle += car.Speed / Mathf.Max(0.001f, wheelRadius) * Mathf.Rad2Deg * dt;
             wheelAngle %= 360f;
             foreach (var wh in wheels) wh.localRotation = Quaternion.Euler(wheelAngle, 0f, 0f);

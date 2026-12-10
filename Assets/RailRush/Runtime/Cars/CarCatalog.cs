@@ -5,8 +5,10 @@ namespace RailRush.Cars
     /// <summary>Coches disponibles. Todos inventados, sin licencias.</summary>
     public enum CarModelChoice
     {
-        [InspectorName("Turismo 25 (amarillo)")] Turismo,
-        [InspectorName("Prototipo GT (rojo)")] GT,
+        // Valores fijos: la escena guarda el número, así que no se deben reordenar.
+        [InspectorName("Bestia V8 (modelo de Sergio)")] BestiaV8 = 2,
+        [InspectorName("Turismo 25 (amarillo)")] Turismo = 0,
+        [InspectorName("Prototipo GT (rojo)")] GT = 1,
     }
 
     /// <summary>
@@ -19,6 +21,13 @@ namespace RailRush.Cars
         {
             switch (choice)
             {
+                case CarModelChoice.BestiaV8:
+                    // Importado del .glb de Sergio con Tools/car_model/import_glb.py (60 mm de ancho, 125 mm de largo).
+                    spec.displayName = "Bestia V8";
+                    spec.model = "muscle";
+                    spec.size = new Vector3(0.060f, 0.043f, 0.125f);
+                    spec.scale = 1f;
+                    break;
                 case CarModelChoice.Turismo:
                     // Turismo de los 80 a escala 1:32: unos 136 mm de largo y 58 mm de ancho.
                     spec.displayName = "Turismo 25";
