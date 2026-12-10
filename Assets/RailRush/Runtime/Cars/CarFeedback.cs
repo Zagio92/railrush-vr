@@ -14,7 +14,7 @@ namespace RailRush.Cars
     [RequireComponent(typeof(SlotCar))]
     public class CarFeedback : MonoBehaviour
     {
-        public PlayerRacerInput playerInput; // null para coches de la IA
+        [System.NonSerialized] public PlayerRacerInput playerInput; // null para coches de la IA (se asigna por código)
 
         [Tooltip("Distancia entre uniones de pista (m). Una pieza recta estándar mide unos 35 cm.")]
         public float jointSpacing = 0.35f;

@@ -20,7 +20,7 @@ namespace RailRush.Race
         public float sideDeslotSpeed = 0.7f;
 
         readonly List<SlotCar> cars = new List<SlotCar>();
-        readonly Dictionary<long, float> cooldown = new Dictionary<long, float>();
+        readonly Dictionary<int, float> cooldown = new Dictionary<int, float>();
 
         public void Add(SlotCar car) => cars.Add(car);
 
@@ -34,7 +34,8 @@ namespace RailRush.Race
                 if (a == null || b == null) continue;
                 if (a.State != CarState.OnTrack || b.State != CarState.OnTrack) continue;
                 if (a.Frozen && b.Frozen) continue;
-                long key = ((long)a.GetInstanceID() << 32) ^ (uint)b.GetInstanceID();
+                // La lista no cambia durante la carrera: el par de índices identifica el contacto.
+                int key = i * 64 + j;
                 if (cooldown.TryGetValue(key, out float until) && Time.time < until) continue;
                 if (!Overlap(a, b)) continue;
                 cooldown[key] = Time.time + 0.25f;
