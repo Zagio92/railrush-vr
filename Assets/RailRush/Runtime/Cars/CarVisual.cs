@@ -231,7 +231,7 @@ namespace RailRush.Cars
         void EnsureLightMaterials()
         {
             if (headOn != null) return;
-            headOn = MaterialLibrary.Unlit(new Color(1f, 0.97f, 0.82f));
+            headOn = MaterialLibrary.Unlit(new Color(1f, 0.95f, 0.8f));
             headOff = MaterialLibrary.Lit(new Color(0.55f, 0.55f, 0.5f), 0.9f);
             tailOn = MaterialLibrary.Unlit(new Color(0.85f, 0.05f, 0.03f));
             tailBrake = MaterialLibrary.Unlit(new Color(1f, 0.25f, 0.18f));

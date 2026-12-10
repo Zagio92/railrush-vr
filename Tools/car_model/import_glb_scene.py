@@ -59,16 +59,6 @@ def ancestors(graph, node):
     return out
 
 
-def simplify(mesh, target):
-    if len(mesh.faces) <= target:
-        return mesh
-    s = pyfqmr.Simplify()
-    s.setMesh(mesh.vertices, mesh.faces)
-    s.simplify_mesh(target_count=int(target), aggressiveness=5, preserve_border=False, verbose=False)
-    v, f, _ = s.getMesh()
-    return trimesh.Trimesh(v, f, process=True)
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("glb")
@@ -79,6 +69,9 @@ def main():
     ap.add_argument("--rule", action="append", default=[], help="regla extra 'patron=hueco'")
     ap.add_argument("--rear-light-mat", default=None, help="material que, en la cola del coche, son los pilotos")
     ap.add_argument("--front-light-mat", default=None, help="material que, en el morro del coche, son los faros (p. ej. sus cristales)")
+    ap.add_argument("--drop-front-mat", default=None, help="material que se quita en el morro (p. ej. las tapas de cristal de los faros)")
+    ap.add_argument("--min-part-tris", type=int, default=500, help="ninguna pieza baja de estos triángulos (si los tenía)")
+    ap.add_argument("--procedural-tires", action="store_true", help="sustituye los neumáticos por unos de revolución perfectamente redondos")
     ap.add_argument("--body-tris", type=int, default=9000)
     ap.add_argument("--wheel-tris", type=int, default=500)
     ap.add_argument("--min-size", type=float, default=0.012, help="quita piezas más pequeñas que esto (fracción del largo)")
@@ -109,9 +102,15 @@ def main():
         v = trimesh.transform_points(m.vertices, T) @ M.T
         mat = getattr(getattr(m.visual, "material", None), "name", "") or ""
         faces = np.asarray(m.faces)
+        # Normales originales del modelo (las del autor, mejores que recalcularlas).
+        nrm = None
+        if len(m.vertex_normals) == len(m.vertices):
+            R = np.linalg.inv(T[:3, :3]).T
+            nrm = (np.asarray(m.vertex_normals) @ R.T) @ M.T
+            nrm /= np.maximum(1e-9, np.linalg.norm(nrm, axis=1))[:, None]
         if np.linalg.det(T[:3, :3]) < 0:  # nodo reflejado (p. ej. el lado izquierdo copiado del derecho)
             faces = faces[:, [0, 2, 1]]
-        parts.append({"v": v, "f": faces, "mat": mat, "slot": classify(mat, extra)})
+        parts.append({"v": v, "f": faces, "n": nrm, "mat": mat, "slot": classify(mat, extra)})
 
     allv = np.vstack([p["v"] for p in parts])
     lo, hi = allv.min(0), allv.max(0)
@@ -160,6 +159,10 @@ def main():
         for p in body_parts:
             if re.search(args.rear_light_mat, p["mat"], re.I) and p["v"][:, 2].max() < lo[2] + length * 0.15:
                 p["slot"] = "lightRear"
+    if args.drop_front_mat:
+        # Tapas de cristal de los faros: opacas taparían la lámpara (no usamos transparencias en Quest).
+        body_parts = [p for p in body_parts
+                      if not (re.search(args.drop_front_mat, p["mat"], re.I) and p["v"][:, 2].mean() > hi[2] - length * 0.2)]
     if args.front_light_mat:
         for p in body_parts:
             if re.search(args.front_light_mat, p["mat"], re.I) and p["v"][:, 2].mean() > hi[2] - length * 0.2:
@@ -172,28 +175,68 @@ def main():
     cx = (lo[0] + hi[0]) / 2
     offset = np.array([cx, ground, 0.0])
 
+    def budget(plist, target):
+        """Reparte el presupuesto de triángulos según la superficie de cada pieza (lo grande y visible
+        conserva su detalle; los tornillos y piezas pequeñas con miles de triángulos se reducen)."""
+        areas = np.array([max(1e-12, trimesh.Trimesh(p["v"], p["f"], process=False).area) for p in plist])
+        orig = np.array([len(p["f"]) for p in plist], dtype=float)
+        if orig.sum() <= target:
+            return orig.astype(int)
+        alloc = np.zeros(len(plist))
+        free = np.ones(len(plist), bool)
+        left = float(target)
+        for _ in range(20):  # quien no necesita todo lo suyo cede el sobrante a los demás
+            share = left * areas / areas[free].sum()
+            capped = free & (share >= orig)
+            if not capped.any():
+                alloc[free] = np.maximum(np.minimum(share[free], orig[free]), np.minimum(orig[free], args.min_part_tris))
+                break
+            alloc[capped] = orig[capped]
+            left -= orig[capped].sum()
+            free &= ~capped
+        return alloc.astype(int)
+
+    def part_mesh(p, n_target):
+        """Pieza reducida (si hace falta) con sus normales. Los bordes se conservan para no abrir costuras."""
+        if n_target >= len(p["f"]) and p["n"] is not None:
+            return p["v"], p["n"], p["f"]
+        m = trimesh.Trimesh(p["v"], p["f"], process=False)
+        # Soldar por posición (las normales y UV partidas de origen impiden reducir).
+        m.merge_vertices(merge_tex=True, merge_norm=True)
+        diag = np.linalg.norm(m.bounds[1] - m.bounds[0])
+        small = diag < 0.08 * length  # en piezas pequeñas una costura abierta no se ve
+        if len(m.faces) > n_target:
+            sm = pyfqmr.Simplify()
+            sm.setMesh(m.vertices, m.faces)
+            sm.simplify_mesh(target_count=int(n_target), aggressiveness=7, preserve_border=not small, max_iterations=300, verbose=False)
+            v, f, _ = sm.getMesh()
+            if os.environ.get("RR_DEBUG"):
+                print(f"   {p['mat'][:28]:28s} {len(p['f']):6d} -> objetivo {int(n_target):6d} -> {len(f):6d}")
+            m = trimesh.Trimesh(v, f, process=False)
+        m = trimesh.graph.smooth_shade(m, angle=np.radians(35))
+        # Con el orden de glTF en ejes reflejados, las normales de trimesh salen hacia dentro.
+        return m.vertices, -m.vertex_normals, m.faces
+
     def group(plist, target):
-        """Une por hueco, reduce polígonos repartiendo el presupuesto y devuelve (v, n, submallas)."""
+        """Reduce cada pieza por separado y las une por hueco de material: (vértices, normales, submallas)."""
+        alloc = budget(plist, target)
+        for j, p in enumerate(plist):
+            if p["slot"] in ("lightFront", "lightRear") or p.get("keep"):
+                alloc[j] = len(p["f"])  # faros, pilotos y piezas marcadas: sin reducir
         slots = {}
-        for p in plist:
-            slots.setdefault(p["slot"], []).append(p)
-        total = sum(len(p["f"]) for p in plist)
+        for p, n_t in zip(plist, alloc):
+            slots.setdefault(p["slot"], []).append(part_mesh(p, n_t))
         verts, norms, subs = [], [], []
         base = 0
-        for slot, ps in slots.items():
-            m = trimesh.util.concatenate([trimesh.Trimesh(p["v"], p["f"], process=False) for p in ps])
-            m.merge_vertices()
-            n_t = max(24, int(target * len(m.faces) / max(1, total)))
-            m = simplify(m, n_t)
-            # Sombreado suave salvo en aristas marcadas (> 40°).
-            m = m.smoothed(angle=np.radians(40)) if hasattr(m, "smoothed") else m
-            # Los triángulos ya vienen en el orden de glTF; la reflexión de ejes exige invertirlo.
-            tri = m.faces[:, [0, 2, 1]] + base
-            verts.append(m.vertices)
-            # Normales: trimesh las calcula con el orden de glTF en ejes reflejados, así que salen hacia dentro.
-            norms.append(-m.vertex_normals)
-            subs.append({"material": slot, "triangles": tri.reshape(-1).astype(int).tolist()})
-            base += len(m.vertices)
+        for slot, ms in slots.items():
+            tris = []
+            for v, n, f in ms:
+                # Reflexión de ejes: se invierte el orden de los triángulos para Unity.
+                tris.append(np.asarray(f)[:, [0, 2, 1]] + base)
+                verts.append(v)
+                norms.append(n)
+                base += len(v)
+            subs.append({"material": slot, "triangles": np.vstack(tris).reshape(-1).astype(int).tolist()})
         return np.vstack(verts), np.vstack(norms), subs
 
     os.makedirs(args.out, exist_ok=True)
@@ -201,13 +244,82 @@ def main():
     bv = (bv - offset) * s
     zs = bv[:, 2]
 
+    def with_lathe_tire(w):
+        """Cambia los anillos exteriores de la rueda (neumático) por un neumático de revolución:
+        redondo de verdad, con hombros redondeados, y deja la llanta y el tapacubos originales."""
+        c, r = w["c"], w["r"]
+        tire = [p for p in w["parts"] if np.ptp(p["v"][:, 1]) > 1.7 * r]
+        rest = [p for p in w["parts"] if np.ptp(p["v"][:, 1]) <= 1.7 * r]
+        for p in rest:
+            p["keep"] = True  # la llanta se ve de cerca: sin reducir
+        x0 = min(p["v"][:, 0].min() for p in tire) - c[0]
+        x1 = max(p["v"][:, 0].max() for p in tire) - c[0]
+        rim_r = max((np.ptp(p["v"][:, 1]) / 2 for p in rest), default=r * 0.65)
+        R, Ri, W = r, rim_r * 0.97, x1 - x0
+        rho = min(W * 0.3, (R - Ri) * 0.45)  # radio del hombro
+        # Perfil (x, radio) de dentro a fuera por un flanco, la banda y el otro flanco.
+        prof = [(x0, Ri), (x0, R - rho)]
+        for k in range(1, 6):
+            a = np.pi / 2 * k / 5
+            prof.append((x0 + rho - rho * np.cos(a), R - rho + rho * np.sin(a)))
+        for k in range(0, 6):
+            a = np.pi / 2 * k / 5
+            prof.append((x1 - rho + rho * np.sin(a), R - rho + rho * np.cos(a)))
+        prof.append((x1, Ri))
+        prof = np.array(prof)
+        # Normales del perfil (hacia fuera del neumático).
+        pn = []
+        for j, (x, rr) in enumerate(prof):
+            if j == 0 or j == len(prof) - 1:
+                pn.append((-1.0 if j == 0 else 1.0, 0.0))
+                continue
+            if rr < R - rho - 1e-9:
+                pn.append((-1.0 if x < (x0 + x1) / 2 else 1.0, 0.0))
+            else:
+                cx = x0 + rho if x < (x0 + x1) / 2 else x1 - rho
+                cx = min(max(x, x0 + rho), x1 - rho) if x0 + rho <= x <= x1 - rho else cx
+                d = np.array([x - cx, rr - (R - rho)])
+                pn.append(tuple(d / max(1e-12, np.linalg.norm(d))))
+        seg = 64
+        verts, norms, faces = [], [], []
+        # Cada tramo del perfil con sus propios vértices (aristas duras entre flanco y hombro, no).
+        for j in range(len(prof) - 1):
+            for t in range(seg + 1):
+                th = 2 * np.pi * t / seg
+                cs, sn = np.cos(th), np.sin(th)
+                for q in (j, j + 1):
+                    x, rr = prof[q]
+                    nx, nr = pn[q]
+                    # Los flancos son planos: su normal es la del flanco aunque el punto sea del hombro.
+                    if j == 0 or j == len(prof) - 2:
+                        nx, nr = (-1.0, 0.0) if j == 0 else (1.0, 0.0)
+                    verts.append((c[0] + x, c[1] + rr * cs, c[2] + rr * sn))
+                    norms.append((nx, nr * cs, nr * sn))
+            base = len(verts) - 2 * (seg + 1)
+            for t in range(seg):
+                a, b = base + 2 * t, base + 2 * t + 1
+                a2, b2 = base + 2 * (t + 1), base + 2 * (t + 1) + 1
+                faces += [(a, b, b2), (a, b2, a2)]
+        verts, norms, faces = np.array(verts), np.array(norms), np.array(faces)
+        # Orden: group() invierte los triángulos para Unity, así que aquí deben quedar al revés
+        # (producto vectorial opuesto a la normal).
+        v0, v1, v2 = verts[faces[:, 0]], verts[faces[:, 1]], verts[faces[:, 2]]
+        fn = np.cross(v1 - v0, v2 - v0)
+        flip = (fn * norms[faces].sum(1)).sum(1) > 0
+        faces[flip] = faces[flip][:, [0, 2, 1]]
+        print(f"   neumático de revolución: R {R * s * 1000:.1f} mm, llanta {Ri * s * 1000:.1f} mm, ancho {W * s * 1000:.1f} mm")
+        return rest + [{"v": verts, "f": faces, "n": norms, "mat": "tire", "slot": "tire", "keep": True}]
+
     wheels_json = []
     front_axle = None
     wheel_r = 0.0
     previews = []
     wheel_norms = []
     for i, w in enumerate(sorted(centers, key=lambda w: (w["c"][2], w["c"][0]))):
-        wv, wn, wsubs = group(w["parts"], args.wheel_tris)
+        wparts = w["parts"]
+        if args.procedural_tires:
+            wparts = with_lathe_tire(w)
+        wv, wn, wsubs = group(wparts, args.wheel_tris)
         c = w["c"]
         wv = (wv - c) * s
         cu = (c - offset) * s
