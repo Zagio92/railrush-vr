@@ -18,6 +18,8 @@ namespace RailRush.Cars
     public class CarSpec
     {
         public string displayName = "Prototipo GT";
+        [Tooltip("Modelo 3D en Resources/RailRush/Cars (vacío = modelo provisional con primitivas).")]
+        public string model = "gt";
         public Color bodyColor = new Color(0.9f, 0.15f, 0.1f);
         public Color accentColor = new Color(0.95f, 0.95f, 0.95f);
 
@@ -45,7 +47,7 @@ namespace RailRush.Cars
 
         [Header("Cuerpo")]
         public float mass = 0.09f;
-        public Vector3 size = new Vector3(0.06f, 0.035f, 0.14f);
+        public Vector3 size = new Vector3(0.064f, 0.034f, 0.146f);
     }
 
     /// <summary>

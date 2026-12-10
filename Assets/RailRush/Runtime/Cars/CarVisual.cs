@@ -4,7 +4,7 @@ using UnityEngine;
 namespace RailRush.Cars
 {
     /// <summary>
-    /// Modelo provisional del coche hecho con primitivas (sustituible por un modelo 3D).
+    /// Aspecto del coche: el modelo 3D generado (Tools/car_model) o, si falta, uno provisional con primitivas.
     /// El origen del coche es la guía delantera que va en la ranura; la carrocería queda detrás.
     /// </summary>
     public class CarVisual : MonoBehaviour
@@ -18,6 +18,83 @@ namespace RailRush.Cars
             var root = new GameObject("Modelo").transform;
             root.SetParent(car, false);
             var v = root.gameObject.AddComponent<CarVisual>();
+            v.wheelRadius = spec.size.y * 0.32f;
+            if (!string.IsNullOrEmpty(spec.model) && v.BuildFromModel(root, spec)) return v;
+            v.BuildPrimitives(root, spec);
+            return v;
+        }
+
+        float wheelRadius;
+
+        static Material MaterialFor(string name, CarSpec spec)
+        {
+            switch (name)
+            {
+                case "paint": return MaterialLibrary.Lit(spec.bodyColor, 0.82f, 0.15f);
+                case "accent": return MaterialLibrary.Lit(spec.accentColor, 0.78f, 0.1f);
+                case "glass": return MaterialLibrary.Lit(new Color(0.05f, 0.08f, 0.12f), 0.95f, 0.4f);
+                case "lightFront": return MaterialLibrary.Unlit(new Color(1f, 0.96f, 0.82f));
+                case "lightRear": return MaterialLibrary.Unlit(new Color(1f, 0.12f, 0.06f));
+                case "chrome": return MaterialLibrary.Lit(new Color(0.78f, 0.78f, 0.8f), 0.85f, 0.9f);
+                case "darkRim": return MaterialLibrary.Lit(new Color(0.08f, 0.08f, 0.09f), 0.4f, 0.3f);
+                case "tire": return MaterialLibrary.Lit(new Color(0.035f, 0.035f, 0.035f), 0.15f);
+                default: return MaterialLibrary.Lit(new Color(0.05f, 0.05f, 0.06f), 0.3f); // dark
+            }
+        }
+
+        static GameObject MeshObject(string name, Transform parent, CarModelLibrary.Model model, CarSpec spec)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = model.mesh;
+            var mats = new Material[model.materialNames.Length];
+            for (int i = 0; i < mats.Length; i++) mats[i] = MaterialFor(model.materialNames[i], spec);
+            go.AddComponent<MeshRenderer>().sharedMaterials = mats;
+            return go;
+        }
+
+        /// <summary>Modelo 3D generado (Tools/car_model). Devuelve false si no está disponible.</summary>
+        bool BuildFromModel(Transform root, CarSpec spec)
+        {
+            var body = CarModelLibrary.Load(spec.model + "_body");
+            if (body == null) return false;
+            var data = body.data;
+            // El origen del coche es la guía: el modelo se desplaza hacia atrás.
+            var model = new GameObject("Carroceria").transform;
+            model.SetParent(root, false);
+            model.localPosition = new Vector3(0f, 0f, -data.guideZ);
+            MeshObject("Cuerpo", model, body, spec);
+
+            wheelRadius = data.wheelRadius > 0f ? data.wheelRadius : wheelRadius;
+            var list = new System.Collections.Generic.List<Transform>();
+            if (data.wheels != null)
+            {
+                foreach (var w in data.wheels)
+                {
+                    var wm = CarModelLibrary.Load(w.mesh);
+                    if (wm == null) continue;
+                    var pivot = new GameObject("Rueda").transform;
+                    pivot.SetParent(model, false);
+                    pivot.localPosition = new Vector3(w.x, w.y, w.z);
+                    var wheel = MeshObject("Llanta", pivot, wm, spec);
+                    // La cara con radios mira hacia +X: las ruedas izquierdas se giran.
+                    if (w.x < 0f) wheel.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                    list.Add(pivot);
+                }
+            }
+            wheels = list.ToArray();
+
+            float top = body.mesh.bounds.max.y;
+            var ind = MaterialLibrary.Primitive(PrimitiveType.Sphere, root, new Vector3(0f, top + 0.02f, -data.guideZ), Vector3.one * 0.012f, MaterialLibrary.Unlit(new Color(1f, 0.8f, 0.1f)), "IndicadorCarril");
+            laneIndicator = ind.GetComponent<Renderer>();
+            laneIndicator.enabled = false;
+            return true;
+        }
+
+        /// <summary>Modelo provisional con primitivas (si falta el modelo 3D).</summary>
+        void BuildPrimitives(Transform root, CarSpec spec)
+        {
+            var v = this;
 
             Vector3 size = spec.size;
             float w = size.x, h = size.y, l = size.z;
@@ -69,14 +146,11 @@ namespace RailRush.Cars
             var ind = MaterialLibrary.Primitive(PrimitiveType.Sphere, root, new Vector3(0f, h * 1.6f, back), Vector3.one * h * 0.4f, MaterialLibrary.Unlit(new Color(1f, 0.8f, 0.1f)), "IndicadorCarril");
             v.laneIndicator = ind.GetComponent<Renderer>();
             v.laneIndicator.enabled = false;
-
-            return v;
         }
 
         public void Animate(SlotCar car, float dt)
         {
-            float wheelR = car.Spec.size.y * 0.32f;
-            wheelAngle += car.Speed / Mathf.Max(0.001f, wheelR) * Mathf.Rad2Deg * dt;
+            wheelAngle += car.Speed / Mathf.Max(0.001f, wheelRadius) * Mathf.Rad2Deg * dt;
             wheelAngle %= 360f;
             foreach (var wh in wheels) wh.localRotation = Quaternion.Euler(wheelAngle, 0f, 0f);
 
