@@ -32,13 +32,16 @@ Si Unity pregunta si quieres activar el nuevo sistema de entrada (*Input System*
 2. En Unity: **Window > Package Management > Package Manager**, sección **My Assets**, busca
    *Meta XR All-in-One SDK* e **Install**. Acepta los reinicios que pida.
    ⚠️ También puedes crear el proyecto base desde Meta Quest Developer Hub, pero para este repositorio es más sencillo así.
-3. **Edit > Project Settings > XR Plug-in Management**:
+3. Si en **Edit > Project Settings** no aparece **XR Plug-in Management** (pasa con Unity 6.7: el SDK de Meta no lo instala solo),
+   abre el Package Manager, elige **Unity Registry** en la columna izquierda e instala **XR Plugin Management** y **OpenXR Plugin**.
+   Si Unity pide reiniciar, acepta.
+4. **Edit > Project Settings > XR Plug-in Management**:
    - Pestaña **Android** (icono del robot): marca **OpenXR** y, debajo, el grupo de funciones **Meta XR**.
    - Pestaña **Windows** (monitor): lo mismo, para probar con Quest Link desde el editor.
-4. **Edit > Project Settings > XR Plug-in Management > OpenXR**, en las dos pestañas, en *Enabled Interaction Profiles*
+5. **Edit > Project Settings > XR Plug-in Management > OpenXR**, en las dos pestañas, en *Enabled Interaction Profiles*
    comprueba que aparece **Oculus Touch Controller Profile** o **Meta Quest Touch Plus Controller Profile**
    (si no hay ninguno, añádelos con el `+`). Sin perfil de mandos, el gatillo no llega al juego.
-5. **Meta > Tools > Project Setup Tool**: pulsa **Fix All** en *Outstanding Issues*, en la pestaña **Android** y en la de **Windows**.
+6. **Meta > Tools > Project Setup Tool**: pulsa **Fix All** en *Outstanding Issues*, en la pestaña **Android** y en la de **Windows**.
    Es normal que salgan muchos avisos la primera vez. Si te pide cambiar a Direct3D11 en Windows, acepta.
 
 ## 3. Configurar el proyecto y crear la escena (un clic)
@@ -123,9 +126,12 @@ que las curvas a fondo sacan el coche y que una vuelta prudente se completa sin 
 ## Problemas conocidos o probables
 
 - ⚠️ **Todo se ve rosa:** faltan los shaders de URP. Ejecuta otra vez *RailRush > 1. Configurar proyecto*.
-- ⚠️ **El gatillo no hace nada en el visor:** falta el perfil de mandos en OpenXR (paso 2.4).
+- ⚠️ **El gatillo no hace nada en el visor:** falta el perfil de mandos en OpenXR (paso 2.5).
 - ⚠️ **La mesa aparece a la altura de los pies o de la cabeza:** pulsa el clic del joystick para recentrar
   y ajusta la altura con el joystick. Si sigue mal, dime qué ves (puede ser el modo de origen de seguimiento).
+- **Error de shader `MixedReality/SceneMeshDefault` ... `VertexPositionInputs`:** viene del MR Utility Kit de Meta,
+  que aún no es del todo compatible con el URP de Unity 6.7. No afecta al prototipo (no usamos ese shader);
+  puedes limpiar la consola e ignorarlo. Lo revisaremos al montar la realidad mixta.
 - **Rival IA:** hay un rival de prueba que se activa marcando *Ai Rival* en el Inspector. Todavía no hay choques
   entre coches, así que en el cambio de carril se pueden atravesar.
 - **Realidad mixta:** aún no está; si eliges ese modo, el juego usa el inmersivo y lo avisa en la consola.
