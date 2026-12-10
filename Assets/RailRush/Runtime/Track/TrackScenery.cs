@@ -255,7 +255,27 @@ namespace RailRush.Track
                 if (tight) cur = new Corner { start = span.start, end = span.end, angle = piece.angleDeg, minRadius = r };
             }
             if (open) Close(ref cur, result);
-            return result;
+
+            // Curvas seguidas hacia el mismo lado cuyas escapatorias se tocarían (por ejemplo una horquilla
+            // partida en dos por una recta corta) se unen en una sola: una grava y un guardarraíl continuos.
+            var merged = new List<Corner>();
+            foreach (var c in result)
+            {
+                if (merged.Count > 0)
+                {
+                    var last = merged[merged.Count - 1];
+                    if (Mathf.Sign(last.angle) == Mathf.Sign(c.angle) && c.start - last.end < 0.6f)
+                    {
+                        last.end = c.end;
+                        last.angle += c.angle;
+                        last.minRadius = Mathf.Min(last.minRadius, c.minRadius);
+                        merged[merged.Count - 1] = last;
+                        continue;
+                    }
+                }
+                merged.Add(c);
+            }
+            return merged;
 
             static void Close(ref Corner c, List<Corner> list)
             {
