@@ -123,6 +123,14 @@ namespace RailRush.EditorTools
             EnsureFolder(ResourcesFolder);
             CreateMaterialIfMissing(ResourcesFolder + "/RR_Lit.mat", "Universal Render Pipeline/Lit");
             CreateMaterialIfMissing(ResourcesFolder + "/RR_Unlit.mat", "Universal Render Pipeline/Unlit");
+            CreateMaterialIfMissing(ResourcesFolder + "/RR_LitBump.mat", "Universal Render Pipeline/Lit");
+            // Variante con mapa de normales (asfalto rugoso): sin un material que la use, la build de Quest la quitaría.
+            var bump = AssetDatabase.LoadAssetAtPath<Material>(ResourcesFolder + "/RR_LitBump.mat");
+            if (bump != null && !bump.IsKeywordEnabled("_NORMALMAP"))
+            {
+                bump.EnableKeyword("_NORMALMAP");
+                EditorUtility.SetDirty(bump);
+            }
             AssetDatabase.SaveAssets();
         }
 

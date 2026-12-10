@@ -166,6 +166,10 @@ namespace RailRush.Track
             var mesh = new Mesh { name = "Pista_" + layout.trackId, indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(b.verts);
             mesh.SetNormals(b.normals);
+            // UV planas (vista cenital): la textura de asfalto se repite cada AsphaltTile metros sin costuras.
+            var uv = new List<Vector2>(b.verts.Count);
+            foreach (var v in b.verts) uv.Add(new Vector2(v.x, v.z) / TrackTextures.AsphaltTile);
+            mesh.SetUVs(0, uv);
             mesh.subMeshCount = (int)Sub.Count;
             for (int i = 0; i < (int)Sub.Count; i++) mesh.SetTriangles(b.tris[i], i);
             mesh.RecalculateBounds();
@@ -184,7 +188,7 @@ namespace RailRush.Track
         {
             return new[]
             {
-                MaterialLibrary.Lit(new Color(0.16f, 0.16f, 0.17f), 0.25f), // asfalto
+                TrackTextures.AsphaltMaterial(),                            // asfalto rugoso
                 MaterialLibrary.Lit(new Color(0.02f, 0.02f, 0.02f), 0.1f),  // ranura
                 MaterialLibrary.Lit(new Color(0.92f, 0.92f, 0.9f), 0.3f),   // líneas
                 MaterialLibrary.Lit(new Color(0.85f, 0.1f, 0.1f), 0.35f),   // piano rojo

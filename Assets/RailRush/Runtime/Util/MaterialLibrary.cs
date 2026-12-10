@@ -15,6 +15,8 @@ namespace RailRush.Util
     {
         public const string LitResource = "RailRush/RR_Lit";
         public const string UnlitResource = "RailRush/RR_Unlit";
+        /// <summary>Material base Lit con mapa de normales activado (para que la variante entre en la build).</summary>
+        public const string LitBumpResource = "RailRush/RR_LitBump";
 
         static Material litBase, unlitBase;
         static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
@@ -88,6 +90,27 @@ namespace RailRush.Util
                 if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", texture);
             }
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+            return m;
+        }
+
+        /// <summary>Material iluminado con textura de color y mapa de normales (relieve fino).</summary>
+        public static Material LitTexturedBump(Texture albedo, Texture normalMap, float smoothness, float bumpScale = 1f)
+        {
+            var bumpBase = Resources.Load<Material>(LitBumpResource);
+            var m = LitTextured(albedo, smoothness);
+            if (bumpBase != null) { m.shader = bumpBase.shader; m.CopyPropertiesFromMaterial(bumpBase); SetColor(m, Color.white); }
+            if (albedo != null)
+            {
+                if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", albedo);
+                if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", albedo);
+            }
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+            if (normalMap != null && m.HasProperty("_BumpMap"))
+            {
+                m.SetTexture("_BumpMap", normalMap);
+                if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", bumpScale);
+                m.EnableKeyword("_NORMALMAP");
+            }
             return m;
         }
 
