@@ -154,5 +154,32 @@ namespace RailRush.Tests
             // Pasado el límite derrapa claramente.
             Assert.Less(SettledYaw(spec, 0.3f, 1.08f, true), -20f);
         }
+
+        [Test]
+        public void Derrape_ParadoNoGiraSolo()
+        {
+            var spec = new CarSpec();
+            float k = -1f / 0.21f;
+            // Parado en curva con la carrocería cruzada: no debe girar ni crecer el ángulo.
+            float psi = 20f, yawRate = 0f;
+            for (int i = 0; i < 72 * 5; i++)
+                SlotCarPhysics.StepBodyYaw(ref psi, ref yawRate, 0f, 0f, k, 0f, spec, 1f / 72f);
+            Assert.That(psi, Is.InRange(0f, 20.01f), "Parado, la carrocería no debe girar sola");
+
+            // Muy despacio: se endereza y nunca se dispara.
+            foreach (float v in new[] { 0.02f, 0.1f, 0.25f, 0.35f, 0.6f })
+            {
+                psi = 20f; yawRate = 0f;
+                float maxAbs = 0f;
+                for (int i = 0; i < 72 * 5; i++)
+                {
+                    SlotCarPhysics.StepBodyYaw(ref psi, ref yawRate, v, 0f, k, 0f, spec, 1f / 72f);
+                    Assert.IsFalse(float.IsNaN(psi));
+                    maxAbs = Mathf.Max(maxAbs, Mathf.Abs(psi));
+                }
+                Assert.Less(maxAbs, 25f, $"A {v} m/s la carrocería se ha descontrolado");
+                if (v >= 0.25f) Assert.Less(Mathf.Abs(psi), 6f, $"A {v} m/s no se ha enderezado");
+            }
+        }
     }
 }

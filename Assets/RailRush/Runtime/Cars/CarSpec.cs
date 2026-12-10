@@ -59,7 +59,7 @@ namespace RailRush.Cars
         [Tooltip("Rozamiento de la guía en la ranura que frena el giro de la carrocería. Más bajo = colea más.")]
         public float guideYawDamping = 0.03f;
         [Tooltip("Cuánto siguen las ruedas traseras la trazada geométrica por dentro de la curva (0 = nada, 1 = remolque puro).")]
-        [Range(0f, 1f)] public float rearTrackFollow = 0.15f;
+        [Range(0f, 1f)] public float rearInsideTracking = 0f;
         [Tooltip("Agarre lateral que se pierde al acelerar o frenar fuerte (círculo de adherencia).")]
         [Range(0f, 1f)] public float tractionLoss = 0.6f;
         [Tooltip("Trompo: si la carrocería gira más de este ángulo respecto a la ranura, el coche se sale (grados).")]
@@ -123,10 +123,26 @@ namespace RailRush.Cars
             float aMax = LateralLimit(spec, bankDeg);
             float traction = Mathf.Clamp01(Mathf.Abs(vDot) / aMax);
             float fMax = aMax * (d / L) * Mathf.Sqrt(Mathf.Max(0.2f, 1f - spec.tractionLoss * traction * traction));
-            float geom = 1f - spec.rearTrackFollow;
+            float geom = 1f - spec.rearInsideTracking;
 
             float psi = psiDeg * Mathf.Deg2Rad;
-            int steps = Mathf.Max(1, Mathf.CeilToInt(dt / 0.004f));
+            if (float.IsNaN(psi) || float.IsNaN(yawRate)) { psi = 0f; yawRate = 0f; }
+
+            // Muy despacio no hay fuerzas que valgan: las ruedas ruedan y la carrocería se endereza
+            // poco a poco al avanzar (como un remolque); parada, se queda quieta. Evita que el agarre,
+            // que depende de la velocidad, se vuelva inestable a velocidad casi cero.
+            const float slowSpeed = 0.3f;
+            if (v < slowSpeed)
+            {
+                psi *= Mathf.Exp(-Mathf.Max(0f, v) / L * dt);
+                yawRate = v * k;
+                psiDeg = psi * Mathf.Rad2Deg;
+                return;
+            }
+
+            // Paso de integración pequeño frente a la rigidez del neumático (que crece al bajar la velocidad).
+            float stiffRate = L * L * (fMax / peak) / (Mathf.Max(v, slowSpeed) * inertia);
+            int steps = Mathf.Clamp(Mathf.CeilToInt(dt * stiffRate / 0.4f), Mathf.CeilToInt(dt / 0.004f), 400);
             float h = dt / steps;
             for (int i = 0; i < steps; i++)
             {
@@ -146,6 +162,7 @@ namespace RailRush.Cars
                 yawRate += torque / inertia * h;
                 psi += (yawRate - v * k) * h;
             }
+            psi = Mathf.Clamp(psi, -Mathf.PI, Mathf.PI);
             psiDeg = psi * Mathf.Rad2Deg;
         }
 
