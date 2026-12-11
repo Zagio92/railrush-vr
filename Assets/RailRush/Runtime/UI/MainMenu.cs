@@ -82,6 +82,7 @@ namespace RailRush.UI
         List<MenuButton> active;
         MenuButton carButton, lapsButton, trackButton, rivalsButton, difficultyButton;
         Text carName, carDesc, hint;
+        MenuButton goButton;
         Transform turntable;
         GameObject previewCar;
         LineRenderer laser;
@@ -191,7 +192,7 @@ namespace RailRush.UI
             rivalsDesc = Label(pageRace, "", 28, new Vector2(0f, y - 20f), new Vector2(760f, 100f), new Color(0.8f, 0.85f, 0.95f));
             rivalsDesc.alignment = TextAnchor.MiddleCenter;
             y -= 150f;
-            AddButton(raceButtons, pageRace, "¡A correr!", y, () => StartRace(RaceMode.ContraIA)); y -= dy;
+            goButton = AddButton(raceButtons, pageRace, "¡A correr!", y, () => StartRace(RaceMode.ContraIA)); y -= dy;
             AddButton(raceButtons, pageRace, "‹  Volver", y, () => ShowPage(Page.Main));
 
             // Página de coche.
@@ -283,6 +284,8 @@ namespace RailRush.UI
             rivalsButton.label.text = "Rivales:  " + AIProfiles.Name(AIProfiles.Mixes[rivalsIndex]);
             difficultyButton.label.text = "Dificultad:  " + AIProfiles.Name(AIProfiles.Levels[difficultyIndex]);
             rivalsDesc.text = RivalsDescription(AIProfiles.Mixes[rivalsIndex]);
+            bool canRaceAI = Unlocks.IsUnlocked(track) && !TrackLibrary.IsRally(track);
+            goButton.label.text = canRaceAI ? "¡A correr!" : TrackLibrary.IsRally(track) ? "Rally: solo contrarreloj" : "Circuito bloqueado";
             carName.text = CarCatalog.Name(SelectedCar);
             var weighed = new CarSpec();
             CarCatalog.Apply(weighed, SelectedCar);
@@ -458,16 +461,19 @@ namespace RailRush.UI
         void StartRace(RaceMode mode)
         {
             // Circuitos que se desbloquean jugando, y el rally, que solo se corre contra el crono.
+            // Si no se puede correr, se explica en la misma página (antes se volvía al menú principal sin más
+            // y en el visor parecía que el botón no hacía nada).
             if (!Unlocks.IsUnlocked(track))
             {
-                trackButton.label.text = "Bloqueado: " + Unlocks.Requirement(track);
-                ShowPage(Page.Main);
+                string why = "Circuito bloqueado: " + Unlocks.Requirement(track);
+                if (mode == RaceMode.ContraIA) rivalsDesc.text = why;
+                else trackButton.label.text = why;
                 return;
             }
             if (TrackLibrary.IsRally(track) && mode == RaceMode.ContraIA)
             {
-                trackButton.label.text = "El rally se corre contra el crono (Contrarreloj)";
-                ShowPage(Page.Main);
+                rivalsDesc.text = "El rally se corre solo contra el crono. Elige otro circuito en el menú principal " +
+                                  "o corre el rally en Contrarreloj.";
                 return;
             }
             PlayerPrefs.SetInt(PrefCar, (int)SelectedCar);
