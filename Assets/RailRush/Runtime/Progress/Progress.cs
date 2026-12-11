@@ -4,6 +4,7 @@ using System.IO;
 using RailRush.Cars;
 using RailRush.Input;
 using UnityEngine;
+using static RailRush.Util.Loc;
 
 namespace RailRush.Progress
 {
@@ -207,11 +208,11 @@ namespace RailRush.Progress
 
         public static string Describe(Challenge c) => c switch
         {
-            Challenge.GanarEnDificil => "Gana una carrera contra la IA en Difícil o Experto",
-            Challenge.GanarSinSalirse => "Gana contra la IA sin salirte (5 vueltas o más)",
-            Challenge.RallyPlata => "Rally: medalla de plata contra el crono",
-            Challenge.RallyOro => "Rally: medalla de oro contra el crono",
-            _ => "Contrarreloj: 5 vueltas seguidas sin salirte",
+            Challenge.GanarEnDificil => T("Gana una carrera contra la IA en Difícil o Experto"),
+            Challenge.GanarSinSalirse => T("Gana contra la IA sin salirte (5 vueltas o más)"),
+            Challenge.RallyPlata => T("Rally: medalla de plata contra el crono"),
+            Challenge.RallyOro => T("Rally: medalla de oro contra el crono"),
+            _ => T("Contrarreloj: 5 vueltas seguidas sin salirte"),
         };
 
         /// <summary>Marca un reto como superado y da su premio. Devuelve las monedas (0 si ya lo tenía).</summary>
@@ -228,16 +229,16 @@ namespace RailRush.Progress
 
         public static string Name(Upgrade u) => u switch
         {
-            Upgrade.Motor => "Motor",
-            Upgrade.Agarre => "Imán",
-            _ => "Aligerado",
+            Upgrade.Motor => T("Motor"),
+            Upgrade.Agarre => T("Imán"),
+            _ => T("Aligerado"),
         };
 
         public static string Effect(Upgrade u) => u switch
         {
-            Upgrade.Motor => "Más velocidad punta y aceleración",
-            Upgrade.Agarre => "Más velocidad en curva antes de derrapar",
-            _ => "Carrocería 2,5 g más ligera: acelera, frena y agarra más",
+            Upgrade.Motor => T("Más velocidad punta y aceleración"),
+            Upgrade.Agarre => T("Más velocidad en curva antes de derrapar"),
+            _ => T("Carrocería 2,5 g más ligera: acelera, frena y agarra más"),
         };
 
         /// <summary>Nombre de la pieza de cada fase (0 = de serie).</summary>
@@ -250,7 +251,7 @@ namespace RailRush.Progress
                 Upgrade.Agarre => new[] { "De serie", "Fase 1 · Ferrita", "Fase 2 · Neodimio", "Fase 3 · Neodimio doble" },
                 _ => new[] { "De serie", "Fase 1 · −2,5 g", "Fase 2 · −5 g", "Fase 3 · −7,5 g" },
             };
-            return names[level];
+            return T(names[level]);
         }
 
         /// <summary>Qué cambia una fase respecto a la pieza de serie (texto para el menú).</summary>
@@ -259,15 +260,15 @@ namespace RailRush.Progress
             if (level <= 0)
                 return u switch
                 {
-                    Upgrade.Motor => "Motor de serie del coche.",
-                    Upgrade.Agarre => "Imán de serie del coche.",
-                    _ => "Carrocería de serie, sin aligerar.",
+                    Upgrade.Motor => T("Motor de serie del coche."),
+                    Upgrade.Agarre => T("Imán de serie del coche."),
+                    _ => T("Carrocería de serie, sin aligerar."),
                 };
             return u switch
             {
-                Upgrade.Motor => $"+{4 * level} % de velocidad punta y +{6 * level} % de aceleración.",
-                Upgrade.Agarre => $"Imán +{6 * level} % más fuerte: entra más rápido en las curvas antes de derrapar.",
-                _ => $"Carrocería {WeightPerLevelGrams * level:0.#} g más ligera: acelera, frena y agarra más.",
+                Upgrade.Motor => F("+{0} % de velocidad punta y +{1} % de aceleración.", 4 * level, 6 * level),
+                Upgrade.Agarre => F("Imán +{0} % más fuerte: entra más rápido en las curvas antes de derrapar.", 6 * level),
+                _ => F("Carrocería {0:0.#} g más ligera: acelera, frena y agarra más.", WeightPerLevelGrams * level),
             };
         }
 

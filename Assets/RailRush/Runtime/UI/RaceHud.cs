@@ -4,6 +4,7 @@ using RailRush.Player;
 using RailRush.Race;
 using UnityEngine;
 using UnityEngine.UI;
+using static RailRush.Util.Loc;
 
 namespace RailRush.UI
 {
@@ -95,9 +96,9 @@ namespace RailRush.UI
             throttleFill = NewBar("Gatillo", new Vector2(160f, -132f), new Color(0.161f, 0.659f, 1f), out _); // #29A8FF
             gripFill = NewBar("Agarre", new Vector2(160f, -184f), new Color(0.3f, 1f, 0.4f), out gripImage);
             var tl = NewText("EtiquetaGatillo", font, 28, TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(16f, -112f), new Vector2(140f, 40f));
-            tl.text = "Gatillo";
+            tl.text = T("Gatillo");
             var gl = NewText("EtiquetaAgarre", font, 28, TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(16f, -164f), new Vector2(140f, 40f));
-            gl.text = "Agarre";
+            gl.text = T("Agarre");
         }
 
         static RectTransform NewRect(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pos, Vector2 size)
@@ -181,17 +182,17 @@ namespace RailRush.UI
             }
             else if (race.Phase == RacePhase.Finished && messageTimer <= 0f)
             {
-                centerText.text = $"Total {RaceController.FormatTime(p.TotalTime)}";
+                centerText.text = F("Total {0}", RaceController.FormatTime(p.TotalTime));
             }
             else
             {
                 messageTimer -= Time.unscaledDeltaTime;
-                centerText.text = messageTimer > 0f ? message : (car.LaneChangeArmed ? "Cambio de carril preparado" : "");
+                centerText.text = messageTimer > 0f ? message : (car.LaneChangeArmed ? T("Cambio de carril preparado") : "");
             }
 
             footerText.text = race.Phase == RacePhase.Finished
-                ? "A / X o Intro: correr otra vez   ·   Menú o Esc: menú principal"
-                : "Gatillo: acelerar   ·   B / Y: cambio de carril\nJoystick: lado de la mesa y altura   ·   Menú: menú";
+                ? T("A / X o Intro: correr otra vez   ·   Menú o Esc: menú principal")
+                : T("Gatillo: acelerar   ·   B / Y: cambio de carril\nJoystick: lado de la mesa y altura   ·   Menú: menú");
         }
     }
 }

@@ -66,5 +66,34 @@ namespace RailRush.Tests
             foreach (var m in new[] { "muscle", "kart", "filigrana" })
                 Assert.IsNotNull(Resources.Load<Texture2D>("RailRush/Cars/" + m + "_paint"), m);
         }
-    }
+    
+        [Test]
+        public void IdiomaInglesTraduceYVuelveAlEspanol()
+        {
+            var before = RailRush.Util.Loc.Current;
+            try
+            {
+                RailRush.Util.Loc.Current = RailRush.Util.Language.English;
+                Assert.AreEqual("Garage", RailRush.Util.Loc.T("Garaje"));
+                Assert.AreEqual("12 coins", RailRush.Util.Loc.F("{0} monedas", 12));
+                Assert.AreEqual("sin traducir", RailRush.Util.Loc.T("sin traducir"), "Sin traducción sale el texto original");
+                RailRush.Util.Loc.Current = RailRush.Util.Language.Espanol;
+                Assert.AreEqual("Garaje", RailRush.Util.Loc.T("Garaje"));
+            }
+            finally
+            {
+                RailRush.Util.Loc.Current = before;
+            }
+        }
+
+        [Test]
+        public void MandosDeQuest()
+        {
+            foreach (var hand in new[] { "left", "right" })
+            {
+                Assert.IsNotNull(RailRush.Cars.CarModelLibrary.Load($"quest_{hand}_body", "RailRush/Controllers/"), hand + ": carcasa");
+                Assert.IsNotNull(UnityEngine.Resources.Load<UnityEngine.TextAsset>($"RailRush/Controllers/quest_{hand}_rig"), hand + ": piezas");
+            }
+        }
+}
 }

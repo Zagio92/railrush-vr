@@ -1,4 +1,5 @@
 using UnityEngine;
+using static RailRush.Util.Loc;
 
 namespace RailRush.Cars
 {
@@ -55,7 +56,7 @@ namespace RailRush.Cars
 
         public static string CategoryName(CarCategory c) => c switch
         {
-            CarCategory.Clasico => "Clásico",
+            CarCategory.Clasico => T("Clásico"),
             CarCategory.GT => "GT",
             CarCategory.Kart => "Kart",
             CarCategory.Rally => "Rally",
@@ -73,14 +74,14 @@ namespace RailRush.Cars
 
         /// <summary>Línea de peso para el menú y el garaje: "Carrocería 22 g · total 77 g".</summary>
         public static string WeightLine(CarSpec spec) =>
-            $"Carrocería {spec.bodyGrams:0.#} g · total {spec.TotalGrams:0.#} g";
+            F("Carrocería {0:0.#} g · total {1:0.#} g", spec.bodyGrams, spec.TotalGrams);
 
         public static string Description(CarModelChoice c) => c switch
         {
-            CarModelChoice.Saeta => "Barchetta de carreras de los 50 con alerón.\nBlanca con franjas azules. Carrocería de competición:\nligera, acelera y frena fuerte, pero colea rápido.",
-            CarModelChoice.Filigrana => "GT de carrocería ancha, granate con filigranas doradas.\nAlerón trasero y aletas anchas: estable en curva,\npero pesa más que un coche de competición.",
-            CarModelChoice.Chispa => "Kart hot rod con el motor al aire y escapes cromados.\nCorto y ágil, con ruedas traseras gordas.\nPeso medio: el más equilibrado.",
-            _ => "Muscle car con compresor sobre el capó.\nCarrocería gruesa de colección: pesada, tarda en\narrancar, pero derrapa suave y avisa antes de salirse.",
+            CarModelChoice.Saeta => T("Barchetta de carreras de los 50 con alerón.\nBlanca con franjas azules. Carrocería de competición:\nligera, acelera y frena fuerte, pero colea rápido."),
+            CarModelChoice.Filigrana => T("GT de carrocería ancha, granate con filigranas doradas.\nAlerón trasero y aletas anchas: estable en curva,\npero pesa más que un coche de competición."),
+            CarModelChoice.Chispa => T("Kart hot rod con el motor al aire y escapes cromados.\nCorto y ágil, con ruedas traseras gordas.\nPeso medio: el más equilibrado."),
+            _ => T("Muscle car con compresor sobre el capó.\nCarrocería gruesa de colección: pesada, tarda en\narrancar, pero derrapa suave y avisa antes de salirse."),
         };
 
         /// <summary>Decoraciones alternativas para rivales repetidos (solo coches pintables).</summary>

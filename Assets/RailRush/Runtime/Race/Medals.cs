@@ -1,6 +1,7 @@
 using RailRush.Cars;
 using RailRush.Track;
 using UnityEngine;
+using static RailRush.Util.Loc;
 
 namespace RailRush.Race
 {
@@ -133,10 +134,10 @@ namespace RailRush.Race
 
         public static string Name(Medal m) => m switch
         {
-            Medal.Oro => "oro",
-            Medal.Plata => "plata",
-            Medal.Bronce => "bronce",
-            _ => "ninguna",
+            Medal.Oro => T("oro"),
+            Medal.Plata => T("plata"),
+            Medal.Bronce => T("bronce"),
+            _ => T("ninguna"),
         };
 
         public static Color ColorOf(Medal m) => m switch

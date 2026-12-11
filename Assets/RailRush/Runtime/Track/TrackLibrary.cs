@@ -1,4 +1,5 @@
 using UnityEngine;
+using static RailRush.Util.Loc;
 
 namespace RailRush.Track
 {
@@ -36,7 +37,7 @@ namespace RailRush.Track
             var t = ScriptableObject.CreateInstance<TrackLayout>();
             t.name = "CircuitoDelSur";
             t.trackId = "circuito-del-sur-v3";
-            t.displayName = "Circuito del Sur";
+            t.displayName = T("Circuito del Sur");
 
             var p = t.pieces;
             // 61 piezas, 16.37 m por vuelta, error de cierre 0.03 mm
@@ -119,7 +120,7 @@ namespace RailRush.Track
             lanes = lanes >= 4 ? 4 : 2;
             t.name = "CircuitoDelValle" + lanes;
             t.trackId = lanes == 4 ? "circuito-del-valle-4c-v1" : "circuito-del-valle-2c-v1";
-            t.displayName = lanes == 4 ? "Circuito del Valle (4 carriles)" : "Circuito del Valle";
+            t.displayName = lanes == 4 ? T("Circuito del Valle (4 carriles)") : T("Circuito del Valle");
             t.laneCount = lanes;
             t.trackWidth = 0.078f * lanes;
 
@@ -223,7 +224,7 @@ namespace RailRush.Track
             var t = ScriptableObject.CreateInstance<TrackLayout>();
             t.name = "CircuitoDelPinar";
             t.trackId = "circuito-del-pinar-v1";
-            t.displayName = "Circuito del Pinar";
+            t.displayName = T("Circuito del Pinar");
 
             const float R = 0.30f;    // radio de la línea central
             const float L = 0.35f;    // recta estándar
@@ -264,7 +265,7 @@ namespace RailRush.Track
             var t = ScriptableObject.CreateInstance<TrackLayout>();
             t.name = "CircuitoDelRizo";
             t.trackId = "circuito-del-rizo-v2";
-            t.displayName = "Circuito del Rizo";
+            t.displayName = T("Circuito del Rizo");
 
             const float R1 = 0.35f;            // primera horquilla
             const float LoopR = 0.13f;         // radio del rizo (26 cm de alto)
@@ -299,7 +300,7 @@ namespace RailRush.Track
             var t = ScriptableObject.CreateInstance<TrackLayout>();
             t.name = "CircuitoDelOcho";
             t.trackId = "circuito-del-ocho-v1";
-            t.displayName = "Circuito del Ocho";
+            t.displayName = T("Circuito del Ocho");
             const float R = 0.5f, LoopR = 0.13f, Shift = 0.24f;
             float L = t.trackWidth;
             float a = R - L * 0.5f;
@@ -335,7 +336,7 @@ namespace RailRush.Track
             string suf = surface == TrackSurface.Tierra ? "tierra" : surface == TrackSurface.Nieve ? "nieve" : "asfalto";
             t.name = "RallyDeLaSierra_" + suf;
             t.trackId = "rally-sierra-" + suf + "-v1";
-            t.displayName = "Rally de la Sierra (" + suf + ")";
+            t.displayName = F("Rally de la Sierra ({0})", T(suf));
             t.surface = surface;
             t.rally = true;
 
@@ -417,15 +418,15 @@ namespace RailRush.Track
 
         public static string Name(TrackChoice c) => c switch
         {
-            TrackChoice.Valle => "Valle (2 carriles)",
-            TrackChoice.Valle4 => "Valle (4 carriles)",
-            TrackChoice.Pinar => "Del Pinar",
-            TrackChoice.Rizo => "Rizo (pruebas)",
-            TrackChoice.Ocho => "Del Ocho",
-            TrackChoice.RallyAsfalto => "Rally Sierra (asfalto)",
-            TrackChoice.RallyTierra => "Rally Sierra (tierra)",
-            TrackChoice.RallyNieve => "Rally Sierra (nieve)",
-            _ => "Del Sur",
+            TrackChoice.Valle => T("Valle (2 carriles)"),
+            TrackChoice.Valle4 => T("Valle (4 carriles)"),
+            TrackChoice.Pinar => T("Del Pinar"),
+            TrackChoice.Rizo => T("Rizo (pruebas)"),
+            TrackChoice.Ocho => T("Del Ocho"),
+            TrackChoice.RallyAsfalto => T("Rally Sierra (asfalto)"),
+            TrackChoice.RallyTierra => T("Rally Sierra (tierra)"),
+            TrackChoice.RallyNieve => T("Rally Sierra (nieve)"),
+            _ => T("Del Sur"),
         };
 }
 }

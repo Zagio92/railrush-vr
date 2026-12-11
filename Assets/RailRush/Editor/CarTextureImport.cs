@@ -55,7 +55,8 @@ namespace RailRush.EditorTools
                 }
                 return;
             }
-            if (!path.Contains("/Resources/RailRush/Cars/") && !path.Contains("/Resources/RailRush/Drone/") && !path.Contains("/Resources/RailRush/Rocks/")) return;
+            if (!path.Contains("/Resources/RailRush/Cars/") && !path.Contains("/Resources/RailRush/Drone/") && !path.Contains("/Resources/RailRush/Rocks/")
+                && !path.Contains("/Resources/RailRush/Controllers/")) return;
             var ti = (TextureImporter)assetImporter;
             ti.mipmapEnabled = true;
             ti.anisoLevel = 4;

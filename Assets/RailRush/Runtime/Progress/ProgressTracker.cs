@@ -1,6 +1,7 @@
 using RailRush.Input;
 using RailRush.Race;
 using UnityEngine;
+using static RailRush.Util.Loc;
 
 namespace RailRush.Progress
 {
@@ -76,7 +77,7 @@ namespace RailRush.Progress
                 if (difficulty >= AIDifficulty.Dificil) coins += Complete(Challenge.GanarEnDificil, false);
                 if (p.Deslots == 0 && race.totalLaps >= 5) coins += Complete(Challenge.GanarSinSalirse, false);
             }
-            Say(coins > 0 ? $"¡Bandera a cuadros!  {position}º  ·  +{coins} monedas" : $"¡Bandera a cuadros!  {position}º  ·  Gana para llevarte monedas", 4f);
+            Say(coins > 0 ? F("¡Bandera a cuadros!  {0}º  ·  +{1} monedas", position, coins) : F("¡Bandera a cuadros!  {0}º  ·  Gana para llevarte monedas", position), 4f);
         }
 
         string pending;
@@ -99,7 +100,7 @@ namespace RailRush.Progress
         int Complete(Challenge c, bool announce = true)
         {
             int coins = Progression.CompleteChallenge(race.TrackId, c);
-            if (coins > 0 && announce) Say($"¡Reto superado!  +{coins} monedas", 2.5f);
+            if (coins > 0 && announce) Say(F("¡Reto superado!  +{0} monedas", coins), 2.5f);
             return coins;
         }
     }

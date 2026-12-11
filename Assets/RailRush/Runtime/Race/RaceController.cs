@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using RailRush.Cars;
 using RailRush.Input;
 using UnityEngine;
+using static RailRush.Util.Loc;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -80,7 +81,7 @@ namespace RailRush.Race
                 Player = r;
                 r.SeedBest(PlayerPrefs.GetFloat(BestKey, -1f));
                 car.Deslotted += OnPlayerDeslotted;
-                car.LaneChanged += _ => Message?.Invoke("Cambio de carril", 0.8f);
+                car.LaneChanged += _ => Message?.Invoke(T("Cambio de carril"), 0.8f);
             }
             return r;
         }
@@ -139,7 +140,7 @@ namespace RailRush.Race
             {
                 Phase = RacePhase.Racing;
                 foreach (var r in racers) r.Car.Frozen = false;
-                Message?.Invoke("¡YA!", 0.8f);
+                Message?.Invoke(T("¡YA!"), 0.8f);
             }
         }
 
@@ -169,9 +170,9 @@ namespace RailRush.Race
                         if (hadRecord) NewRecord?.Invoke(r.BestLapTime);
                     }
                     if (newMedal)
-                        Message?.Invoke($"¡Medalla de {Medals.Name(medal)}! {FormatTime(r.LastLapTime)}", 2.5f);
+                        Message?.Invoke(F("¡Medalla de {0}! {1}", Medals.Name(medal), FormatTime(r.LastLapTime)), 2.5f);
                     else if (r.NewBestThisLap)
-                        Message?.Invoke("¡Vuelta rápida! " + FormatTime(r.BestLapTime), 1.5f);
+                        Message?.Invoke(T("¡Vuelta rápida! ") + FormatTime(r.BestLapTime), 1.5f);
                     else if (r.BestLapTime > 0f && r.LastLapTime > 0f)
                         // Diferencia con la mejor vuelta (la del fantasma).
                         Message?.Invoke("+" + (r.LastLapTime - r.BestLapTime).ToString("0.000"), 1.2f);
@@ -181,7 +182,7 @@ namespace RailRush.Race
                     {
                         Phase = RacePhase.Finished;
                         foreach (var other in racers) other.Car.InputEnabled = false;
-                        Message?.Invoke("¡Bandera a cuadros!", 2f);
+                        Message?.Invoke(T("¡Bandera a cuadros!"), 2f);
                         RaceFinished?.Invoke();
                     }
                 }
@@ -194,7 +195,7 @@ namespace RailRush.Race
 
         void OnPlayerDeslotted(SlotCar car)
         {
-            Message?.Invoke("¡Fuera de pista!", 1.2f);
+            Message?.Invoke(T("¡Fuera de pista!"), 1.2f);
             // Cámara lenta breve: el momento más divertido de un Scalextric. Solo con un único jugador humano
             // (contrarreloj o contra la IA): con varios jugadores frenaría la carrera de los demás.
             if (!SlowMotion || HumanPlayers > 1) return;

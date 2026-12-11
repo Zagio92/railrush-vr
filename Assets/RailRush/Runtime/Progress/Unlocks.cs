@@ -1,5 +1,6 @@
 using RailRush.Race;
 using RailRush.Track;
+using static RailRush.Util.Loc;
 
 namespace RailRush.Progress
 {
@@ -23,9 +24,9 @@ namespace RailRush.Progress
         /// <summary>Qué falta para desbloquearlo (texto para el menú).</summary>
         public static string Requirement(TrackChoice c) => c switch
         {
-            TrackChoice.RallyAsfalto => $"Cumple {RetosParaRally} retos ({Progression.Data.challenges.Count}/{RetosParaRally})",
-            TrackChoice.RallyTierra => "Consigue una medalla en el Rally (asfalto)",
-            TrackChoice.RallyNieve => "Consigue una medalla en el Rally (tierra)",
+            TrackChoice.RallyAsfalto => F("Cumple {0} retos ({1}/{0})", RetosParaRally, Progression.Data.challenges.Count),
+            TrackChoice.RallyTierra => T("Consigue una medalla en el Rally (asfalto)"),
+            TrackChoice.RallyNieve => T("Consigue una medalla en el Rally (tierra)"),
             _ => "",
         };
     }

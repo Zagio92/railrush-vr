@@ -1,5 +1,6 @@
 using RailRush.Track;
 using UnityEngine;
+using static RailRush.Util.Loc;
 
 namespace RailRush.Cars
 {
@@ -34,9 +35,9 @@ namespace RailRush.Cars
 
         public static string Name(TrackSurface s) => s switch
         {
-            TrackSurface.Tierra => "tierra",
-            TrackSurface.Nieve => "nieve",
-            _ => "asfalto",
+            TrackSurface.Tierra => T("tierra"),
+            TrackSurface.Nieve => T("nieve"),
+            _ => T("asfalto"),
         };
     }
 }

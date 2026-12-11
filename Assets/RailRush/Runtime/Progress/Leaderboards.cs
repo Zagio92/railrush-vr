@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using static RailRush.Util.Loc;
 
 namespace RailRush.Progress
 {
@@ -89,7 +90,7 @@ namespace RailRush.Progress
         Store store;
 
         public bool IsOnline => false;
-        public string Status => "Sin conexión con Meta: récords de este visor";
+        public string Status => T("Sin conexión con Meta: récords de este visor");
         public string PlayerName => PlayerPrefs.GetString(PrefName, "Jugador");
         public event Action Changed;
 

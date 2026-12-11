@@ -16,6 +16,9 @@ namespace RailRush.Track
     {
         const float TerrainCell = 0.02f;
         const float TerrainBelowDeck = 0.004f;  // el terreno queda justo por debajo del tablero de la pista
+        // Altura mínima del monte sobre la mesa: a ras (y = 0) se peleaba con el tablero en el visor y parpadeaba,
+        // sobre todo en el llano del helipuerto y en la nieve.
+        const float TerrainMinLift = 0.003f;
         const float FillSlope = 0.85f;          // terraplén (cae al alejarse de la pista)
         const float CutSlope = 1.6f;            // desmonte (sube al alejarse de la pista; solo aprieta junto a la pista de abajo del puente)
         const float Shoulder = 0.03f;           // arcén llano a la altura de la pista antes del talud
@@ -172,14 +175,14 @@ namespace RailRush.Track
                 if (Helipad.HasValue)
                 {
                     float dh = Vector2.Distance(p, Helipad.Value) - (HelipadRadius + 0.04f);
-                    cap = Mathf.Min(cap, Mathf.Max(0f, dh) * CutSlope);
+                    cap = Mathf.Min(cap, TerrainMinLift + Mathf.Max(0f, dh) * CutSlope);
                 }
                 float hgt = Mathf.Min(Mathf.Max(natural, fill), cap);
                 int idx = iz * t.nx + ix;
-                t.h[idx] = Mathf.Max(0f, hgt);
-                caps[idx] = Mathf.Max(0f, cap);
+                t.h[idx] = Mathf.Max(TerrainMinLift, hgt);
+                caps[idx] = Mathf.Max(TerrainMinLift, cap);
                 // Bajo el tablero el terreno sostiene la pista (no se suaviza por debajo de eso).
-                floors[idx] = Mathf.Max(0f, Mathf.Min(core, cap));
+                floors[idx] = Mathf.Max(TerrainMinLift, Mathf.Min(core, cap));
             }
 
             // Suavizado: quita los dientes de sierra de la rejilla en terraplenes y desmontes, sin dejar que el

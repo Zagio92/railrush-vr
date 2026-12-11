@@ -8,6 +8,7 @@ using RailRush.Track;
 using RailRush.UI;
 using System.Collections.Generic;
 using UnityEngine;
+using static RailRush.Util.Loc;
 
 namespace RailRush.Core
 {
@@ -194,8 +195,10 @@ namespace RailRush.Core
             {
                 Menu = MainMenu.Build(Rig, track, Path.Layout.LaneCount);
                 worldObjects.Add(Menu.gameObject);
-                Menu.Play += sel => StartSession(sel.mode == RaceMode.ContraIA, sel.car, sel.laps, sel.rivals, sel.difficulty);
+                Menu.Play += sel => StartSession(sel.mode == RaceMode.ContraIA, sel.car, sel.laps, sel.rivals, sel.difficulty, sel.lane);
+                Menu.LaneFinder = FindLane;
                 Menu.TrackChanged += ChangeTrack;
+                Menu.LanguageChanged += () => ChangeTrack(track);
                 Rig.SpotApplied += () => { if (Menu.IsOpen) Menu.Reposition(); };
                 Menu.Open();
             }
@@ -218,7 +221,8 @@ namespace RailRush.Core
         public RecordsBoard Records { get; private set; }
 
         /// <summary>Monta una carrera: coches, marcador y semáforo. Se llama desde el menú.</summary>
-        public void StartSession(bool withAI, CarModelChoice car, int lapCount, RivalMix rivals = RivalMix.Variados, AIDifficulty difficulty = AIDifficulty.Normal)
+        /// <param name="chosenLane">Carril del jugador elegido en el menú (dejando el coche en la pista); -1 = el de siempre.</param>
+        public void StartSession(bool withAI, CarModelChoice car, int lapCount, RivalMix rivals = RivalMix.Variados, AIDifficulty difficulty = AIDifficulty.Normal, int chosenLane = -1)
         {
             EndSession();
             if (Menu != null) Menu.Close();
@@ -258,7 +262,7 @@ namespace RailRush.Core
             int firstRival = Mathf.Max(0, rivalCars.IndexOf(rivalChoice));
             rivalChoice = rivalCars[firstRival];
             CarCatalog.Apply(rivalCar, rivalChoice);
-            int playerLaneUsed = Mathf.Clamp(Path.Layout.LaneCount > 2 ? playerLane + 1 : playerLane, 0, Path.Layout.LaneCount - 1);
+            int playerLaneUsed = Mathf.Clamp(chosenLane >= 0 ? chosenLane : Path.Layout.LaneCount > 2 ? playerLane + 1 : playerLane, 0, Path.Layout.LaneCount - 1);
             // Mejoras del garaje, sobre una copia (el coche del Inspector y las medallas usan la física de serie).
             var playerSpec = CloneSpec(playerCar);
             Progression.ApplyUpgrades(playerSpec, car);
@@ -270,7 +274,7 @@ namespace RailRush.Core
             var playerCarObj = CreateCar("Coche jugador", trackRoot, playerLaneUsed, playerSpec, playerInput);
             playerCarObj.gameObject.AddComponent<CarFeedback>().playerInput = playerInput;
             sessionObjects.Add(playerCarObj.gameObject);
-            Race.AddRacer("Tú", playerCarObj, playerInput, true, playerLaneUsed);
+            Race.AddRacer(T("Tú"), playerCarObj, playerInput, true, playerLaneUsed);
 
             // Fantasma: se graba siempre la vuelta del jugador; en contrarreloj se ve la mejor.
             var bestGhost = GhostLap.Load(trackId);
@@ -310,12 +314,12 @@ namespace RailRush.Core
                     names.Add(AIProfiles.Name(profile).ToLowerInvariant());
                     n++;
                 }
-                startMessage = (names.Count == 1 ? "Rival " : "Rivales: ") + string.Join(", ", names) + " · " + AIProfiles.Name(difficulty);
+                startMessage = (names.Count == 1 ? T("Rival ") : T("Rivales: ")) + string.Join(", ", names) + " · " + AIProfiles.Name(difficulty);
             }
             else
             {
                 var m = Race.MedalTargets;
-                startMessage = (layout.rally ? $"Rally sobre {SurfaceGrip.Name(layout.surface)} · contra el crono\n" : "") + $"Oro {RaceController.FormatTime(m.gold)}  ·  Plata {RaceController.FormatTime(m.silver)}  ·  Bronce {RaceController.FormatTime(m.bronze)}";
+                startMessage = (layout.rally ? F("Rally sobre {0} · contra el crono", SurfaceGrip.Name(layout.surface)) + "\n" : "") + F("Oro {0}  ·  Plata {1}  ·  Bronce {2}", RaceController.FormatTime(m.gold), RaceController.FormatTime(m.silver), RaceController.FormatTime(m.bronze));
             }
 
             // Choques entre coches y comisario de pista.
@@ -389,6 +393,46 @@ namespace RailRush.Core
         string startMessage;
 
         static CarSpec CloneSpec(CarSpec src) => JsonUtility.FromJson<CarSpec>(JsonUtility.ToJson(src));
+
+        /// <summary>
+        /// Carril más cercano a un punto del mundo, si está sobre la pista (hasta 3 cm fuera del borde y 8 cm por encima):
+        /// para dejar el coche del menú en el carril con el que se quiere correr.
+        /// </summary>
+        LaneHit? FindLane(Vector3 world)
+        {
+            if (trackRoot == null || Path == null) return null;
+            var p = trackRoot.InverseTransformPoint(world);
+            var samples = Path.Samples;
+            int best = -1;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < samples.Count; i++)
+            {
+                float d = (samples[i].position - p).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            if (best < 0) return null;
+            var smp = samples[best];
+            var rel = p - smp.position;
+            float lateral = Vector3.Dot(rel, smp.right);
+            float height = Vector3.Dot(rel, smp.up);
+            if (Mathf.Abs(lateral) > Path.HalfWidth(smp) + 0.03f || height < -0.02f || height > 0.08f) return null;
+            var layout = Path.Layout;
+            int lane = 0;
+            float laneLat = 0f, laneErr = float.MaxValue;
+            for (int l = 0; l < layout.LaneCount; l++)
+            {
+                float x = Path.LaneLateral(smp, layout.LaneOffset(l));
+                if (Mathf.Abs(x - lateral) < laneErr) { laneErr = Mathf.Abs(x - lateral); lane = l; laneLat = x; }
+            }
+            var pos = smp.position + smp.right * laneLat;
+            return new LaneHit
+            {
+                lane = lane,
+                position = trackRoot.TransformPoint(pos),
+                rotation = Quaternion.LookRotation(trackRoot.TransformDirection(smp.forward), trackRoot.TransformDirection(smp.up)),
+                scale = trackRoot.lossyScale.x,
+            };
+        }
 
         SlotCar CreateCar(string name, Transform trackRoot, int lane, CarSpec spec, IRacerInput driver)
         {

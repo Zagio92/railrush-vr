@@ -8,6 +8,7 @@ using RailRush.Util;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.XR;
+using static RailRush.Util.Loc;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -86,12 +87,12 @@ namespace RailRush.UI
             bg.gameObject.AddComponent<Image>().color = Bg;
 
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            var title = Txt(font, "RÉCORDS", 56, new Vector2(30f, PanelH - 70f), new Vector2(400f, 64f), Amber, TextAnchor.MiddleLeft);
+            var title = Txt(font, T("RÉCORDS"), 56, new Vector2(30f, PanelH - 70f), new Vector2(400f, 64f), Amber, TextAnchor.MiddleLeft);
             title.fontStyle = FontStyle.Bold;
             Txt(font, trackName, 30, new Vector2(30f, PanelH - 112f), new Vector2(PanelW - 60f, 40f), Dim, TextAnchor.MiddleLeft);
 
             // Pestañas.
-            string[] names = { "AMIGOS", "GLOBAL" };
+            string[] names = { T("AMIGOS"), "GLOBAL" };
             for (int i = 0; i < 2; i++)
             {
                 var tab = Rect("Pestana" + names[i], canvasRt, new Vector2(PanelW - 30f - (2 - i) * 190f, PanelH - 92f), new Vector2(180f, 64f));
@@ -104,7 +105,7 @@ namespace RailRush.UI
             // Cabecera y filas: POS · PILOTO · COCHE · TIEMPO.
             float[] colX = { 30f, 110f, 470f, 700f };
             float[] colW = { 80f, 350f, 220f, 170f };
-            string[] heads = { "POS", "PILOTO", "COCHE", "TIEMPO" };
+            string[] heads = { T("POS"), T("PILOTO"), T("COCHE"), T("TIEMPO") };
             float y0 = PanelH - 175f;
             for (int c = 0; c < 4; c++)
                 Txt(font, heads[c], 26, new Vector2(colX[c], y0), new Vector2(colW[c], 36f), Dim, c == 3 ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
@@ -175,7 +176,7 @@ namespace RailRush.UI
         public void Refresh()
         {
             var svc = Leaderboards.Service;
-            status.text = svc.Status + (svc.IsOnline ? "" : (filter == LeaderboardFilter.Amigos ? "  ·  amigos al conectar con Meta" : ""));
+            status.text = svc.Status + (svc.IsOnline ? "" : (filter == LeaderboardFilter.Amigos ? T("  ·  amigos al conectar con Meta") : ""));
             int id = ++fetchId;
             svc.Fetch(trackId, filter, Rows, list =>
             {
@@ -191,7 +192,7 @@ namespace RailRush.UI
                     cells[r, 3].text = has ? RaceController.FormatTime(e.seconds) : "";
                     for (int k = 0; k < 4; k++) cells[r, k].color = k == 0 && !e.isMe ? Dim : c;
                 }
-                empty.text = list == null || list.Count == 0 ? "Aún no hay récords en este circuito.\n¡Marca la primera vuelta!" : "";
+                empty.text = list == null || list.Count == 0 ? T("Aún no hay récords en este circuito.\n¡Marca la primera vuelta!") : "";
             });
         }
 

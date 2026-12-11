@@ -4,6 +4,7 @@ using RailRush.Race;
 using RailRush.Util;
 using UnityEngine;
 using UnityEngine.UI;
+using static RailRush.Util.Loc;
 
 namespace RailRush.UI
 {
@@ -96,7 +97,7 @@ namespace RailRush.UI
             // Columnas: POS · Nº · PILOTO · SALIDAS · ÚLTIMA · MEJOR.
             float[] colX = { 25f, 115f, 205f, 425f, 545f, 775f };
             float[] colW = { 85f, 85f, 215f, 115f, 225f, 215f };
-            string[] heads = { "POS", "Nº", "PILOTO", "SAL.", "ÚLTIMA", "MEJOR" };
+            string[] heads = { T("POS"), T("Nº"), T("PILOTO"), T("SAL."), T("ÚLTIMA"), T("MEJOR") };
             float y0 = PanelH * 0.5f - 125f;
             for (int c = 0; c < Cols; c++)
                 Cell(rt, font, heads[c], 38, new Vector2(-PanelW * 0.5f + colX[c], y0), new Vector2(colW[c], 50f), Header, TextAnchor.MiddleLeft);
@@ -161,13 +162,13 @@ namespace RailRush.UI
             {
                 int lead = order.Count > 0 ? order[0].LapsCompleted + 1 : 0;
                 if (race.totalLaps > 0) lead = Mathf.Min(lead, race.totalLaps);
-                lapInfo.text = race.Phase == RacePhase.Finished ? "FINAL"
-                    : race.totalLaps > 0 ? $"VUELTA {lead}/{race.totalLaps}" : $"VUELTA {lead}";
+                lapInfo.text = race.Phase == RacePhase.Finished ? T("FINAL")
+                    : race.totalLaps > 0 ? F("VUELTA {0}/{1}", lead, race.totalLaps) : F("VUELTA {0}", lead);
             }
             else
             {
                 float record = PlayerPrefs.GetFloat("railrush_mejor_vuelta_" + trackId, -1f);
-                lapInfo.text = record > 0f ? "RÉCORD " + RaceController.FormatTime(record) : "";
+                lapInfo.text = record > 0f ? T("RÉCORD ") + RaceController.FormatTime(record) : "";
             }
 
             // Contrarreloj: debajo del jugador, los tiempos de las medallas (OK si tu récord ya la alcanza).
@@ -192,7 +193,7 @@ namespace RailRush.UI
                     var r = order[row];
                     Set(row, 0, (row + 1).ToString(), row == 0 ? LedGreen : LedRed);
                     Set(row, 1, r.IsPlayer ? "25" : (7 + row * 4).ToString(), LedYellow);
-                    Set(row, 2, r.IsPlayer ? "TÚ" : r.Name.ToUpperInvariant(), Header);
+                    Set(row, 2, r.IsPlayer ? T("TÚ") : r.Name.ToUpperInvariant(), Header);
                     Set(row, 3, r.Deslots.ToString(), r.Deslots > 0 ? LedRed : LedGreen);
                     Set(row, 4, r.LastLapTime > 0f ? RaceController.FormatTime(r.LastLapTime) : "--", LedGreen);
                     bool fastest = r.BestLapTime > 0f && Mathf.Approximately(r.BestLapTime, bestOverall);

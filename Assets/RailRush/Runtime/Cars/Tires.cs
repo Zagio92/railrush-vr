@@ -1,5 +1,6 @@
 using RailRush.Track;
 using UnityEngine;
+using static RailRush.Util.Loc;
 
 namespace RailRush.Cars
 {
@@ -30,18 +31,18 @@ namespace RailRush.Cars
 
         public static string Name(TireCompound c) => c switch
         {
-            TireCompound.Blando => "Blando",
-            TireCompound.Tacos => "Tacos",
-            TireCompound.Clavos => "Clavos",
-            _ => "Estándar",
+            TireCompound.Blando => T("Blando"),
+            TireCompound.Tacos => T("Tacos"),
+            TireCompound.Clavos => T("Clavos"),
+            _ => T("Estándar"),
         };
 
         public static string Description(TireCompound c) => c switch
         {
-            TireCompound.Blando => "Goma blanda: el más rápido en asfalto y superdeslizante; en tierra y nieve, un patín.",
-            TireCompound.Tacos => "Tacos de rally: muerde el Colacao y aparta el polvo; en asfalto pierde agarre.",
-            TireCompound.Clavos => "Clavos: imbatible en la nieve; en asfalto resbala y avisa poco.",
-            _ => "De serie: equilibrado en todas las superficies.",
+            TireCompound.Blando => T("Goma blanda: el más rápido en asfalto y superdeslizante; en tierra y nieve, un patín."),
+            TireCompound.Tacos => T("Tacos de rally: muerde el Colacao y aparta el polvo; en asfalto pierde agarre."),
+            TireCompound.Clavos => T("Clavos: imbatible en la nieve; en asfalto resbala y avisa poco."),
+            _ => T("De serie: equilibrado en todas las superficies."),
         };
 
         /// <summary>Multiplicador del agarre de los neumáticos según la superficie del circuito.</summary>

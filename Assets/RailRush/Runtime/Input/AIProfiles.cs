@@ -1,4 +1,5 @@
 using UnityEngine;
+using static RailRush.Util.Loc;
 
 namespace RailRush.Input
 {
@@ -63,19 +64,19 @@ namespace RailRush.Input
 
         public static string Name(AIProfile p) => p switch
         {
-            AIProfile.Agresiva => "Agresiva",
-            AIProfile.Inconsistente => "Inconsistente",
-            _ => "Prudente",
+            AIProfile.Agresiva => T("Agresiva"),
+            AIProfile.Inconsistente => T("Inconsistente"),
+            _ => T("Prudente"),
         };
 
         public static readonly RivalMix[] Mixes = { RivalMix.Variados, RivalMix.Prudentes, RivalMix.Agresivos, RivalMix.Inconsistentes };
 
         public static string Name(RivalMix m) => m switch
         {
-            RivalMix.Prudentes => "Prudentes",
-            RivalMix.Agresivos => "Agresivos",
-            RivalMix.Inconsistentes => "Inconsistentes",
-            _ => "Variados",
+            RivalMix.Prudentes => T("Prudentes"),
+            RivalMix.Agresivos => T("Agresivos"),
+            RivalMix.Inconsistentes => T("Inconsistentes"),
+            _ => T("Variados"),
         };
 
         /// <summary>Perfil del rival número "index" (0, 1, 2...) de una carrera con "count" rivales.</summary>
@@ -93,10 +94,10 @@ namespace RailRush.Input
 
         public static string Name(AIDifficulty d) => d switch
         {
-            AIDifficulty.Facil => "Fácil",
-            AIDifficulty.Dificil => "Difícil",
-            AIDifficulty.Experto => "Experto",
-            _ => "Normal",
+            AIDifficulty.Facil => T("Fácil"),
+            AIDifficulty.Dificil => T("Difícil"),
+            AIDifficulty.Experto => T("Experto"),
+            _ => T("Normal"),
         };
 
         public static AITuning Tuning(AIProfile profile, AIDifficulty difficulty)

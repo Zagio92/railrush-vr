@@ -7,6 +7,7 @@ using RailRush.Progress;
 using RailRush.Race;
 using RailRush.Track;
 using RailRush.Util;
+using static RailRush.Util.Loc;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.XR;
@@ -31,6 +32,17 @@ namespace RailRush.UI
         public int laps;
         public RivalMix rivals;
         public AIDifficulty difficulty;
+        /// <summary>Carril elegido dejando el coche sobre la pista (-1 = el de siempre).</summary>
+        public int lane;
+    }
+
+    /// <summary>Punto de un carril de la pista (para dejar el coche del menú sobre él).</summary>
+    public struct LaneHit
+    {
+        public int lane;
+        public Vector3 position;
+        public Quaternion rotation;
+        public float scale;
     }
 
     /// <summary>
@@ -47,6 +59,10 @@ namespace RailRush.UI
         public event Action<MenuSelection> Play;
         /// <summary>El jugador ha elegido otro circuito (hay que reconstruir la pista).</summary>
         public event Action<TrackChoice> TrackChanged;
+        /// <summary>Busca el carril más cercano a un punto del mundo (lo pone RailRushGame). null = no está sobre la pista.</summary>
+        public Func<Vector3, LaneHit?> LaneFinder;
+        /// <summary>El jugador ha cambiado de idioma (hay que reconstruir los textos: se rehace el mundo).</summary>
+        public event Action LanguageChanged;
         TrackChoice track;
 
         static readonly int[] LapOptions = { 3, 5, 10, 20 };
@@ -58,7 +74,7 @@ namespace RailRush.UI
         const string PrefRivals = "railrush_rivales", PrefDifficulty = "railrush_dificultad";
         const float PaintInterval = 0.08f;
 
-        enum Page { Car, Garage, Upgrades, Race, Tracks, Records, Settings, Shop }
+        enum Page { Car, Upgrades, Race, Tracks, Records, Settings, Shop }
         enum Style { Normal, Primary, Rail, Tab, Arrow, Card, Toggle, Slider, Swatch }
 
         class MenuButton
@@ -88,7 +104,19 @@ namespace RailRush.UI
         LineRenderer laser;
         int focus;
         float prevTriggerL, prevTriggerR, stickTimer, stickTimerX;
+        // Recolocar el panel: se agarra con el botón de agarre (el del dedo corazón) y sigue a la mano mientras se aprieta.
+        Transform grabHand;
+        Vector3 grabOffset;        // del panel respecto a la mano, en el espacio de la mano
+        static bool movedByPlayer;
+        static Vector3 savedLocalPos;     // última colocación elegida, relativa al rig (se conserva al volver al menú)
+        static Quaternion savedLocalRot;
         MenuButton dragging;
+        // Coger el coche de la peana con el gatillo y dejarlo en un carril de la pista.
+        Transform carHand;
+        XRNode carNode;
+        float carGrabTime, carGrabScale;
+        GameObject placedCar;
+        int chosenLane = -1;
 
         // Coche y pintura.
         Transform turntable;
@@ -104,7 +132,8 @@ namespace RailRush.UI
 
         // Garaje y mejoras.
         readonly MenuButton[][] upgradeRows = new MenuButton[3][];
-        Text garageCar, garageParts, garageEffect, garageStatus, upgradesCar, upgradesEffect;
+        Text carParts, garageStatus, upgradesCar, upgradesEffect;
+        string garageStats = "";
 
         // Carrera.
         RaceMode mode = RaceMode.ContraIA;
@@ -157,7 +186,6 @@ namespace RailRush.UI
             BuildRail();
             BuildTabs();
             BuildCarPage();
-            BuildGaragePage();
             BuildUpgradesPage();
             BuildShopPage();
             BuildRacePage();
@@ -210,8 +238,7 @@ namespace RailRush.UI
             UiKit.Box("CarrilBorde", transform, new Vector2(x, cy), new Vector2(120f, 880f), new Color(UiKit.Blue.r, UiKit.Blue.g, UiKit.Blue.b, 0.3f), 60f, UiKit.RoundedOutline);
             var items = new (string icon, string caption, Page? page)[]
             {
-                ("coche", "Coche", Page.Car),
-                ("garaje", "Garaje", Page.Garage),
+                ("garaje", "Garaje", Page.Car),
                 ("circuitos", "Circuitos", Page.Tracks),
                 ("records", "Récords", Page.Records),
                 ("multijugador", "Multijugador", null),
@@ -219,36 +246,36 @@ namespace RailRush.UI
                 ("crear", "Crear pistas", null),
                 ("ajustes", "Ajustes", Page.Settings),
             };
-            float y = cy + 370f;
+            float y = cy + 360f;
             foreach (var it in items)
             {
                 var target = it.page;
                 var b = AddRound(globalButtons, transform, it.icon, new Vector2(x, y), 72f, Style.Rail,
                                  target.HasValue ? () => ShowPage(target.Value) : (Action)null);
-                b.caption = UiKit.Label(b.rt, it.caption, UiKit.BodySemi, 16, new Vector2(0f, -50f), new Vector2(118f, 24f), UiKit.Soft, TextAnchor.MiddleCenter);
+                b.caption = UiKit.Label(b.rt, T(it.caption), UiKit.BodySemi, 16, new Vector2(0f, -50f), new Vector2(118f, 24f), UiKit.Soft, TextAnchor.MiddleCenter);
                 if (target.HasValue)
                 {
                     var pg = target.Value;
-                    b.selected = () => page == pg || (pg == Page.Garage && page == Page.Upgrades);
+                    b.selected = () => page == pg || (pg == Page.Car && page == Page.Upgrades);
                 }
                 else
                 {
                     // Multijugador y editor de pistas: todavía no.
                     b.enabled = false;
-                    b.caption.text = it.caption + "\n<size=12>próximamente</size>";
+                    b.caption.text = T(it.caption) + "\n<size=12>" + T("próximamente") + "</size>";
                     b.caption.rectTransform.sizeDelta = new Vector2(118f, 40f);
                     b.caption.rectTransform.anchoredPosition = new Vector2(0f, -56f);
                 }
-                y -= 108f;
+                y -= 120f;
             }
         }
 
         void BuildTabs()
         {
             float y = PanelY - PanelH * 0.5f - 62f;
-            var prep = AddButton(globalButtons, transform, "PREPARAR", new Vector2(PanelX - 155f, y), new Vector2(290f, 76f), () => ShowPage(Page.Car), Style.Tab, "preparar");
-            prep.selected = () => page == Page.Car || page == Page.Garage || page == Page.Upgrades;
-            var run = AddButton(globalButtons, transform, "CORRER", new Vector2(PanelX + 155f, y), new Vector2(290f, 76f), () => ShowPage(Page.Race), Style.Tab, "correr");
+            var prep = AddButton(globalButtons, transform, T("PREPARAR"), new Vector2(PanelX - 155f, y), new Vector2(290f, 76f), () => ShowPage(Page.Car), Style.Tab, "preparar");
+            prep.selected = () => page == Page.Car || page == Page.Upgrades;
+            var run = AddButton(globalButtons, transform, T("CORRER"), new Vector2(PanelX + 155f, y), new Vector2(290f, 76f), () => ShowPage(Page.Race), Style.Tab, "correr");
             run.selected = () => page == Page.Race || page == Page.Tracks;
         }
 
@@ -278,28 +305,34 @@ namespace RailRush.UI
             const float wx0 = Left, wx1 = 150f, wy0 = ContentTop, wy1 = -50f;
             PreviewWindow(p, wx0, wx1, wy0, wy1);
             carIndexText = UiKit.Label(p, "", UiKit.BodySemi, 22, new Vector2(wx1 - 70f, wy0 - 30f), new Vector2(110f, 32f), UiKit.Soft, TextAnchor.MiddleRight);
-            AddRound(list, p, "izquierda", new Vector2(wx0 + 50f, (wy0 + wy1) * 0.5f), 72f, Style.Arrow, () => ChangeCar(-1));
-            AddRound(list, p, "derecha", new Vector2(wx1 - 50f, (wy0 + wy1) * 0.5f), 72f, Style.Arrow, () => ChangeCar(1));
+            AddRound(list, p, "izquierda", new Vector2(wx0 + 50f, (wy0 + wy1) * 0.5f), 72f, Style.Arrow, () => { ChangeCar(-1); RefreshGarage(); });
+            AddRound(list, p, "derecha", new Vector2(wx1 - 50f, (wy0 + wy1) * 0.5f), 72f, Style.Arrow, () => { ChangeCar(1); RefreshGarage(); });
 
             // Bloque INFO.
             const float ix0 = 180f, ix1 = Right;
             UiKit.Box("Info", p, Center(ix0, ix1, wy0, wy1), Size(ix0, ix1, wy0, wy1), UiKit.Card, 22f);
             float cx = (ix0 + ix1) * 0.5f, w = ix1 - ix0 - 40f;
-            UiKit.Label(p, "INFO", UiKit.BodySemi, 22, new Vector2(cx, wy0 - 32f), new Vector2(w, 30f), UiKit.Blue);
+            UiKit.Label(p, T("INFO"), UiKit.BodySemi, 22, new Vector2(cx, wy0 - 32f), new Vector2(w, 30f), UiKit.Blue);
             carName = UiKit.Label(p, "", UiKit.Title, 50, new Vector2(cx, wy0 - 78f), new Vector2(w, 58f), Color.white);
             categoryChip = UiKit.Box("Categoria", p, new Vector2(ix0 + 20f + 55f, wy0 - 128f), new Vector2(110f, 34f), UiKit.Amber, 17f);
             carCategory = UiKit.Label(categoryChip.transform, "", UiKit.BodySemi, 19, Vector2.zero, new Vector2(102f, 30f), UiKit.Ink, TextAnchor.MiddleCenter);
             carWeight = UiKit.Label(p, "", UiKit.BodySemi, 18, new Vector2(cx + 65f, wy0 - 128f), new Vector2(w - 130f, 32f), UiKit.Soft, TextAnchor.MiddleRight);
-            carDesc = UiKit.Label(p, "", UiKit.Body, 21, new Vector2(cx, wy0 - 202f), new Vector2(w, 88f), UiKit.Soft, TextAnchor.UpperLeft);
-            // Pista de neumáticos por encima del botón, sin tocar su marco de foco (antes se tapaba al señalarlo).
-            tireHint = UiKit.Label(p, "", UiKit.Body, 18, new Vector2(cx, wy1 + 100f), new Vector2(w, 44f), UiKit.Muted, TextAnchor.MiddleLeft);
-            tireButton = AddButton(list, p, "", new Vector2(cx, wy1 + 38f), new Vector2(w, 56f), CycleTires);
+            carDesc = UiKit.Label(p, "", UiKit.Body, 20, new Vector2(cx, wy0 - 190f), new Vector2(w, 64f), UiKit.Soft, TextAnchor.UpperLeft);
+            // Lo que lleva montado (las mejoras se eligen en la misma página: Garaje y Coche van juntos).
+            carParts = UiKit.Label(p, "", UiKit.Body, 18, new Vector2(cx, wy1 + 150f), new Vector2(w, 28f), UiKit.Blue, TextAnchor.MiddleLeft);
+            // Pista de neumáticos por encima de los botones, sin tocar su marco de foco (antes se tapaba al señalarlo).
+            tireHint = UiKit.Label(p, "", UiKit.Body, 17, new Vector2(cx, wy1 + 100f), new Vector2(w, 44f), UiKit.Muted, TextAnchor.MiddleLeft);
+            float tw = w * 0.56f, mw = w - tw - 12f;
+            tireButton = AddButton(list, p, "", new Vector2(ix0 + 20f + tw * 0.5f, wy1 + 38f), new Vector2(tw, 56f), CycleTires);
+            tireButton.label.fontSize = tireButton.label.resizeTextMaxSize = 20;
+            var upgradesButton = AddButton(list, p, T("Mejoras  ›"), new Vector2(ix1 - 20f - mw * 0.5f, wy1 + 38f), new Vector2(mw, 56f), () => ShowPage(Page.Upgrades), Style.Normal, "mejoras");
+            upgradesButton.label.fontSize = upgradesButton.label.resizeTextMaxSize = 22;
 
             // Taller de pintura.
             const float py0 = -75f, py1 = ContentBottom;
             UiKit.Box("Pintura", p, Center(Left, Right, py0, py1), Size(Left, Right, py0, py1), UiKit.Card, 22f);
             UiKit.IconImage("pintura", p, new Vector2(Left + 38f, py0 - 32f), 30f, UiKit.Blue);
-            UiKit.Label(p, "TALLER DE PINTURA", UiKit.BodySemi, 22, new Vector2(Left + 60f + 200f, py0 - 32f), new Vector2(400f, 30f), UiKit.Blue);
+            UiKit.Label(p, T("TALLER DE PINTURA"), UiKit.BodySemi, 22, new Vector2(Left + 60f + 200f, py0 - 32f), new Vector2(400f, 30f), UiKit.Blue);
             swatchBig = UiKit.Box("Muestra", p, new Vector2(Left + 100f, -210f), new Vector2(140f, 140f), Color.white, 18f);
             UiKit.Box("MuestraBorde", p, new Vector2(Left + 100f, -210f), new Vector2(140f, 140f), new Color(1f, 1f, 1f, 0.25f), 18f, UiKit.RoundedOutline);
             hexText = UiKit.Label(p, "", UiKit.TitleSemi, 32, new Vector2(Left + 100f, -320f), new Vector2(170f, 40f), Color.white, TextAnchor.MiddleCenter);
@@ -308,9 +341,9 @@ namespace RailRush.UI
             UiKit.FillRamp(hueRamp, t => Color.HSVToRGB(t, 0.85f, 1f));
             satRamp = UiKit.Ramp("saturacion");
             valRamp = UiKit.Ramp("brillo");
-            hueSlider = AddSlider(list, p, "Tono", -150f, hueRamp, t => { hue = t; paintDirty = true; });
-            satSlider = AddSlider(list, p, "Saturación", -222f, satRamp, t => { sat = t; paintDirty = true; });
-            valSlider = AddSlider(list, p, "Brillo", -294f, valRamp, t => { val = t; paintDirty = true; });
+            hueSlider = AddSlider(list, p, T("Tono"), -150f, hueRamp, t => { hue = t; paintDirty = true; });
+            satSlider = AddSlider(list, p, T("Saturación"), -222f, satRamp, t => { sat = t; paintDirty = true; });
+            valSlider = AddSlider(list, p, T("Brillo"), -294f, valRamp, t => { val = t; paintDirty = true; });
 
             // Colores rápidos y "De serie".
             for (int i = 0; i < CarPaint.Presets.Length; i++)
@@ -322,34 +355,7 @@ namespace RailRush.UI
                 b.bg.color = c;
                 b.selected = () => CarPaint.Hex(CurrentPaint()) == CarPaint.Hex(c);
             }
-            AddButton(list, p, "De serie", new Vector2(485f, -320f), new Vector2(210f, 52f), ResetPaint);
-        }
-
-        void BuildGaragePage()
-        {
-            var p = NewPage(Page.Garage);
-            var list = pageButtons[Page.Garage];
-            // Elegir el coche en el garaje (el mismo que en la página Coche) y ver lo que lleva montado.
-            const float wx0 = Left, wx1 = 150f, wy0 = ContentTop, wy1 = -50f;
-            PreviewWindow(p, wx0, wx1, wy0, wy1);
-            AddRound(list, p, "izquierda", new Vector2(wx0 + 50f, (wy0 + wy1) * 0.5f), 72f, Style.Arrow, () => { ChangeCar(-1); RefreshGarage(); });
-            AddRound(list, p, "derecha", new Vector2(wx1 - 50f, (wy0 + wy1) * 0.5f), 72f, Style.Arrow, () => { ChangeCar(1); RefreshGarage(); });
-
-            const float ix0 = 180f, ix1 = Right;
-            float cx = (ix0 + ix1) * 0.5f, w = ix1 - ix0 - 40f;
-            UiKit.Box("Montado", p, Center(ix0, ix1, ContentTop, ContentBottom), Size(ix0, ix1, ContentTop, ContentBottom), UiKit.Card, 22f);
-            UiKit.Label(p, "COCHE", UiKit.BodySemi, 22, new Vector2(cx, ContentTop - 32f), new Vector2(w, 30f), UiKit.Blue);
-            garageCar = UiKit.Label(p, "", UiKit.Title, 44, new Vector2(cx, ContentTop - 80f), new Vector2(w, 54f), Color.white);
-            UiKit.Label(p, "LLEVA MONTADO", UiKit.BodySemi, 22, new Vector2(cx, ContentTop - 140f), new Vector2(w, 30f), UiKit.Blue);
-            garageParts = UiKit.Label(p, "", UiKit.Body, 22, new Vector2(cx, ContentTop - 245f), new Vector2(w, 170f), Color.white, TextAnchor.UpperLeft);
-            var up = AddButton(list, p, "Mejoras  ›", new Vector2(cx, ContentBottom + 62f), new Vector2(w, 90f), () => ShowPage(Page.Upgrades), Style.Normal, "mejoras");
-            up.label.font = UiKit.Title;
-            up.label.fontSize = up.label.resizeTextMaxSize = 40;
-
-            // Cómo anda con lo montado, bajo la ventana.
-            UiKit.Box("Datos", p, Center(Left, 150f, -75f, ContentBottom), Size(Left, 150f, -75f, ContentBottom), UiKit.Card, 22f);
-            UiKit.Label(p, "CÓMO ANDA", UiKit.BodySemi, 22, new Vector2((Left + 150f) * 0.5f, -107f), new Vector2(580f, 30f), UiKit.Blue);
-            garageEffect = UiKit.Label(p, "", UiKit.Body, 22, new Vector2((Left + 150f) * 0.5f, -235f), new Vector2(580f, 200f), UiKit.Soft, TextAnchor.UpperLeft);
+            AddButton(list, p, T("De serie"), new Vector2(485f, -320f), new Vector2(210f, 52f), ResetPaint);
         }
 
         void BuildUpgradesPage()
@@ -377,17 +383,17 @@ namespace RailRush.UI
                 }
                 upgradeRows[k] = row;
             }
-            UiKit.Box("Efecto", p, Center(Left, Right, -170f, -285f), Size(Left, Right, -170f, -285f), UiKit.Card, 22f);
-            upgradesEffect = UiKit.Label(p, "", UiKit.Body, 24, Center(Left + 30f, Right - 30f, -175f, -280f), Size(Left + 30f, Right - 30f, -175f, -280f), UiKit.Soft);
-            AddButton(list, p, "‹  Garaje", new Vector2(Left + 150f, ContentBottom + 38f), new Vector2(300f, 64f), () => ShowPage(Page.Garage));
+            UiKit.Box("Efecto", p, Center(Left, Right, -162f, -298f), Size(Left, Right, -162f, -298f), UiKit.Card, 22f);
+            upgradesEffect = UiKit.Label(p, "", UiKit.Body, 22, Center(Left + 30f, Right - 30f, -166f, -294f), Size(Left + 30f, Right - 30f, -166f, -294f), UiKit.Soft);
+            AddButton(list, p, T("‹  Garaje"), new Vector2(Left + 150f, ContentBottom + 38f), new Vector2(300f, 64f), () => ShowPage(Page.Car));
             garageStatus = UiKit.Label(p, "", UiKit.Body, 22, new Vector2(240f, ContentBottom + 38f), new Vector2(740f, 64f), UiKit.Amber);
         }
 
         void BuildShopPage()
         {
             var p = NewPage(Page.Shop);
-            UiKit.Label(p, "Aquí verás los coches y circuitos nuevos que se puedan comprar: en paquetes (salen más a cuenta) o sueltos. " +
-                           "Lo que ganas jugando sirve para mejorar los coches del juego base.", UiKit.Body, 24,
+            UiKit.Label(p, T("Aquí verás los coches y circuitos nuevos que se puedan comprar: en paquetes (salen más a cuenta) o sueltos. " +
+                           "Lo que ganas jugando sirve para mejorar los coches del juego base."), UiKit.Body, 24,
                         new Vector2((Left + Right) * 0.5f, ContentTop - 45f), new Vector2(Right - Left, 90f), UiKit.Soft, TextAnchor.UpperLeft);
             var cards = new (string icon, string name, string desc)[]
             {
@@ -404,10 +410,10 @@ namespace RailRush.UI
                 var card = UiKit.Box("Tarjeta", p, pos, new Vector2(cw, ch), UiKit.Card, 22f);
                 UiKit.Disc("Fondo", card.transform, new Vector2(-cw * 0.5f + 80f, 30f), 104f, UiKit.ButtonIdle);
                 UiKit.IconImage(c.icon, card.transform, new Vector2(-cw * 0.5f + 80f, 30f), 60f, UiKit.Blue);
-                UiKit.Label(card.transform, c.name, UiKit.Title, 38, new Vector2(70f, 60f), new Vector2(cw - 200f, 48f), Color.white);
-                UiKit.Label(card.transform, c.desc, UiKit.Body, 20, new Vector2(70f, -5f), new Vector2(cw - 200f, 70f), UiKit.Soft, TextAnchor.UpperLeft);
+                UiKit.Label(card.transform, T(c.name), UiKit.Title, 38, new Vector2(70f, 60f), new Vector2(cw - 200f, 48f), Color.white);
+                UiKit.Label(card.transform, T(c.desc), UiKit.Body, 20, new Vector2(70f, -5f), new Vector2(cw - 200f, 70f), UiKit.Soft, TextAnchor.UpperLeft);
                 var chip = UiKit.Box("Pronto", card.transform, new Vector2(cw * 0.5f - 110f, -ch * 0.5f + 34f), new Vector2(180f, 36f), new Color(0.35f, 0.38f, 0.45f), 18f);
-                UiKit.Label(chip.transform, "PRÓXIMAMENTE", UiKit.BodySemi, 17, Vector2.zero, new Vector2(170f, 32f), UiKit.Ink, TextAnchor.MiddleCenter);
+                UiKit.Label(chip.transform, T("PRÓXIMAMENTE"), UiKit.BodySemi, 17, Vector2.zero, new Vector2(170f, 32f), UiKit.Ink, TextAnchor.MiddleCenter);
             }
         }
 
@@ -424,27 +430,27 @@ namespace RailRush.UI
             raceMap.raycastTarget = false;
             raceTrackName = UiKit.Label(p, "", UiKit.Title, 46, new Vector2(ccx, -85f), new Vector2(cw, 56f), Color.white);
             raceTrackInfo = UiKit.Label(p, "", UiKit.Body, 21, new Vector2(ccx, -175f), new Vector2(cw, 110f), UiKit.Soft, TextAnchor.UpperLeft);
-            AddButton(list, p, "Cambiar circuito  ›", new Vector2(ccx, ContentBottom + 50f), new Vector2(cw, 60f), () => ShowPage(Page.Tracks), Style.Normal, "circuitos");
+            AddButton(list, p, T("Cambiar circuito  ›"), new Vector2(ccx, ContentBottom + 50f), new Vector2(cw, 60f), () => ShowPage(Page.Tracks), Style.Normal, "circuitos");
 
             // Modo y ajustes.
             const float rx0 = 180f, rx1 = Right;
             float rcx = (rx0 + rx1) * 0.5f, rw = rx1 - rx0;
-            UiKit.Label(p, "MODO", UiKit.BodySemi, 22, new Vector2(rcx, ContentTop - 18f), new Vector2(rw, 30f), UiKit.Blue);
-            timeTrialToggle = AddButton(list, p, "CONTRARRELOJ", new Vector2(rx0 + rw * 0.25f - 4f, ContentTop - 72f), new Vector2(rw * 0.5f - 8f, 62f), () => SetMode(RaceMode.Contrarreloj), Style.Toggle);
+            UiKit.Label(p, T("MODO"), UiKit.BodySemi, 22, new Vector2(rcx, ContentTop - 18f), new Vector2(rw, 30f), UiKit.Blue);
+            timeTrialToggle = AddButton(list, p, T("CONTRARRELOJ"), new Vector2(rx0 + rw * 0.25f - 4f, ContentTop - 72f), new Vector2(rw * 0.5f - 8f, 62f), () => SetMode(RaceMode.Contrarreloj), Style.Toggle);
             timeTrialToggle.selected = () => mode == RaceMode.Contrarreloj;
-            aiToggle = AddButton(list, p, "CONTRA LA IA", new Vector2(rx0 + rw * 0.75f + 4f, ContentTop - 72f), new Vector2(rw * 0.5f - 8f, 62f), () => SetMode(RaceMode.ContraIA), Style.Toggle);
+            aiToggle = AddButton(list, p, T("CONTRA LA IA"), new Vector2(rx0 + rw * 0.75f + 4f, ContentTop - 72f), new Vector2(rw * 0.5f - 8f, 62f), () => SetMode(RaceMode.ContraIA), Style.Toggle);
             aiToggle.selected = () => mode == RaceMode.ContraIA;
             foreach (var tg in new[] { timeTrialToggle, aiToggle })
             {
                 tg.label.fontSize = tg.label.resizeTextMaxSize = 22;
                 tg.label.horizontalOverflow = HorizontalWrapMode.Overflow;
             }
-            UiKit.Label(p, "AJUSTES DE CARRERA", UiKit.BodySemi, 22, new Vector2(rcx, ContentTop - 140f), new Vector2(rw, 30f), UiKit.Blue);
+            UiKit.Label(p, T("AJUSTES DE CARRERA"), UiKit.BodySemi, 22, new Vector2(rcx, ContentTop - 140f), new Vector2(rw, 30f), UiKit.Blue);
             lapsButton = AddButton(list, p, "", new Vector2(rcx, ContentTop - 192f), new Vector2(rw, 58f), CycleLaps);
             rivalsButton = AddButton(list, p, "", new Vector2(rcx, ContentTop - 260f), new Vector2(rw, 58f), CycleRivals);
             difficultyButton = AddButton(list, p, "", new Vector2(rcx, ContentTop - 328f), new Vector2(rw, 58f), CycleDifficulty);
             raceDesc = UiKit.Label(p, "", UiKit.Body, 20, new Vector2(rcx, -95f), new Vector2(rw, 100f), UiKit.Soft, TextAnchor.UpperLeft);
-            goButton = AddButton(list, p, "¡A CORRER!", new Vector2(rcx, ContentBottom + 62f), new Vector2(rw, 116f), () => StartRace(mode), Style.Primary);
+            goButton = AddButton(list, p, T("¡A CORRER!"), new Vector2(rcx, ContentBottom + 62f), new Vector2(rw, 116f), () => StartRace(mode), Style.Primary);
         }
 
         void BuildTracksPage()
@@ -469,7 +475,7 @@ namespace RailRush.UI
                 b.label.resizeTextMaxSize = 22;
                 b.label.text = TrackLibrary.Name(t);
                 var medal = Medals.Earned(TrackLibrary.Id(t));
-                string tag = !Unlocks.IsUnlocked(t) ? "BLOQUEADO" : medal != Medal.Ninguna ? MedalTag(medal).ToUpperInvariant() : TrackLibrary.IsRally(t) ? "RALLY" : "";
+                string tag = !Unlocks.IsUnlocked(t) ? T("BLOQUEADO") : medal != Medal.Ninguna ? MedalTag(medal).ToUpperInvariant() : TrackLibrary.IsRally(t) ? "RALLY" : "";
                 if (tag.Length > 0)
                 {
                     var chip = UiKit.Box("Etiqueta", b.rt, new Vector2(cw * 0.5f - 72f, ch * 0.5f - 24f), new Vector2(124f, 28f),
@@ -492,19 +498,28 @@ namespace RailRush.UI
             var list = pageButtons[Page.Settings];
             float cx = (Left + Right) * 0.5f, w = Right - Left;
             UiKit.Box("Mesa", p, new Vector2(cx, ContentTop - 70f), new Vector2(w, 140f), UiKit.Card, 22f);
-            UiKit.Label(p, "ALTURA DE LA MESA", UiKit.BodySemi, 22, new Vector2(Left + 230f, ContentTop - 40f), new Vector2(420f, 30f), UiKit.Blue);
-            UiKit.Label(p, "Ajústala para que quede a la altura de la cintura (también con el joystick derecho).", UiKit.Body, 20,
+            UiKit.Label(p, T("ALTURA DE LA MESA"), UiKit.BodySemi, 22, new Vector2(Left + 230f, ContentTop - 40f), new Vector2(420f, 30f), UiKit.Blue);
+            UiKit.Label(p, T("Ajústala para que quede a la altura de la cintura (también con el joystick derecho)."), UiKit.Body, 20,
                         new Vector2(Left + 300f, ContentTop - 95f), new Vector2(560f, 56f), UiKit.Soft, TextAnchor.UpperLeft);
             heightText = UiKit.Label(p, "", UiKit.Title, 52, new Vector2(Right - 185f, ContentTop - 70f), new Vector2(150f, 60f), Color.white, TextAnchor.MiddleCenter);
             BigLabel(AddButton(list, p, "−", new Vector2(Right - 310f, ContentTop - 70f), new Vector2(80f, 80f), () => AdjustTable(-0.01f), Style.Arrow));
             BigLabel(AddButton(list, p, "+", new Vector2(Right - 60f, ContentTop - 70f), new Vector2(80f, 80f), () => AdjustTable(0.01f), Style.Arrow));
 
             UiKit.Box("Mixta", p, new Vector2(cx, ContentTop - 245f), new Vector2(w, 150f), UiKit.Card, 22f);
-            UiKit.Label(p, "REALIDAD MIXTA", UiKit.BodySemi, 22, new Vector2(Left + 230f, ContentTop - 200f), new Vector2(420f, 30f), UiKit.Blue);
-            UiKit.Label(p, "La pista sobre tu mesa o tu suelo de verdad.", UiKit.Body, 20, new Vector2(Left + 300f, ContentTop - 250f), new Vector2(560f, 40f), UiKit.Soft, TextAnchor.UpperLeft);
-            AddButton(list, p, "Próximamente", new Vector2(Right - 160f, ContentTop - 245f), new Vector2(260f, 62f), null).enabled = false;
+            UiKit.Label(p, T("REALIDAD MIXTA"), UiKit.BodySemi, 22, new Vector2(Left + 230f, ContentTop - 200f), new Vector2(420f, 30f), UiKit.Blue);
+            UiKit.Label(p, T("La pista sobre tu mesa o tu suelo de verdad."), UiKit.Body, 20, new Vector2(Left + 300f, ContentTop - 250f), new Vector2(560f, 40f), UiKit.Soft, TextAnchor.UpperLeft);
+            AddButton(list, p, T("Próximamente"), new Vector2(Right - 160f, ContentTop - 245f), new Vector2(260f, 62f), null).enabled = false;
 
-            AddButton(list, p, "Salir del juego", new Vector2(cx, ContentBottom + 50f), new Vector2(360f, 64f), Quit);
+            // Idioma: al cambiarlo se reconstruye el mundo (menú, marcadores y tablones) con los textos nuevos.
+            UiKit.Box("Idioma", p, new Vector2(cx, ContentTop - 420f), new Vector2(w, 150f), UiKit.Card, 22f);
+            UiKit.Label(p, T("IDIOMA"), UiKit.BodySemi, 22, new Vector2(Left + 230f, ContentTop - 375f), new Vector2(420f, 30f), UiKit.Blue);
+            UiKit.Label(p, T("Textos del juego."), UiKit.Body, 20, new Vector2(Left + 300f, ContentTop - 425f), new Vector2(560f, 40f), UiKit.Soft, TextAnchor.UpperLeft);
+            var es = AddButton(list, p, "Español", new Vector2(Right - 300f, ContentTop - 420f), new Vector2(200f, 62f), () => SetLanguage(Language.Espanol), Style.Toggle);
+            es.selected = () => Loc.Current == Language.Espanol;
+            var en = AddButton(list, p, "English", new Vector2(Right - 90f, ContentTop - 420f), new Vector2(200f, 62f), () => SetLanguage(Language.English), Style.Toggle);
+            en.selected = () => Loc.Current == Language.English;
+
+            AddButton(list, p, T("Salir del juego"), new Vector2(cx, ContentBottom + 50f), new Vector2(360f, 64f), Quit);
         }
 
         void BuildTurntable()
@@ -591,8 +606,7 @@ namespace RailRush.UI
 
         static readonly (Page page, string crumb, string title)[] Titles =
         {
-            (Page.Car, "PREPARAR  ›  COCHE", "TU COCHE"),
-            (Page.Garage, "PREPARAR  ›  GARAJE", "GARAJE"),
+            (Page.Car, "PREPARAR  ›  GARAJE", "GARAJE"),
             (Page.Upgrades, "PREPARAR  ›  GARAJE  ›  MEJORAS", "MEJORAS"),
             (Page.Shop, "TIENDA", "TIENDA"),
             (Page.Race, "CORRER  ›  CARRERA", "CARRERA"),
@@ -613,9 +627,9 @@ namespace RailRush.UI
             carDesc.text = CarCatalog.Description(car);
             var tires = Tires.Chosen(car);
             var best = Tires.Best(TrackLibrary.Surface(track));
-            tireButton.label.text = "Neumáticos:  " + Tires.Name(tires) + "   ›";
-            tireHint.text = Tires.Description(tires) + "  Para " + TrackLibrary.Name(track) + ": " + Tires.Name(best)
-                            + (best == tires ? " (los llevas)." : ".");
+            tireButton.label.text = F("Neumáticos:  {0}   ›", Tires.Name(tires));
+            tireHint.text = Tires.Description(tires) + "  " + F("Para {0}: {1}", TrackLibrary.Name(track), Tires.Name(best))
+                            + (best == tires ? T(" (los llevas).") : ".");
 
             // Carrera.
             bool rally = TrackLibrary.IsRally(track);
@@ -623,35 +637,36 @@ namespace RailRush.UI
             bool unlocked = Unlocks.IsUnlocked(track);
             aiToggle.enabled = !rally;
             bool ai = mode == RaceMode.ContraIA;
-            lapsButton.label.text = ai ? $"Vueltas:   {LapOptions[lapIndex]}   ›" : "Vueltas:   sin límite";
-            rivalsButton.label.text = "Rivales:   " + AIProfiles.Name(AIProfiles.Mixes[rivalsIndex]) + "   ›";
-            difficultyButton.label.text = "Dificultad:   " + AIProfiles.Name(AIProfiles.Levels[difficultyIndex]) + "   ›";
+            lapsButton.label.text = ai ? F("Vueltas:   {0}   ›", LapOptions[lapIndex]) : T("Vueltas:   sin límite");
+            rivalsButton.label.text = F("Rivales:   {0}   ›", AIProfiles.Name(AIProfiles.Mixes[rivalsIndex]));
+            difficultyButton.label.text = F("Dificultad:   {0}   ›", AIProfiles.Name(AIProfiles.Levels[difficultyIndex]));
             lapsButton.enabled = rivalsButton.enabled = difficultyButton.enabled = ai;
-            raceDesc.text = !unlocked ? "Circuito bloqueado: " + Unlocks.Requirement(track)
+            raceDesc.text = !unlocked ? T("Circuito bloqueado: ") + Unlocks.Requirement(track)
                 : ai ? RivalsDescription(AIProfiles.Mixes[rivalsIndex])
-                : rally ? "El rally se corre solo contra el crono. Gana medallas para abrir la siguiente superficie."
-                : "Tú solo contra el reloj, con tu mejor vuelta como fantasma. Vuelve al menú cuando quieras.";
+                : rally ? T("El rally se corre solo contra el crono. Gana medallas para abrir la siguiente superficie.")
+                : T("Tú solo contra el reloj, con tu mejor vuelta como fantasma. Vuelve al menú cuando quieras.");
             goButton.enabled = unlocked;
-            goButton.label.text = unlocked ? "¡A CORRER!" : "BLOQUEADO";
+            goButton.label.text = unlocked ? T("¡A CORRER!") : T("BLOQUEADO");
 
             raceTrackName.text = TrackLibrary.Name(track);
             raceMap.texture = TrackMaps.Get(track);
             string id = TrackLibrary.Id(track);
             var medal = Medals.Earned(id);
             float bestLap = PlayerPrefs.GetFloat("railrush_mejor_vuelta_" + id, -1f);
-            raceTrackInfo.text = $"{TrackMaps.Length(track):0.0} m por vuelta   ·   {Tires.Name(best)} recomendados\n"
-                                 + $"Récord {RaceController.FormatTime(bestLap)}   ·   Medalla {(medal == Medal.Ninguna ? "—" : MedalTag(medal))}"
+            raceTrackInfo.text = F("{0:0.0} m por vuelta   ·   {1} recomendados", TrackMaps.Length(track), Tires.Name(best)) + "\n"
+                                 + F("Récord {0}   ·   Medalla {1}", RaceController.FormatTime(bestLap), medal == Medal.Ninguna ? "—" : MedalTag(medal))
+                                 + (chosenLane >= 0 ? "\n" + F("Tu carril: {0} (lo elegiste dejando el coche en la pista)", chosenLane + 1) : "")
                                  + (unlocked ? "" : "\n<color=#FFB31A>" + Unlocks.Requirement(track) + "</color>");
         }
 
         void RefreshHeader()
         {
             foreach (var t in Titles)
-                if (t.page == page) { breadcrumb.text = "RAILRUSH VR  ›  " + t.crumb; title.text = t.title; }
-            coins.text = Progression.Data.coins + " monedas";
+                if (t.page == page) { breadcrumb.text = "RAILRUSH VR  ›  " + T(t.crumb); title.text = T(t.title); }
+            coins.text = F("{0} monedas", Progression.Data.coins);
             hint.text = XRControllers.XRActive
-                ? "Apunta con el mando y aprieta el gatillo  ·  Arrastra los deslizadores con el gatillo apretado  ·  B: carrera"
-                : "Ratón: clic y arrastrar  ·  Flechas e Intro  ·  Esc: carrera";
+                ? T("Apunta y aprieta el gatillo  ·  Agarre: mover el menú  ·  B: carrera")
+                : T("Ratón: clic y arrastrar  ·  Flechas e Intro  ·  Esc: carrera");
         }
 
         void CycleTires()
@@ -664,17 +679,18 @@ namespace RailRush.UI
 
         static string RivalsDescription(RivalMix mix) => mix switch
         {
-            RivalMix.Prudentes => "Frenan antes, casi no se salen y solo cambian de carril con hueco de sobra.",
-            RivalMix.Agresivos => "Apuran las curvas, adelantan siempre que pueden y te cierran en el cambio de carril. Se salen más.",
-            RivalMix.Inconsistentes => "Unas vueltas van rapidísimo y otras se duermen. Fallan sin avisar.",
-            _ => "Uno de cada: prudente, agresivo e inconsistente (con un solo rival, uno al azar).",
+            RivalMix.Prudentes => T("Frenan antes, casi no se salen y solo cambian de carril con hueco de sobra."),
+            RivalMix.Agresivos => T("Apuran las curvas, adelantan siempre que pueden y te cierran en el cambio de carril. Se salen más."),
+            RivalMix.Inconsistentes => T("Unas vueltas van rapidísimo y otras se duermen. Fallan sin avisar."),
+            _ => T("Uno de cada: prudente, agresivo e inconsistente (con un solo rival, uno al azar)."),
         };
 
         void ShowPage(Page p)
         {
+            DropHeldCar();
             page = p;
             foreach (var kv in pages) kv.Value.gameObject.SetActive(kv.Key == p);
-            bool car = p == Page.Car || p == Page.Garage;
+            bool car = p == Page.Car;
             turntable.gameObject.SetActive(car);
             active.Clear();
             active.AddRange(pageButtons[p]);
@@ -684,13 +700,12 @@ namespace RailRush.UI
             {
                 Page.Race => pageButtons[p].IndexOf(goButton),
                 Page.Car => pageButtons[p].IndexOf(tireButton),
-                Page.Garage => pageButtons[p].Count - 1,
                 _ => 0,
             };
             if (focus < 0 || !active[focus].enabled) focus = active.FindIndex(b => b.enabled);
             dragging = null;
             if (car) { LoadPaint(); BuildPreview(); }
-            if (p == Page.Garage || p == Page.Upgrades) RefreshGarage();
+            if (p == Page.Car || p == Page.Upgrades) RefreshGarage();
             if (p == Page.Records) RefreshRecords();
             if (p == Page.Settings) RefreshHeight();
             RefreshLabels();
@@ -701,6 +716,9 @@ namespace RailRush.UI
         void ChangeCar(int dir)
         {
             SavePaintIfDirty();
+            // El coche dejado en la pista era el anterior: se quita (el carril elegido se mantiene).
+            if (placedCar != null) Destroy(placedCar);
+            placedCar = null;
             carIndex = (carIndex + dir + CarCatalog.All.Length) % CarCatalog.All.Length;
             PlayerPrefs.SetInt(PrefCar, (int)SelectedCar);
             LoadPaint();
@@ -735,17 +753,14 @@ namespace RailRush.UI
             var tuned = new CarSpec();
             CarCatalog.Apply(tuned, car);
             Progression.ApplyUpgrades(tuned, up);
-            garageCar.text = CarCatalog.Name(car);
             upgradesCar.text = CarCatalog.Name(car);
-            var sb = new System.Text.StringBuilder();
+            var parts = new List<string>();
             foreach (var u in Progression.Upgrades)
-                sb.Append($"<color=#C8D1E6>{Progression.Name(u)}</color>\n<b>{Progression.PartName(u, up.Equipped(u))}</b>\n");
-            garageParts.text = sb.ToString().TrimEnd();
-            garageEffect.text =
-                $"Velocidad punta   {Pct(tuned.maxSpeed, stock.maxSpeed)}\n" +
-                $"Aceleración   {Pct(tuned.accelRate, stock.accelRate)}\n" +
-                $"Imán   {Pct(tuned.magnetGrip, stock.magnetGrip)}\n" +
-                $"Peso   {tuned.TotalGrams:0.#} g  (de serie {stock.TotalGrams:0.#} g)";
+                parts.Add($"{Progression.Name(u)} {Progression.PartName(u, up.Equipped(u))}");
+            carParts.text = T("Montado:  ") + string.Join("  ·  ", parts);
+            garageStats = F("Con lo montado:  velocidad punta {0}  ·  aceleración {1}  ·  imán {2}  ·  peso {3:0.#} g (de serie {4:0.#} g)",
+                            Pct(tuned.maxSpeed, stock.maxSpeed), Pct(tuned.accelRate, stock.accelRate), Pct(tuned.magnetGrip, stock.magnetGrip),
+                            tuned.TotalGrams, stock.TotalGrams);
 
             for (int k = 0; k < Progression.Upgrades.Length; k++)
             {
@@ -755,11 +770,11 @@ namespace RailRush.UI
                 {
                     var b = upgradeRows[k][level];
                     string state;
-                    if (level == on) state = "Montada";
-                    else if (level == 0) state = "Pieza de serie · montar";
-                    else if (level <= owned) state = "Comprada · montar";
-                    else if (level == owned + 1) state = $"<color=#FFB31A>{Progression.Price(u, owned)} monedas</color>";
-                    else state = $"Compra antes la fase {level - 1}";
+                    if (level == on) state = T("Montada");
+                    else if (level == 0) state = T("Pieza de serie · montar");
+                    else if (level <= owned) state = T("Comprada · montar");
+                    else if (level == owned + 1) state = "<color=#FFB31A>" + F("{0} monedas", Progression.Price(u, owned)) + "</color>";
+                    else state = F("Compra antes la fase {0}", level - 1);
                     b.label.text = $"{Progression.PartName(u, level)}\n<size=18>{state}</size>";
                     b.enabled = level <= owned + 1;
                 }
@@ -770,7 +785,7 @@ namespace RailRush.UI
         static string Pct(float v, float stock)
         {
             float d = (v / Mathf.Max(1e-4f, stock) - 1f) * 100f;
-            return Mathf.Abs(d) < 0.5f ? "de serie" : $"<color=#29A8FF>{(d > 0 ? "+" : "")}{d:0} %</color>";
+            return Mathf.Abs(d) < 0.5f ? T("de serie") : $"<color=#29A8FF>{(d > 0 ? "+" : "")}{d:0} %</color>";
         }
 
         /// <summary>Pieza elegida: si está comprada se monta; si es la siguiente fase, se compra (y se monta).</summary>
@@ -782,15 +797,15 @@ namespace RailRush.UI
             if (level <= owned)
             {
                 Progression.Equip(car, u, level);
-                garageStatus.text = $"{Progression.Name(u)}: montada la pieza {Progression.PartName(u, level).ToLowerInvariant()}.";
+                garageStatus.text = F("{0}: montada la pieza {1}.", Progression.Name(u), Progression.PartName(u, level).ToLowerInvariant());
             }
             else if (level == owned + 1)
             {
                 int price = Progression.Price(u, owned);
                 if (Progression.Buy(car, u))
-                    garageStatus.text = $"Comprada y montada: {Progression.Name(u)} {Progression.PartName(u, level)}.";
+                    garageStatus.text = F("Comprada y montada: {0} {1}.", Progression.Name(u), Progression.PartName(u, level));
                 else
-                    garageStatus.text = $"Te faltan {price - Progression.Data.coins} monedas. Gana carreras o cumple retos.";
+                    garageStatus.text = F("Te faltan {0} monedas. Gana carreras o cumple retos.", price - Progression.Data.coins);
             }
             RefreshGarage();
         }
@@ -806,19 +821,28 @@ namespace RailRush.UI
                 int done = 0;
                 var list = Progression.ChallengesFor(t);
                 foreach (var c in list) if (Progression.Data.HasChallenge(id, c)) done++;
-                string state = Unlocks.IsUnlocked(t) ? "" : "   <color=#FFB31A>(bloqueado)</color>";
-                sb.Append($"<b>{TrackLibrary.Name(t)}</b>{state}    récord {RaceController.FormatTime(best)}    medalla {(medal == Medal.Ninguna ? "—" : MedalTag(medal))}    retos {done}/{list.Length}\n");
+                string state = Unlocks.IsUnlocked(t) ? "" : "   <color=#FFB31A>" + T("(bloqueado)") + "</color>";
+                sb.Append($"<b>{TrackLibrary.Name(t)}</b>{state}    ")
+                  .Append(F("récord {0}    medalla {1}    retos {2}/{3}", RaceController.FormatTime(best), medal == Medal.Ninguna ? "—" : MedalTag(medal), done, list.Length)).Append('\n');
             }
-            sb.Append($"\n<color=#29A8FF><b>RETOS DE {TrackLibrary.Name(track).ToUpperInvariant()}</b></color>\n");
+            sb.Append("\n<color=#29A8FF><b>" + F("RETOS DE {0}", TrackLibrary.Name(track).ToUpperInvariant()) + "</b></color>\n");
             string cur = TrackLibrary.Id(track);
             foreach (var c in Progression.ChallengesFor(track))
             {
                 bool ok = Progression.Data.HasChallenge(cur, c);
-                sb.Append(ok ? "<color=#4CFF66>HECHO</color>   " : $"<color=#FFB31A>+{Progression.ChallengeReward(c)}</color>   ");
+                sb.Append(ok ? "<color=#4CFF66>" + T("HECHO") + "</color>   " : $"<color=#FFB31A>+{Progression.ChallengeReward(c)}</color>   ");
                 sb.Append(Progression.Describe(c)).Append('\n');
             }
-            sb.Append($"\nCarreras ganadas: {Progression.Data.racesWon}    Monedas ganadas en total: {Progression.Data.totalCoins}");
+            sb.Append("\n" + F("Carreras ganadas: {0}    Monedas ganadas en total: {1}", Progression.Data.racesWon, Progression.Data.totalCoins));
             recordsText.text = sb.ToString();
+        }
+
+        void SetLanguage(Language l)
+        {
+            if (Loc.Current == l) return;
+            Loc.Current = l;
+            pendingPage = Page.Settings;
+            LanguageChanged?.Invoke();
         }
 
         void AdjustTable(float delta)
@@ -834,9 +858,9 @@ namespace RailRush.UI
 
         static string MedalTag(Medal m) => m switch
         {
-            Medal.Oro => "Oro",
-            Medal.Plata => "Plata",
-            _ => "Bronce",
+            Medal.Oro => T("Oro"),
+            Medal.Plata => T("Plata"),
+            _ => T("Bronce"),
         };
 
         void CycleRivals()
@@ -935,7 +959,7 @@ namespace RailRush.UI
         {
             if (!Unlocks.IsUnlocked(track))
             {
-                raceDesc.text = "Circuito bloqueado: " + Unlocks.Requirement(track);
+                raceDesc.text = T("Circuito bloqueado: ") + Unlocks.Requirement(track);
                 return;
             }
             if (TrackLibrary.IsRally(track)) m = RaceMode.Contrarreloj;
@@ -953,6 +977,7 @@ namespace RailRush.UI
                 laps = LapOptions[lapIndex],
                 rivals = AIProfiles.Mixes[rivalsIndex],
                 difficulty = AIProfiles.Levels[difficultyIndex],
+                lane = chosenLane,
             });
         }
 
@@ -975,9 +1000,24 @@ namespace RailRush.UI
             Reposition();
         }
 
+        void DropHeldCar()
+        {
+            if (carHand == null) return;
+            carHand = null;
+            if (previewCar != null) Destroy(previewCar);
+            previewCar = null;
+            BuildPreview();
+        }
+
         /// <summary>Coloca el panel delante de la cabeza, mirando al jugador.</summary>
         public void Reposition()
         {
+            if (movedByPlayer && XRControllers.XRActive)
+            {
+                transform.position = rig.transform.TransformPoint(savedLocalPos);
+                transform.rotation = rig.transform.rotation * savedLocalRot;
+                return;
+            }
             var head = rig.Head;
             Vector3 fwd;
             if (XRControllers.XRActive)
@@ -1001,6 +1041,9 @@ namespace RailRush.UI
 
         public void Close()
         {
+            DropHeldCar();
+            if (placedCar != null) Destroy(placedCar);
+            placedCar = null;
             SavePaintIfDirty();
             laser.enabled = false;
             gameObject.SetActive(false);
@@ -1012,6 +1055,8 @@ namespace RailRush.UI
             if (satRamp != null) Destroy(satRamp);
             if (valRamp != null) Destroy(valRamp);
             if (laser != null) Destroy(laser.gameObject);
+            if (placedCar != null) Destroy(placedCar);
+            if (carHand != null && previewCar != null) Destroy(previewCar);
         }
 
         // ------------------------------------------------------------------ entrada
@@ -1032,6 +1077,14 @@ namespace RailRush.UI
                 XRControllers.Update();
                 var l = XRControllers.Left;
                 var r = XRControllers.Right;
+                if (UpdateCarGrab(l, r))
+                {
+                    laser.enabled = false;
+                    prevTriggerL = l.trigger;
+                    prevTriggerR = r.trigger;
+                    Paint();
+                    return;
+                }
                 // El mando que apunte al panel manda; si los dos, el derecho.
                 bool rightOk = TryHandRay(XRNode.RightHand, rig.RightHand, out var rayR);
                 bool leftOk = TryHandRay(XRNode.LeftHand, rig.LeftHand, out var rayL);
@@ -1060,6 +1113,7 @@ namespace RailRush.UI
                 }
                 prevTriggerL = l.trigger;
                 prevTriggerR = r.trigger;
+                UpdateGrab(l, r);
 
                 // Joystick + A como alternativa (izquierda/derecha mueven deslizadores y cambian de coche).
                 float sy = Mathf.Abs(l.stick.y) > Mathf.Abs(r.stick.y) ? l.stick.y : r.stick.y;
@@ -1150,8 +1204,120 @@ namespace RailRush.UI
                 SetKnob(f, v);
                 return;
             }
-            if (page == Page.Car) ChangeCar(dir > 0 ? 1 : -1);
-            else if (page == Page.Garage || page == Page.Upgrades) { ChangeCar(dir > 0 ? 1 : -1); RefreshGarage(); }
+            if (page == Page.Car || page == Page.Upgrades) { ChangeCar(dir > 0 ? 1 : -1); RefreshGarage(); }
+        }
+
+        /// <summary>
+        /// En la página Garaje, con la mano junto al coche de la peana, el gatillo lo coge. Al soltarlo sobre la pista se
+        /// queda en el carril más cercano, que pasa a ser el tuyo en la carrera; si se suelta fuera, vuelve a la peana.
+        /// Devuelve true mientras se lleva el coche (el menú no atiende a otros clics).
+        /// </summary>
+        bool UpdateCarGrab(XRControllers.HandState l, XRControllers.HandState r)
+        {
+            const float reach = 0.14f;
+            if (carHand == null)
+            {
+                if (page != Page.Car || previewCar == null || dragging != null || grabHand != null) return false;
+                var center = previewCar.transform.position + previewCar.transform.up * 0.03f;
+                Transform h = null;
+                if (r.trigger > 0.7f && prevTriggerR <= 0.7f && Near(rig.RightHand, center, reach)) { h = rig.RightHand; carNode = XRNode.RightHand; }
+                else if (l.trigger > 0.7f && prevTriggerL <= 0.7f && Near(rig.LeftHand, center, reach)) { h = rig.LeftHand; carNode = XRNode.LeftHand; }
+                if (h == null) return false;
+                carHand = h;
+                carGrabTime = Time.unscaledTime;
+                carGrabScale = previewCar.transform.lossyScale.x;
+                previewCar.transform.SetParent(h, true);
+                if (previewVisual != null) previewVisual.transform.localPosition = Vector3.zero; // la guía, en la mano
+                XRControllers.Haptic(carNode, 0.4f, 0.06f);
+                return true;
+            }
+
+            float trig = carNode == XRNode.RightHand ? r.trigger : l.trigger;
+            var held = previewCar != null ? previewCar.transform : null;
+            if (held == null) { carHand = null; return false; }
+            var hit = LaneFinder?.Invoke(held.position);
+            if (trig > 0.3f && carHand.gameObject.activeInHierarchy)
+            {
+                // Se encoge hasta la escala de la pista y queda colgando bajo el mando, morro hacia delante.
+                float target = hit.HasValue ? hit.Value.scale : 1f;
+                float k = Mathf.Clamp01((Time.unscaledTime - carGrabTime) / 0.25f);
+                float scale = Mathf.Lerp(carGrabScale, target, k * k * (3f - 2f * k));
+                SetWorldScale(held, scale);
+                held.SetLocalPositionAndRotation(Vector3.Lerp(held.localPosition, new Vector3(0f, -0.045f, 0.02f), 0.3f),
+                                                 Quaternion.Slerp(held.localRotation, Quaternion.identity, 0.3f));
+                return true;
+            }
+
+            // Soltado.
+            carHand = null;
+            if (hit.HasValue)
+            {
+                if (placedCar != null) Destroy(placedCar);
+                placedCar = previewCar;
+                previewCar = null;
+                previewVisual = null;
+                placedCar.transform.SetParent(null, true);
+                placedCar.transform.SetPositionAndRotation(hit.Value.position, hit.Value.rotation);
+                SetWorldScale(placedCar.transform, hit.Value.scale);
+                chosenLane = hit.Value.lane;
+                XRControllers.Haptic(carNode, 0.6f, 0.08f);
+                RefreshLabels();
+            }
+            else
+            {
+                Destroy(previewCar);
+                previewCar = null;
+            }
+            BuildPreview();
+            return true;
+        }
+
+        static bool Near(Transform hand, Vector3 p, float d) =>
+            hand != null && hand.gameObject.activeInHierarchy && (hand.position - p).sqrMagnitude < d * d;
+
+        static void SetWorldScale(Transform t, float s)
+        {
+            var parentScale = t.parent != null ? t.parent.lossyScale.x : 1f;
+            t.localScale = Vector3.one * (s / Mathf.Max(1e-6f, parentScale));
+        }
+
+        /// <summary>
+        /// Mantener apretado el agarre de cualquier mando lleva el panel con la mano; al soltarlo se queda ahí,
+        /// de cara al jugador y sin inclinarse de lado. La colocación se recuerda al volver al menú.
+        /// </summary>
+        void UpdateGrab(XRControllers.HandState l, XRControllers.HandState r)
+        {
+            const float press = 0.6f, release = 0.35f;
+            if (grabHand == null)
+            {
+                Transform h = null;
+                XRNode node = XRNode.RightHand;
+                if (r.grip > press && rig.RightHand != null && rig.RightHand.gameObject.activeInHierarchy) h = rig.RightHand;
+                else if (l.grip > press && rig.LeftHand != null && rig.LeftHand.gameObject.activeInHierarchy) { h = rig.LeftHand; node = XRNode.LeftHand; }
+                if (h == null || dragging != null) return;
+                grabHand = h;
+                grabOffset = h.InverseTransformPoint(transform.position);
+                XRControllers.Haptic(node, 0.25f, 0.04f);
+                return;
+            }
+            float g = grabHand == rig.RightHand ? r.grip : l.grip;
+            if (g < release || !grabHand.gameObject.activeInHierarchy)
+            {
+                grabHand = null;
+                movedByPlayer = true;
+                savedLocalPos = rig.transform.InverseTransformPoint(transform.position);
+                savedLocalRot = Quaternion.Inverse(rig.transform.rotation) * transform.rotation;
+                return;
+            }
+            // Posición con la mano (giro incluido, como si se llevara cogido); orientación mirando a la cabeza.
+            var pos = grabHand.TransformPoint(grabOffset);
+            var toPanel = pos - rig.Head.position;
+            float dist = toPanel.magnitude;
+            if (dist < 0.35f) pos = rig.Head.position + (dist > 1e-4f ? toPanel / dist : rig.Head.forward) * 0.35f;
+            else if (dist > 2.5f) pos = rig.Head.position + toPanel / dist * 2.5f;
+            transform.position = Vector3.Lerp(transform.position, pos, 1f - Mathf.Exp(-25f * Time.unscaledDeltaTime));
+            var look = transform.position - rig.Head.position;
+            if (look.sqrMagnitude > 1e-4f) transform.rotation = Quaternion.LookRotation(look.normalized, Vector3.up);
         }
 
         bool TryHandRay(XRNode node, Transform hand, out Ray ray)
@@ -1222,7 +1388,7 @@ namespace RailRush.UI
         {
             if (page == Page.Upgrades && upgradesEffect != null)
             {
-                string text = "Señala una pieza para ver qué cambia. Las compradas se pueden montar y desmontar cuando quieras.";
+                string text = T("Señala una pieza para ver qué cambia. Las compradas se pueden montar y desmontar cuando quieras.");
                 var f = focus >= 0 && focus < active.Count ? active[focus] : null;
                 for (int k = 0; k < upgradeRows.Length && f != null; k++)
                 {
@@ -1230,7 +1396,7 @@ namespace RailRush.UI
                     if (level >= 0) text = $"<b>{Progression.Name(Progression.Upgrades[k])} · {Progression.PartName(Progression.Upgrades[k], level)}</b>\n"
                                            + Progression.PartEffect(Progression.Upgrades[k], level);
                 }
-                upgradesEffect.text = text;
+                upgradesEffect.text = text + "\n<size=18><color=#8B96B0>" + garageStats + "</color></size>";
             }
             for (int i = 0; i < active.Count; i++)
             {

@@ -1,3 +1,4 @@
+using static RailRush.Util.Loc;
 #if RAILRUSH_META_PLATFORM
 using System;
 using System.Collections.Generic;
@@ -23,7 +24,7 @@ namespace RailRush.Progress
         string status = "Conectando con Meta…";
 
         public bool IsOnline => ready;
-        public string Status => ready ? "Clasificación de Meta" : status;
+        public string Status => ready ? T("Clasificación de Meta") : T(status);
         public string PlayerName => ready && !string.IsNullOrEmpty(userName) ? userName : local.PlayerName;
         public event Action Changed;
 
@@ -63,7 +64,7 @@ namespace RailRush.Progress
         void Fail(string text, string detail)
         {
             ready = false;
-            status = text + ": récords de este visor";
+            status = T(text) + T(": récords de este visor");
             Debug.LogWarning("[RailRush] Clasificación de Meta no disponible. " + text + ". " + detail);
             Changed?.Invoke();
         }

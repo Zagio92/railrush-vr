@@ -73,6 +73,12 @@ namespace RailRush.Player
         {
             var t = new GameObject(name).transform;
             t.SetParent(transform, false);
+            // Modelo del mando de Meta Quest 3 (se oculta como "Mando" mientras se lleva el de slot).
+            if (QuestControllerModel.Build(t, name == "ManoIzquierda", "Mando") != null)
+            {
+                t.gameObject.SetActive(false);
+                return t;
+            }
             var dark = MaterialLibrary.Lit(new Color(0.08f, 0.08f, 0.09f), 0.5f);
             // Pose de agarre de OpenXR: el eje Z atraviesa el puño, así que la empuñadura va a lo largo de Z.
             var grip = MaterialLibrary.Primitive(PrimitiveType.Capsule, t, new Vector3(0f, 0f, -0.01f), new Vector3(0.035f, 0.05f, 0.035f), dark, "Mando");
