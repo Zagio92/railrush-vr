@@ -72,6 +72,7 @@ namespace RailRush.UI
 
             centerText = NewText("Mensaje", font, 60, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(-260f, -90f), new Vector2(540f, 160f));
             centerText.color = new Color(1f, 0.702f, 0.102f); // #FFB31A
+            centerText.supportRichText = true;
             footerText = NewText("Ayuda", font, 28, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(30f, 16f), new Vector2(1040f, 80f));
             footerText.color = new Color(0.7f, 0.75f, 0.85f);
 
@@ -153,7 +154,12 @@ namespace RailRush.UI
             // Mensaje central.
             if (race.Phase == RacePhase.Countdown)
             {
-                centerText.text = race.LightStage >= 1 && race.LightStage <= 3 ? (4 - race.LightStage).ToString() : "";
+                // Cuenta atrás y, debajo, el aviso de salida (medallas a batir o rivales).
+                messageTimer -= Time.unscaledDeltaTime;
+                string count = race.LightStage >= 1 && race.LightStage <= 3 ? (4 - race.LightStage).ToString() : "";
+                centerText.text = messageTimer > 0f && !string.IsNullOrEmpty(message)
+                    ? count + "\n<size=30>" + message + "</size>"
+                    : count;
             }
             else if (race.Phase == RacePhase.Finished && messageTimer <= 0f)
             {

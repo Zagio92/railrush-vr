@@ -26,8 +26,11 @@ Assets/RailRush/
 │   │   ├── IRacerInput.cs      lo que un piloto pide al coche (gatillo, cambio de carril, recolocar)
 │   │   ├── PlayerRacerInput.cs jugador: mandos de Quest, teclado o mando de consola
 │   │   ├── AIRacerInput.cs     IA que mira la pista por delante y frena a tiempo
+│   │   ├── AIProfiles.cs       perfiles de IA (prudente, agresiva, inconsistente) y dificultad
 │   │   └── XRControllers.cs    lectura de mandos y vibración vía OpenXR
 │   ├── Race/                   semáforo, vueltas, tiempos, récord guardado, cámara lenta
+│   │   ├── Ghost.cs            graba la mejor vuelta (JSON en persistentDataPath) y la repite como fantasma
+│   │   └── Medals.cs           vuelta ideal del circuito y tiempos de oro, plata y bronce
 │   ├── Modes/                  dónde se juega (IPlayArea): sala virtual hoy, mesa real mañana
 │   ├── Player/PlayerRig.cs     cámara y manos, puntos de vista alrededor de la mesa
 │   ├── UI/RaceHud.cs           marcador flotante
@@ -74,9 +77,8 @@ Tools/
 1. **Realidad mixta:** passthrough + MR Utility Kit para encontrar la mesa más grande de la habitación y
    colocar la pista encima (escalada para que quepa), con colocación manual si no hay mesa y modo "alfombra"
    en el suelo. Encaja como otra implementación de `IPlayArea`.
-2. **Rival IA de verdad:** choques entre coches en el cambio de carril, perfiles (prudente, agresiva,
-   inconsistente) y posiciones en carrera.
-3. **Menú inicial** con la portada, elección de modo, circuito y coche.
-4. **Más coches** (un modelo por categoría) y ajuste fino del sonido.
-5. **Catálogo de piezas** (curvas de 4 radios, cambio en curva, cruce, puente, chicane...), **más circuitos**
+2. **Retos y campeonato:** condiciones por circuito (vueltas sin salirse, ganar con un coche lento) y puntos
+   en varias pistas, con desbloqueos.
+3. **Más coches** (un modelo por categoría) y ajuste fino del sonido.
+4. **Catálogo de piezas** (curvas de 4 radios, cambio en curva, cruce, puente, chicane...), **más circuitos**
    y después el editor de pistas.

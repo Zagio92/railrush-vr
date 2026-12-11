@@ -131,6 +131,14 @@ namespace RailRush.EditorTools
                 bump.EnableKeyword("_NORMALMAP");
                 EditorUtility.SetDirty(bump);
             }
+            // Variante transparente para el coche fantasma de la contrarreloj.
+            CreateMaterialIfMissing(ResourcesFolder + "/RR_Ghost.mat", "Universal Render Pipeline/Lit");
+            var ghost = AssetDatabase.LoadAssetAtPath<Material>(ResourcesFolder + "/RR_Ghost.mat");
+            if (ghost != null && !ghost.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT"))
+            {
+                RailRush.Util.MaterialLibrary.MakeTransparent(ghost);
+                EditorUtility.SetDirty(ghost);
+            }
             AssetDatabase.SaveAssets();
         }
 

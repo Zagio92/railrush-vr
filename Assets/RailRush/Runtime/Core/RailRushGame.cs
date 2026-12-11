@@ -43,11 +43,21 @@ namespace RailRush.Core
         [Tooltip("Mostrar el menú principal al empezar. Si se desactiva, arranca directamente una carrera con los valores de abajo.")]
         public bool showMenu = true;
 
-        [Header("Rival IA (experimental)")]
+        [Header("Contrarreloj")]
+        [Tooltip("Fantasma translúcido con tu mejor vuelta en el circuito.")]
+        public bool ghost = true;
+        [Tooltip("Margen sobre la vuelta ideal (la de un piloto perfecto) para cada medalla. 1,08 = un 8 % más lenta.")]
+        [Range(1f, 1.5f)] public float goldFactor = 1.08f;
+        [Range(1f, 1.7f)] public float silverFactor = 1.18f;
+        [Range(1f, 2f)] public float bronzeFactor = 1.32f;
+
+        [Header("Rivales IA")]
+        [Tooltip("Sin menú: carrera contra la IA en lugar de contrarreloj.")]
         public bool aiRival = false;
-        [Range(0.5f, 1.1f)] public float aiSkill = 0.9f;
-        [Tooltip("Probabilidad de que la IA entre pasada en cada curva (derrape o salida de pista).")]
-        [Range(0f, 0.5f)] public float aiMistakeChance = 0.07f;
+        [Tooltip("Sin menú: perfiles de los rivales (el menú recuerda el último elegido).")]
+        public RivalMix aiRivals = RivalMix.Variados;
+        [Tooltip("Sin menú: dificultad de los rivales (el menú recuerda la última elegida).")]
+        public AIDifficulty aiDifficulty = AIDifficulty.Normal;
         public CarModelChoice rivalModel = CarModelChoice.Saeta;
         public CarSpec rivalCar = new CarSpec
         {
@@ -153,14 +163,14 @@ namespace RailRush.Core
             {
                 Menu = MainMenu.Build(Rig, track, Path.Layout.LaneCount);
                 worldObjects.Add(Menu.gameObject);
-                Menu.Play += sel => StartSession(sel.mode == RaceMode.ContraIA, sel.car, sel.laps);
+                Menu.Play += sel => StartSession(sel.mode == RaceMode.ContraIA, sel.car, sel.laps, sel.rivals, sel.difficulty);
                 Menu.TrackChanged += ChangeTrack;
                 Rig.SpotApplied += () => { if (Menu.IsOpen) Menu.Reposition(); };
                 Menu.Open();
             }
             else
             {
-                StartSession(aiRival, playerModel, laps);
+                StartSession(aiRival, playerModel, laps, aiRivals, aiDifficulty);
             }
         }
 
@@ -173,7 +183,7 @@ namespace RailRush.Core
         public TimingBoard Board { get; private set; }
 
         /// <summary>Monta una carrera: coches, marcador y semáforo. Se llama desde el menú.</summary>
-        public void StartSession(bool withAI, CarModelChoice car, int lapCount)
+        public void StartSession(bool withAI, CarModelChoice car, int lapCount, RivalMix rivals = RivalMix.Variados, AIDifficulty difficulty = AIDifficulty.Normal)
         {
             EndSession();
             if (Menu != null) Menu.Close();
@@ -182,6 +192,16 @@ namespace RailRush.Core
             Race.TrackId = trackId;
             Race.Setup(lights, lapCount);
             sessionObjects.Add(Race.gameObject);
+
+            // Contrarreloj: medallas a partir de la vuelta ideal con la física del coche del jugador.
+            Race.TimeTrial = !withAI;
+            if (Race.TimeTrial)
+            {
+                Medals.GoldFactor = goldFactor;
+                Medals.SilverFactor = Mathf.Max(goldFactor, silverFactor);
+                Medals.BronzeFactor = Mathf.Max(Medals.SilverFactor, bronzeFactor);
+                Race.MedalTargets = Medals.For(Path, playerCar);
+            }
 
             var playerInput = new PlayerRacerInput(throttleCurve);
             car = CarCatalog.Valid(car, CarModelChoice.BestiaV8);
@@ -196,11 +216,24 @@ namespace RailRush.Core
             sessionObjects.Add(playerCarObj.gameObject);
             Race.AddRacer("Tú", playerCarObj, playerInput, true, playerLaneUsed);
 
+            // Fantasma: se graba siempre la vuelta del jugador; en contrarreloj se ve la mejor.
+            var bestGhost = GhostLap.Load(trackId);
+            var recorder = Race.gameObject.AddComponent<GhostRecorder>();
+            recorder.Init(Race, trackRoot, car, bestGhost);
+            if (Race.TimeTrial && ghost)
+            {
+                var ghostCar = GhostCar.Build(trackRoot, Race, bestGhost);
+                recorder.NewBest += ghostCar.SetLap;
+                sessionObjects.Add(ghostCar.gameObject);
+            }
+
             if (withAI)
             {
                 // Un rival en cada carril libre (1 en pistas de 2 carriles, 3 en las de 4).
                 int lanes = Path.Layout.LaneCount;
+                int rivalCount = lanes - 1;
                 int n = 0;
+                var names = new List<string>();
                 for (int lane = 0; lane < lanes; lane++)
                 {
                     if (lane == playerLaneUsed) continue;
@@ -209,15 +242,23 @@ namespace RailRush.Core
                     CarCatalog.Apply(spec, choice);
                     if (n > 0) CarCatalog.Livery(spec, choice, n);
                     var aiCar = CreateCar("Coche IA " + (n + 1), trackRoot, lane, spec, null);
-                    float skill = Mathf.Clamp(aiSkill - 0.03f * n, 0.5f, 1.1f);
-                    var ai = new AIRacerInput(aiCar, skill) { mistakeChance = aiMistakeChance, opponent = playerCarObj };
+                    var ai = new AIRacerInput(aiCar) { opponent = playerCarObj };
+                    var profile = AIProfiles.ProfileFor(rivals, n, rivalCount);
+                    ai.Apply(profile, difficulty);
                     aiCar.Driver = ai;
                     aiCar.gameObject.AddComponent<CarFeedback>();
                     sessionObjects.Add(aiCar.gameObject);
                     string name = lanes > 2 ? $"{spec.displayName} {n + 1}" : spec.displayName;
                     Race.AddRacer(name, aiCar, ai, false, lane);
+                    names.Add(AIProfiles.Name(profile).ToLowerInvariant());
                     n++;
                 }
+                startMessage = (names.Count == 1 ? "Rival " : "Rivales: ") + string.Join(", ", names) + " · " + AIProfiles.Name(difficulty);
+            }
+            else
+            {
+                var m = Race.MedalTargets;
+                startMessage = $"Oro {RaceController.FormatTime(m.gold)}  ·  Plata {RaceController.FormatTime(m.silver)}  ·  Bronce {RaceController.FormatTime(m.bronze)}";
             }
 
             // Choques entre coches.
@@ -228,6 +269,7 @@ namespace RailRush.Core
             sessionObjects.Add(RaceHud.Build(Race, Rig, Area).gameObject);
             if (Board != null) Board.SetRace(Race);
             Race.StartRace();
+            Race.Announce(startMessage, 3f);
         }
 
         /// <summary>Quita la carrera en curso (coches, marcador) y deja la pista vacía.</summary>
@@ -267,6 +309,8 @@ namespace RailRush.Core
 #endif
             return pressed;
         }
+
+        string startMessage;
 
         static CarSpec CloneSpec(CarSpec src) => JsonUtility.FromJson<CarSpec>(JsonUtility.ToJson(src));
 

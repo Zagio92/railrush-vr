@@ -168,9 +168,24 @@ namespace RailRush.UI
                 lapInfo.text = record > 0f ? "RÉCORD " + RaceController.FormatTime(record) : "";
             }
 
+            // Contrarreloj: debajo del jugador, los tiempos de las medallas (OK si tu récord ya la alcanza).
+            bool medals = race != null && race.TimeTrial;
             for (int row = 0; row < Rows; row++)
             {
-                if (row < order.Count)
+                if (medals && row >= order.Count && row - order.Count < 3)
+                {
+                    var medal = (Medal)(3 - (row - order.Count));
+                    float target = race.MedalTargets.TimeFor(medal);
+                    var colour = Medals.ColorOf(medal);
+                    bool done = race.Player != null && race.Player.BestLapTime > 0f && race.Player.BestLapTime <= target;
+                    Set(row, 0, done ? "OK" : "", LedGreen);
+                    Set(row, 1, "", LedOff);
+                    Set(row, 2, Medals.Name(medal).ToUpperInvariant(), colour);
+                    Set(row, 3, "", LedOff);
+                    Set(row, 4, "", LedOff);
+                    Set(row, 5, RaceController.FormatTime(target), colour);
+                }
+                else if (row < order.Count)
                 {
                     var r = order[row];
                     Set(row, 0, (row + 1).ToString(), row == 0 ? LedGreen : LedRed);

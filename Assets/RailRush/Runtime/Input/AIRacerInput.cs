@@ -25,6 +25,12 @@ namespace RailRush.Input
         public float inconsistency = 0.05f;
         public float mistakeChance = 0.07f;
         public float lookAhead = 1.2f;
+        /// <summary>Variación de ritmo entre vueltas (±): cada vuelta sale una "forma" distinta.</summary>
+        public float lapForm = 0.01f;
+        public float overtakeChance = 0.8f;
+        public float blockChance = 0f;
+        public float crossingGap = 0.35f;
+        public AIProfile Profile { get; private set; } = AIProfile.Prudente;
         /// <summary>Otro coche de la carrera (para adelantar y no cerrarse en los cruces).</summary>
         public SlotCar opponent;
 
@@ -46,6 +52,23 @@ namespace RailRush.Input
             this.skill = skill;
         }
 
+        /// <summary>Aplica un perfil (prudente, agresiva, inconsistente) con una dificultad.</summary>
+        public void Apply(AIProfile profile, AIDifficulty difficulty)
+        {
+            var t = AIProfiles.Tuning(profile, difficulty);
+            Profile = profile;
+            skill = t.skill;
+            mistakeChance = t.mistakeChance;
+            inconsistency = t.inconsistency;
+            lapForm = t.lapForm;
+            overtakeChance = t.overtakeChance;
+            blockChance = t.blockChance;
+            crossingGap = t.crossingGap;
+        }
+
+        float form;
+        int formLap = -1;
+
         public void Tick(float dt)
         {
             LaneChangePressed = false;
@@ -61,6 +84,15 @@ namespace RailRush.Input
                 if (lastPiece >= 0 && CornerOf(piece) != CornerOf(lastPiece)) cornerMargin.Remove(CornerOf(lastPiece));
                 if (lastPiece == decidedCrossing) decidedCrossing = -1;
                 lastPiece = piece;
+            }
+
+            // Forma de esta vuelta (los inconsistentes alternan vueltas buenas y malas).
+            int lap = Mathf.FloorToInt(car.TotalDistance / path.Length);
+            if (lap != formLap)
+            {
+                formLap = lap;
+                form = Random.Range(-lapForm, lapForm * 0.5f);
+                cornerMargin.Clear();
             }
 
             noiseTimer -= dt;
@@ -102,7 +134,7 @@ namespace RailRush.Input
             if (Random.value < mistakeChance)
                 m = Random.value < 0.5f ? Random.Range(1.0f, 1.05f) : Random.Range(1.08f, 1.16f);
             else
-                m = skill;
+                m = Mathf.Min(skill + form, 1f);
             cornerMargin[pieceIndex] = m;
             return m + (m > 1f ? 0f : noise);
         }
@@ -157,9 +189,13 @@ namespace RailRush.Input
                 if (ds < -path.Length * 0.5f) ds += path.Length;
                 bool sameLane = Mathf.Abs(opponent.LaneOffset - car.LaneOffset) < 0.01f;
                 // No cruzar si el otro va justo al lado en el carril de destino: chocaríamos en el cruce.
-                if (!sameLane && Mathf.Abs(ds) < 0.35f) return false;
+                if (!sameLane && Mathf.Abs(ds) < crossingGap) return false;
                 // Adelantar: lo lleva delante y cerca en el mismo carril.
-                if (sameLane && ds > 0f && ds < 1.0f) return Random.value < 0.8f;
+                if (sameLane && ds > 0f && ds < 1.0f) return Random.value < overtakeChance;
+                // Cerrar la puerta: el otro viene pegado por detrás en el otro carril; cruzar a su carril
+                // le obliga a frenar detrás o a cambiar él.
+                if (!sameLane && ds < 0f && ds > -0.9f && Mathf.Abs(otherLane - opponent.LaneOffset) < 0.01f)
+                    return Random.value < blockChance;
             }
             // Carril interior de la siguiente curva (más corto).
             for (float d = crossing.Length; d < crossing.Length + 2.5f; d += 0.1f)

@@ -21,7 +21,12 @@ RailRush VR es un juego de coches de ranura (slot cars) para Meta Quest 3 donde 
 - Semáforo de salida, vueltas, tiempos, vuelta rápida guardada y vibración.
 - **Sonido sintetizado en tiempo real**: zumbido del motor eléctrico, engranajes, rodadura, chirrido al derrapar,
   "clac" en las uniones de la pista y golpes de plástico al salirse.
-- **Menú principal** en VR: contrarreloj, carrera contra la IA, selección de coche con vista previa y número de vueltas.
+- **Contrarreloj con fantasma**: tu mejor vuelta en cada circuito se repite como un coche translúcido, y hay
+  medallas de bronce, plata y oro calculadas a partir de la vuelta ideal del circuito.
+- **IA con perfiles**: rivales prudentes, agresivos (te cierran en los cambios de carril) o inconsistentes,
+  con cuatro niveles de dificultad.
+- **Menú principal** en VR: contrarreloj, carrera contra la IA, circuito, coche con vista previa, vueltas,
+  rivales y dificultad.
 
 La **realidad mixta** (pista sobre tu mesa real) es el siguiente paso.
 

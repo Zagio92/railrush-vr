@@ -17,6 +17,8 @@ namespace RailRush.Util
         public const string UnlitResource = "RailRush/RR_Unlit";
         /// <summary>Material base Lit con mapa de normales activado (para que la variante entre en la build).</summary>
         public const string LitBumpResource = "RailRush/RR_LitBump";
+        /// <summary>Material base Lit transparente (fantasma de la contrarreloj).</summary>
+        public const string GhostResource = "RailRush/RR_Ghost";
 
         static Material litBase, unlitBase;
         static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
@@ -112,6 +114,42 @@ namespace RailRush.Util
                 m.EnableKeyword("_NORMALMAP");
             }
             return m;
+        }
+
+        /// <summary>
+        /// Material translúcido nuevo (no compartido) para el coche fantasma. Escribe profundidad para que
+        /// se vea la carrocería por fuera y no las piezas de dentro a través de ella.
+        /// </summary>
+        public static Material Ghost(Color color)
+        {
+            var baseMat = Resources.Load<Material>(GhostResource);
+            Material m;
+            if (baseMat != null) m = new Material(baseMat);
+            else
+            {
+                m = new Material(LitBase);
+                MakeTransparent(m);
+            }
+            m.name = "RR_Fantasma";
+            SetColor(m, color);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.7f);
+            return m;
+        }
+
+        /// <summary>Pasa un material URP Lit a transparente (mezcla alfa) con escritura de profundidad.</summary>
+        public static void MakeTransparent(Material m)
+        {
+            if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1f);
+            if (m.HasProperty("_Blend")) m.SetFloat("_Blend", 0f);
+            if (m.HasProperty("_SrcBlend")) m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (m.HasProperty("_DstBlend")) m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (m.HasProperty("_SrcBlendAlpha")) m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            if (m.HasProperty("_DstBlendAlpha")) m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 1f);
+            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 2f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
         }
 
         static void SetColor(Material m, Color c)

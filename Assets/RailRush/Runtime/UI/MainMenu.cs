@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using RailRush.Cars;
 using RailRush.Input;
 using RailRush.Player;
+using RailRush.Race;
 using RailRush.Track;
 using RailRush.Util;
 using UnityEngine;
@@ -27,6 +28,8 @@ namespace RailRush.UI
         public RaceMode mode;
         public CarModelChoice car;
         public int laps;
+        public RivalMix rivals;
+        public AIDifficulty difficulty;
     }
 
     /// <summary>
@@ -49,8 +52,9 @@ namespace RailRush.UI
         static readonly Color ButtonIdle = new Color(0.16f, 0.19f, 0.27f, 1f);
         static readonly Color ButtonOff = new Color(0.12f, 0.13f, 0.17f, 1f);
         static readonly int[] LapOptions = { 3, 5, 10, 20 };
-        const float Width = 1100f, Height = 760f, Scale = 0.0008f;
+        const float Width = 1100f, Height = 900f, Scale = 0.0008f;
         const string PrefCar = "railrush_coche", PrefLaps = "railrush_vueltas";
+        const string PrefRivals = "railrush_rivales", PrefDifficulty = "railrush_dificultad";
 
         class MenuButton
         {
@@ -67,7 +71,7 @@ namespace RailRush.UI
         readonly List<MenuButton> mainButtons = new List<MenuButton>();
         readonly List<MenuButton> carButtons = new List<MenuButton>();
         List<MenuButton> active;
-        MenuButton carButton, lapsButton, trackButton;
+        MenuButton carButton, lapsButton, trackButton, rivalsButton, difficultyButton;
         Text carName, carDesc, hint;
         Transform turntable;
         GameObject previewCar;
@@ -77,6 +81,8 @@ namespace RailRush.UI
 
         int carIndex;
         int lapIndex = 1;
+        int rivalsIndex;
+        int difficultyIndex = 1;
 
         public bool IsOpen => gameObject.activeSelf;
 
@@ -111,16 +117,18 @@ namespace RailRush.UI
             int savedCar = PlayerPrefs.GetInt(PrefCar, (int)CarModelChoice.BestiaV8);
             carIndex = Mathf.Max(0, Array.IndexOf(CarCatalog.All, (CarModelChoice)savedCar));
             lapIndex = Mathf.Max(0, Array.IndexOf(LapOptions, PlayerPrefs.GetInt(PrefLaps, 5)));
+            rivalsIndex = Mathf.Max(0, Array.IndexOf(AIProfiles.Mixes, (RivalMix)PlayerPrefs.GetInt(PrefRivals, 0)));
+            difficultyIndex = Mathf.Max(0, Array.IndexOf(AIProfiles.Levels, (AIDifficulty)PlayerPrefs.GetInt(PrefDifficulty, (int)AIDifficulty.Normal)));
 
             // Página principal.
             pageMain = NewRect("Principal", transform, Vector2.zero, new Vector2(Width, Height));
             var logoTex = Resources.Load<Texture2D>("RailRush/Logo");
             if (logoTex != null)
             {
-                var logo = NewRect("Logo", pageMain, new Vector2(0f, 255f), new Vector2(460f, 211f));
+                var logo = NewRect("Logo", pageMain, new Vector2(0f, 325f), new Vector2(460f, 211f));
                 logo.gameObject.AddComponent<RawImage>().texture = logoTex;
             }
-            float y = 110f;
+            float y = 190f;
             const float dy = 68f;
             AddButton(mainButtons, pageMain, "Contrarreloj", y, () => StartRace(RaceMode.Contrarreloj)); y -= dy;
             AddButton(mainButtons, pageMain, "Carrera contra la IA", y, () => StartRace(RaceMode.ContraIA)); y -= dy;
@@ -128,6 +136,8 @@ namespace RailRush.UI
             trackButton = AddButton(mainButtons, pageMain, "", y, CycleTrack); y -= dy;
             carButton = AddButton(mainButtons, pageMain, "", y, () => ShowPage(false)); y -= dy;
             lapsButton = AddButton(mainButtons, pageMain, "", y, CycleLaps); y -= dy;
+            rivalsButton = AddButton(mainButtons, pageMain, "", y, CycleRivals); y -= dy;
+            difficultyButton = AddButton(mainButtons, pageMain, "", y, CycleDifficulty); y -= dy;
             AddButton(mainButtons, pageMain, "Salir", y, Quit);
 
             // Página de coche.
@@ -213,7 +223,10 @@ namespace RailRush.UI
         {
             carButton.label.text = "Coche:  " + CarCatalog.Name(SelectedCar);
             lapsButton.label.text = "Vueltas:  " + LapOptions[lapIndex];
-            trackButton.label.text = "Circuito:  " + TrackLibrary.Name(track);
+            var medal = Medals.Earned(TrackLibrary.Id(track));
+            trackButton.label.text = "Circuito:  " + TrackLibrary.Name(track) + (medal != Medal.Ninguna ? "   ·   " + MedalTag(medal) : "");
+            rivalsButton.label.text = "Rivales IA:  " + AIProfiles.Name(AIProfiles.Mixes[rivalsIndex]);
+            difficultyButton.label.text = "Dificultad IA:  " + AIProfiles.Name(AIProfiles.Levels[difficultyIndex]);
             carName.text = CarCatalog.Name(SelectedCar);
             carDesc.text = CarCatalog.Description(SelectedCar);
         }
@@ -248,6 +261,27 @@ namespace RailRush.UI
             TrackChanged?.Invoke(track);
         }
 
+        static string MedalTag(Medal m) => m switch
+        {
+            Medal.Oro => "Oro",
+            Medal.Plata => "Plata",
+            _ => "Bronce",
+        };
+
+        void CycleRivals()
+        {
+            rivalsIndex = (rivalsIndex + 1) % AIProfiles.Mixes.Length;
+            RefreshLabels();
+            PlayerPrefs.SetInt(PrefRivals, (int)AIProfiles.Mixes[rivalsIndex]);
+        }
+
+        void CycleDifficulty()
+        {
+            difficultyIndex = (difficultyIndex + 1) % AIProfiles.Levels.Length;
+            RefreshLabels();
+            PlayerPrefs.SetInt(PrefDifficulty, (int)AIProfiles.Levels[difficultyIndex]);
+        }
+
         void CycleLaps()
         {
             lapIndex = (lapIndex + 1) % LapOptions.Length;
@@ -273,7 +307,17 @@ namespace RailRush.UI
             PlayerPrefs.SetInt(PrefCar, (int)SelectedCar);
             PlayerPrefs.SetInt(PrefLaps, LapOptions[lapIndex]);
             PlayerPrefs.Save();
-            Play?.Invoke(new MenuSelection { mode = mode, car = SelectedCar, laps = LapOptions[lapIndex] });
+            PlayerPrefs.SetInt(PrefRivals, (int)AIProfiles.Mixes[rivalsIndex]);
+            PlayerPrefs.SetInt(PrefDifficulty, (int)AIProfiles.Levels[difficultyIndex]);
+            PlayerPrefs.Save();
+            Play?.Invoke(new MenuSelection
+            {
+                mode = mode,
+                car = SelectedCar,
+                laps = LapOptions[lapIndex],
+                rivals = AIProfiles.Mixes[rivalsIndex],
+                difficulty = AIProfiles.Levels[difficultyIndex],
+            });
         }
 
         static void Quit()

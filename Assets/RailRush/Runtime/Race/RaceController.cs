@@ -32,6 +32,10 @@ namespace RailRush.Race
         /// <summary>Etapa del semáforo: 0 apagado, 1-3 rojas, 4 verde.</summary>
         public int LightStage { get; private set; }
         public string TrackId { get; set; } = "pista";
+        /// <summary>Contrarreloj: da medallas por la mejor vuelta.</summary>
+        public bool TimeTrial { get; set; }
+        /// <summary>Tiempos de las medallas de este circuito (solo en contrarreloj).</summary>
+        public MedalTimes MedalTargets { get; set; }
 
         /// <summary>Mensaje temporal para el marcador ("¡Vuelta rápida!", "Fuera de pista"...).</summary>
         public event Action<string, float> Message;
@@ -69,6 +73,9 @@ namespace RailRush.Race
             }
             return r;
         }
+
+        /// <summary>Muestra un mensaje en el marcador.</summary>
+        public void Announce(string text, float seconds) => Message?.Invoke(text, seconds);
 
         public void StartRace()
         {
@@ -140,12 +147,21 @@ namespace RailRush.Race
                 LapCompleted?.Invoke(r);
                 if (r.IsPlayer)
                 {
+                    // Medalla por la vuelta recién hecha (solo en contrarreloj; se guarda la mejor conseguida).
+                    var medal = TimeTrial ? MedalTargets.For(r.LastLapTime) : Medal.Ninguna;
+                    bool newMedal = medal != Medal.Ninguna && Medals.Award(TrackId, medal);
                     if (r.NewBestThisLap)
                     {
                         PlayerPrefs.SetFloat(BestKey, r.BestLapTime);
                         PlayerPrefs.Save();
-                        Message?.Invoke("¡Vuelta rápida! " + FormatTime(r.BestLapTime), 1.5f);
                     }
+                    if (newMedal)
+                        Message?.Invoke($"¡Medalla de {Medals.Name(medal)}! {FormatTime(r.LastLapTime)}", 2.5f);
+                    else if (r.NewBestThisLap)
+                        Message?.Invoke("¡Vuelta rápida! " + FormatTime(r.BestLapTime), 1.5f);
+                    else if (r.BestLapTime > 0f && r.LastLapTime > 0f)
+                        // Diferencia con la mejor vuelta (la del fantasma).
+                        Message?.Invoke("+" + (r.LastLapTime - r.BestLapTime).ToString("0.000"), 1.2f);
                     if (r.Finished)
                     {
                         Phase = RacePhase.Finished;

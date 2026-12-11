@@ -215,6 +215,21 @@ namespace RailRush.Track
             _ => CircuitoDelSur(),
         };
 
+        static readonly System.Collections.Generic.Dictionary<TrackChoice, string> ids = new System.Collections.Generic.Dictionary<TrackChoice, string>();
+
+        /// <summary>Identificador del circuito (récords, fantasma y medallas se guardan con él).</summary>
+        public static string Id(TrackChoice c)
+        {
+            if (!ids.TryGetValue(c, out var id))
+            {
+                var layout = Get(c);
+                id = layout.trackId;
+                ids[c] = id;
+                if (Application.isPlaying) Object.Destroy(layout); else Object.DestroyImmediate(layout);
+            }
+            return id;
+        }
+
         public static string Name(TrackChoice c) => c switch
         {
             TrackChoice.Valle => "Valle (2 carriles)",
