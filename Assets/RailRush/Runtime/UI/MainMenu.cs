@@ -278,7 +278,8 @@ namespace RailRush.UI
             carButton.label.text = "Coche:  " + CarCatalog.Name(SelectedCar);
             lapsButton.label.text = "Vueltas:  " + LapOptions[lapIndex];
             var medal = Medals.Earned(TrackLibrary.Id(track));
-            trackButton.label.text = "Circuito:  " + TrackLibrary.Name(track) + (medal != Medal.Ninguna ? "   ·   " + MedalTag(medal) : "");
+            trackButton.label.text = "Circuito:  " + TrackLibrary.Name(track) + (medal != Medal.Ninguna ? "   ·   " + MedalTag(medal) : "")
+                                     + (Unlocks.IsUnlocked(track) ? "" : "   ·   bloqueado");
             rivalsButton.label.text = "Rivales:  " + AIProfiles.Name(AIProfiles.Mixes[rivalsIndex]);
             difficultyButton.label.text = "Dificultad:  " + AIProfiles.Name(AIProfiles.Levels[difficultyIndex]);
             rivalsDesc.text = RivalsDescription(AIProfiles.Mixes[rivalsIndex]);
@@ -391,12 +392,14 @@ namespace RailRush.UI
                 float best = PlayerPrefs.GetFloat("railrush_mejor_vuelta_" + id, -1f);
                 var medal = Medals.Earned(id);
                 int done = 0;
-                foreach (var c in Progression.Challenges) if (Progression.Data.HasChallenge(id, c)) done++;
-                sb.Append($"<b>{TrackLibrary.Name(t)}</b>    récord {RaceController.FormatTime(best)}    medalla {(medal == Medal.Ninguna ? "—" : MedalTag(medal))}    retos {done}/{Progression.Challenges.Length}\n");
+                var list = Progression.ChallengesFor(t);
+                foreach (var c in list) if (Progression.Data.HasChallenge(id, c)) done++;
+                string state = Unlocks.IsUnlocked(t) ? "" : "   <color=#FFB31A>(bloqueado)</color>";
+                sb.Append($"<b>{TrackLibrary.Name(t)}</b>{state}    récord {RaceController.FormatTime(best)}    medalla {(medal == Medal.Ninguna ? "—" : MedalTag(medal))}    retos {done}/{list.Length}\n");
             }
             sb.Append($"\n<b>Retos de {TrackLibrary.Name(track)}</b>\n");
             string cur = TrackLibrary.Id(track);
-            foreach (var c in Progression.Challenges)
+            foreach (var c in Progression.ChallengesFor(track))
             {
                 bool ok = Progression.Data.HasChallenge(cur, c);
                 sb.Append(ok ? "<color=#4CFF66>HECHO</color>   " : $"<color=#FFB31A>+{Progression.ChallengeReward(c)}</color>   ");
@@ -449,6 +452,19 @@ namespace RailRush.UI
 
         void StartRace(RaceMode mode)
         {
+            // Circuitos que se desbloquean jugando, y el rally, que solo se corre contra el crono.
+            if (!Unlocks.IsUnlocked(track))
+            {
+                trackButton.label.text = "Bloqueado: " + Unlocks.Requirement(track);
+                ShowPage(Page.Main);
+                return;
+            }
+            if (TrackLibrary.IsRally(track) && mode == RaceMode.ContraIA)
+            {
+                trackButton.label.text = "El rally se corre contra el crono (Contrarreloj)";
+                ShowPage(Page.Main);
+                return;
+            }
             PlayerPrefs.SetInt(PrefCar, (int)SelectedCar);
             PlayerPrefs.SetInt(PrefLaps, LapOptions[lapIndex]);
             PlayerPrefs.Save();

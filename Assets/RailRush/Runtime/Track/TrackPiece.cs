@@ -72,5 +72,8 @@ namespace RailRush.Track
 
         /// <summary>Copia con otra separación entre carriles (ver <see cref="laneSplit"/>).</summary>
         public TrackPiece WithSplit(float split) { var p = this; p.laneSplit = split; return p; }
+
+        /// <summary>Copia con otro desnivel (ver <see cref="rise"/>).</summary>
+        public TrackPiece WithRise(float r) { var p = this; p.rise = r; return p; }
     }
 }

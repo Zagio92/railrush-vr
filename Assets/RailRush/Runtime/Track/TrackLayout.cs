@@ -8,6 +8,14 @@ namespace RailRush.Track
     /// Se puede crear como asset (Create > RailRush > Circuito) o desde código
     /// (ver <see cref="TrackLibrary"/>). El futuro editor de pistas producirá uno de estos.
     /// </summary>
+    /// <summary>Superficie de la pista. En tierra y nieve la pista está cubierta de polvo (Colacao o harina).</summary>
+    public enum TrackSurface
+    {
+        Asfalto = 0,
+        Tierra = 1,
+        Nieve = 2,
+    }
+
     [CreateAssetMenu(menuName = "RailRush/Circuito", fileName = "NuevoCircuito")]
     public class TrackLayout : ScriptableObject
     {
@@ -25,6 +33,12 @@ namespace RailRush.Track
 
         [Tooltip("Radios de la línea central para las curvas 1 a 4, en metros.")]
         public float[] curveRadii = { 0.20f, 0.33f, 0.46f, 0.59f };
+
+        [Tooltip("Superficie: asfalto, o tierra/nieve (polvo sobre la pista, menos agarre y surcos al pasar).")]
+        public TrackSurface surface = TrackSurface.Asfalto;
+
+        [Tooltip("Rally: se corre solo contra el crono (sin rivales de la IA).")]
+        public bool rally;
 
         public List<TrackPiece> pieces = new List<TrackPiece>();
 

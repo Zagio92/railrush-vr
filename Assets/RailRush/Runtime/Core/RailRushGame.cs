@@ -203,6 +203,9 @@ namespace RailRush.Core
         {
             EndSession();
             if (Menu != null) Menu.Close();
+            // El rally se gana contra el crono (decidido por Sergio): siempre contrarreloj, sin rivales.
+            var layout = Path.Layout;
+            if (layout.rally) withAI = false;
 
             Race = new GameObject("Carrera").AddComponent<RaceController>();
             Race.TrackId = trackId;
@@ -217,7 +220,10 @@ namespace RailRush.Core
                 Medals.GoldFactor = goldFactor;
                 Medals.SilverFactor = Mathf.Max(goldFactor, silverFactor);
                 Medals.BronzeFactor = Mathf.Max(Medals.SilverFactor, bronzeFactor);
-                Race.MedalTargets = Medals.For(Path, playerCar);
+                // En el rally, con el agarre de la superficie (tierra y nieve son más lentas).
+                var medalSpec = CloneSpec(playerCar);
+                SurfaceGrip.Apply(medalSpec, layout.surface);
+                Race.MedalTargets = Medals.For(Path, medalSpec);
             }
 
             var playerInput = new PlayerRacerInput(throttleCurve);
@@ -236,6 +242,7 @@ namespace RailRush.Core
             // Mejoras del garaje, sobre una copia (el coche del Inspector y las medallas usan la física de serie).
             var playerSpec = CloneSpec(playerCar);
             Progression.ApplyUpgrades(playerSpec, car);
+            SurfaceGrip.Apply(playerSpec, layout.surface);
             var playerCarObj = CreateCar("Coche jugador", trackRoot, playerLaneUsed, playerSpec, playerInput);
             playerCarObj.gameObject.AddComponent<CarFeedback>().playerInput = playerInput;
             sessionObjects.Add(playerCarObj.gameObject);
@@ -284,7 +291,7 @@ namespace RailRush.Core
             else
             {
                 var m = Race.MedalTargets;
-                startMessage = $"Oro {RaceController.FormatTime(m.gold)}  ·  Plata {RaceController.FormatTime(m.silver)}  ·  Bronce {RaceController.FormatTime(m.bronze)}";
+                startMessage = (layout.rally ? $"Rally sobre {SurfaceGrip.Name(layout.surface)} · contra el crono\n" : "") + $"Oro {RaceController.FormatTime(m.gold)}  ·  Plata {RaceController.FormatTime(m.silver)}  ·  Bronce {RaceController.FormatTime(m.bronze)}";
             }
 
             // Choques entre coches y comisario de pista.
@@ -302,7 +309,7 @@ namespace RailRush.Core
                 if (marshal != null) marshal.Watch(sc);
             }
 
-            ProgressTracker.Attach(Race, Race.TimeTrial, difficulty);
+            ProgressTracker.Attach(Race, Race.TimeTrial, difficulty, layout.rally);
             sessionObjects.Add(RaceHud.Build(Race, Rig, Area).gameObject);
             if (Board != null) Board.SetRace(Race);
             Race.StartRace();

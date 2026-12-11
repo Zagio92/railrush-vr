@@ -16,14 +16,18 @@ namespace RailRush.Progress
         int cleanStreak;
         int lastDeslots;
 
-        public static ProgressTracker Attach(RaceController race, bool timeTrial, AIDifficulty difficulty)
+        bool rally;
+
+        public static ProgressTracker Attach(RaceController race, bool timeTrial, AIDifficulty difficulty, bool rally = false)
         {
             var t = race.gameObject.AddComponent<ProgressTracker>();
             t.race = race;
             t.timeTrial = timeTrial;
             t.difficulty = difficulty;
+            t.rally = rally;
             race.LapCompleted += t.OnLap;
             race.RaceFinished += t.OnFinished;
+            race.MedalWon += t.OnMedal;
             return t;
         }
 
@@ -32,6 +36,15 @@ namespace RailRush.Progress
             if (race == null) return;
             race.LapCompleted -= OnLap;
             race.RaceFinished -= OnFinished;
+            race.MedalWon -= OnMedal;
+        }
+
+        /// <summary>Rally: las medallas contra el crono cumplen sus retos (las medallas no dan monedas por sí solas).</summary>
+        void OnMedal(Medal m)
+        {
+            if (!rally) return;
+            if (m >= Medal.Plata) Complete(Challenge.RallyPlata);
+            if (m >= Medal.Oro) Complete(Challenge.RallyOro);
         }
 
         void OnLap(Racer r)

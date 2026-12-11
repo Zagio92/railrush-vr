@@ -67,6 +67,10 @@ namespace RailRush.Progress
         GanarEnDificil = 1,
         /// <summary>Contra la IA: gana sin salirte ni una vez (al menos 5 vueltas).</summary>
         GanarSinSalirse = 2,
+        /// <summary>Rally: medalla de plata (o mejor) contra el crono.</summary>
+        RallyPlata = 3,
+        /// <summary>Rally: medalla de oro contra el crono.</summary>
+        RallyOro = 4,
     }
 
     /// <summary>
@@ -79,6 +83,10 @@ namespace RailRush.Progress
         public const int MaxLevel = 3;
         public static readonly Upgrade[] Upgrades = { Upgrade.Motor, Upgrade.Agarre, Upgrade.Peso };
         public static readonly Challenge[] Challenges = { Challenge.CincoLimpias, Challenge.GanarEnDificil, Challenge.GanarSinSalirse };
+        /// <summary>Retos de los rallies (solo contra el crono).</summary>
+        public static readonly Challenge[] RallyChallenges = { Challenge.CincoLimpias, Challenge.RallyPlata, Challenge.RallyOro };
+
+        public static Challenge[] ChallengesFor(Track.TrackChoice c) => Track.TrackLibrary.IsRally(c) ? RallyChallenges : Challenges;
 
         /// <summary>Se ha ganado o gastado dinero (para refrescar el menú).</summary>
         public static event Action Changed;
@@ -167,6 +175,8 @@ namespace RailRush.Progress
         {
             Challenge.GanarEnDificil => 200,
             Challenge.GanarSinSalirse => 150,
+            Challenge.RallyPlata => 150,
+            Challenge.RallyOro => 250,
             _ => 100,
         };
 
@@ -174,6 +184,8 @@ namespace RailRush.Progress
         {
             Challenge.GanarEnDificil => "Gana una carrera contra la IA en Difícil o Experto",
             Challenge.GanarSinSalirse => "Gana contra la IA sin salirte (5 vueltas o más)",
+            Challenge.RallyPlata => "Rally: medalla de plata contra el crono",
+            Challenge.RallyOro => "Rally: medalla de oro contra el crono",
             _ => "Contrarreloj: 5 vueltas seguidas sin salirte",
         };
 

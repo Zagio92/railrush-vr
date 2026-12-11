@@ -13,6 +13,9 @@ namespace RailRush.Track
         [InspectorName("Circuito del Valle (4 carriles)")] Valle4 = 2,
         [InspectorName("Circuito del Pinar")] Pinar = 3,
         [InspectorName("Circuito del Rizo (pruebas)")] Rizo = 4,
+        [InspectorName("Rally de la Sierra (asfalto)")] RallyAsfalto = 5,
+        [InspectorName("Rally de la Sierra (tierra)")] RallyTierra = 6,
+        [InspectorName("Rally de la Sierra (nieve)")] RallyNieve = 7,
     }
 
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
@@ -278,8 +281,63 @@ namespace RailRush.Track
             return t;
         }
 
+        /// <summary>
+        /// "Rally de la Sierra": tramo de montaña de diorama (unos 2,3 × 3,7 m, 12,9 m por vuelta), inspirado en la
+        /// maqueta de rally que pasó Sergio. Sube por unas eses hasta la cresta, cruza por un puente de 12,5 cm sobre
+        /// la recta de salida y baja por la horquilla de la Umbría. En las cuatro curvas grandes los carriles se
+        /// separan (laneSplit): el de dentro es más corto pero más cerrado, el de fuera más largo y más rápido.
+        /// Antes de cada una hay un cambio de carril para elegir trazada. Se corre contra el crono.
+        /// Tres versiones con el mismo trazado: asfalto, tierra (Colacao) y nieve (harina).
+        /// </summary>
+        public static TrackLayout RallyDeLaSierra(TrackSurface surface)
+        {
+            var t = ScriptableObject.CreateInstance<TrackLayout>();
+            string suf = surface == TrackSurface.Tierra ? "tierra" : surface == TrackSurface.Nieve ? "nieve" : "asfalto";
+            t.name = "RallyDeLaSierra_" + suf;
+            t.trackId = "rally-sierra-" + suf + "-v1";
+            t.displayName = "Rally de la Sierra (" + suf + ")";
+            t.surface = surface;
+            t.rally = true;
+
+            var p = t.pieces;
+            p.Add(TrackPiece.Straight(0.45f, "Recta de meta"));
+            p.Add(TrackPiece.LaneChange(0.35f, "Cambio de carril"));
+            p.Add(TrackPiece.Straight(0.25f, "Recta de meta"));
+            // Horquilla de la Ermita: los carriles se abren (dentro corto y cerrado, fuera largo y rápido).
+            p.Add(TrackPiece.Arc(0.40f, 90f, "Horquilla de la Ermita").WithSplit(0.10f));
+            p.Add(TrackPiece.Arc(0.40f, 90f, "Horquilla de la Ermita"));
+            // Subida por las eses del Pinar.
+            p.Add(TrackPiece.Straight(0.35f, "Subida", 0.025f));
+            p.Add(TrackPiece.Arc(0.32f, -70f, "Eses del Pinar", rise: 0.025f));
+            p.Add(TrackPiece.Arc(0.32f, 70f, "Eses del Pinar", rise: 0.025f));
+            p.Add(TrackPiece.Arc(0.32f, -70f, "Eses del Pinar", rise: 0.025f));
+            p.Add(TrackPiece.Straight(0.30f, "Subida", 0.025f));
+            p.Add(TrackPiece.LaneChange(0.35f, "Cambio de carril"));
+            // Horquilla del Mirador, en lo alto.
+            p.Add(TrackPiece.Arc(0.30f, 90f, "Horquilla del Mirador").WithSplit(0.12f));
+            p.Add(TrackPiece.Arc(0.30f, 90f, "Horquilla del Mirador"));
+            p.Add(TrackPiece.Straight(0.30f, "La cresta"));
+            p.Add(TrackPiece.Arc(0.50f, -45f, "La cresta"));
+            p.Add(TrackPiece.Arc(0.50f, 45f, "Puente del Barranco"));
+            p.Add(TrackPiece.LaneChange(0.40f, "Puente del Barranco"));
+            // Bajada por la horquilla de la Umbría.
+            p.Add(TrackPiece.Arc(0.35f, -90f, "Horquilla de la Umbría", rise: -0.03f).WithSplit(0.10f));
+            p.Add(TrackPiece.Arc(0.35f, -90f, "Horquilla de la Umbría", rise: -0.03f));
+            p.Add(TrackPiece.Straight(0.30f, "Bajada", -0.03f));
+            p.Add(TrackPiece.Arc(0.40f, 60f, "Bajada", rise: -0.015f));
+            p.Add(TrackPiece.Arc(0.40f, -60f, "Bajada", rise: -0.01f));
+            p.Add(TrackPiece.LaneChange(0.30f, "Cambio de carril").WithRise(-0.01f));
+            // Curvón del Valle y recta de meta (pasa bajo el puente). Ángulos y recta calculados para cerrar.
+            p.Add(TrackPiece.Arc(0.40f, -159.846168f, "Curvón del Valle").WithSplit(0.08f));
+            p.Add(TrackPiece.Straight(1.970571f, "Recta de meta"));
+            p.Add(TrackPiece.Arc(0.40f, 49.846168f, "Recta de meta"));
+            return t;
+        }
+
+        public static bool IsRally(TrackChoice c) => c == TrackChoice.RallyAsfalto || c == TrackChoice.RallyTierra || c == TrackChoice.RallyNieve;
+
         /// <summary>Circuitos que se pueden elegir en el menú, en orden (de más corto y fácil a más largo).</summary>
-        public static readonly TrackChoice[] All = { TrackChoice.Pinar, TrackChoice.Sur, TrackChoice.Valle, TrackChoice.Valle4, TrackChoice.Rizo };
+        public static readonly TrackChoice[] All = { TrackChoice.Pinar, TrackChoice.Sur, TrackChoice.Valle, TrackChoice.Valle4, TrackChoice.RallyAsfalto, TrackChoice.RallyTierra, TrackChoice.RallyNieve, TrackChoice.Rizo };
 
         public static TrackLayout Get(TrackChoice c) => c switch
         {
@@ -287,6 +345,9 @@ namespace RailRush.Track
             TrackChoice.Valle4 => CircuitoDelValle(4),
             TrackChoice.Pinar => CircuitoDelPinar(),
             TrackChoice.Rizo => CircuitoDelRizo(),
+            TrackChoice.RallyAsfalto => RallyDeLaSierra(TrackSurface.Asfalto),
+            TrackChoice.RallyTierra => RallyDeLaSierra(TrackSurface.Tierra),
+            TrackChoice.RallyNieve => RallyDeLaSierra(TrackSurface.Nieve),
             _ => CircuitoDelSur(),
         };
 
@@ -311,6 +372,9 @@ namespace RailRush.Track
             TrackChoice.Valle4 => "Valle (4 carriles)",
             TrackChoice.Pinar => "Del Pinar",
             TrackChoice.Rizo => "Rizo (pruebas)",
+            TrackChoice.RallyAsfalto => "Rally Sierra (asfalto)",
+            TrackChoice.RallyTierra => "Rally Sierra (tierra)",
+            TrackChoice.RallyNieve => "Rally Sierra (nieve)",
             _ => "Del Sur",
         };
 }
