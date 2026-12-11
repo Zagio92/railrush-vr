@@ -29,8 +29,13 @@ namespace RailRush.Track
                 if (!ctx.GrassAllowed(p)) continue;
                 if (allowed != null && !allowed(p)) continue;
                 float y = ground != null ? ground(p) - 0.0015f : 0f;
-                int model = ctx.Rng.NextDouble() < 0.12 ? 1 : 0; // alguna espiga entre las matas
-                float h = model == 1 ? ctx.Range(0.016f, 0.026f) : ctx.Range(0.009f, 0.018f);
+                // Mezcla: matas de bermuda con textura y de hojas rectas, alguna espiga y algún tallo alto.
+                double r = ctx.Rng.NextDouble();
+                int model = r < 0.45 ? GrassField.Bermuda : r < 0.85 ? GrassField.Straight : r < 0.94 ? GrassField.Spike : GrassField.BermudaStems;
+                float h = model == GrassField.Spike ? ctx.Range(0.016f, 0.026f)
+                        : model == GrassField.BermudaStems ? ctx.Range(0.018f, 0.03f)
+                        : model == GrassField.Bermuda ? ctx.Range(0.010f, 0.02f)
+                        : ctx.Range(0.009f, 0.018f);
                 int tone = Mathf.Clamp((int)(Mathf.PerlinNoise(oz + p.x * 7f, ox + p.y * 7f) * 3.2f + ctx.Range(-0.4f, 0.4f)), 0, 2);
                 field.Add(new Vector3(p.x, y, p.y), h, ctx.Range(0f, 360f), model, tone);
             }

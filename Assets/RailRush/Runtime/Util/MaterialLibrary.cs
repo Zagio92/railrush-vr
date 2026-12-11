@@ -190,7 +190,7 @@ namespace RailRush.Util
             m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
         }
 
-        static void SetColor(Material m, Color c)
+        public static void SetColor(Material m, Color c)
         {
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
             if (m.HasProperty("_Color")) m.SetColor("_Color", c);

@@ -3,7 +3,7 @@ using UnityEditor;
 namespace RailRush.EditorTools
 {
     /// <summary>
-    /// Texturas de coches y dron importados: los mapas de normales (*_normal.png) se importan como Normal Map;
+    /// Texturas de coches, dron y matas de hierba importados: los mapas de normales (*_normal.png) se importan como Normal Map;
     /// el resto, con anisotropía para que se vean nítidos de cerca y en ángulo (en VR se miran desde muy cerca).
     /// </summary>
     public class CarTextureImport : AssetPostprocessor
@@ -11,6 +11,18 @@ namespace RailRush.EditorTools
         void OnPreprocessTexture()
         {
             string path = assetPath.Replace('\\', '/');
+            if (path.Contains("/Resources/RailRush/Grass/"))
+            {
+                // Hojas de bermuda recortadas por alfa: los mipmaps conservan la cobertura (si no, de lejos se "pelan").
+                var gi = (TextureImporter)assetImporter;
+                gi.mipmapEnabled = true;
+                gi.alphaIsTransparency = true;
+                gi.mipMapsPreserveCoverage = true;
+                gi.alphaTestReferenceValue = 0.5f;
+                gi.wrapMode = UnityEngine.TextureWrapMode.Clamp;
+                gi.anisoLevel = 2;
+                return;
+            }
             if (!path.Contains("/Resources/RailRush/Cars/") && !path.Contains("/Resources/RailRush/Drone/")) return;
             var ti = (TextureImporter)assetImporter;
             ti.mipmapEnabled = true;
