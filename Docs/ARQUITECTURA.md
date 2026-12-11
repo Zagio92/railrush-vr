@@ -93,6 +93,14 @@ Tools/
   - El polvo bajo las ruedas traseras cambia el agarre y frena (`SlotCar.SurfaceGripScale`, `SurfaceDrag`). Al derrapar se levanta una nube de partículas.
 - **Diorama** (`Track/TrackSceneryRally.cs`): terreno con terraplenes y desmontes que nunca tapa la pista, con colisión. Lleva rocas, bosque, balas de paja, cinta de balizamiento, arco de salida, cantos con capas de tierra y marco. Cada superficie tiene su paleta, y en nieve hay nieve en las cunetas, las rocas y los árboles.
 
+## Caja de conexiones y mando con cable
+
+Nada de paneles flotantes (pedido de Sergio). `UI/ConnectionBox` es la caja de un circuito real, enganchada al
+borde de la mesa delante del jugador y a su derecha (se mueve con él al cambiar de lado). Lleva dos tomas y una
+pantalla inclinada donde `RaceHud` pinta avisos, gatillo y agarre. `Player/SlotHandset` pone un mando de slot
+(empuñadura con gatillo de émbolo que se hunde al acelerar) en la mano que acelera, con un cable de 1,8 m que
+cuelga hasta la toma y nunca baja del suelo; sin mando seguido, queda colgado del gancho de la caja.
+
 ## Peso de los coches
 
 Todos los coches comparten chasis (motor, ruedas, imán y guía: `CarSpec.ChassisGrams` = 55 g); cambia la

@@ -315,7 +315,10 @@ namespace RailRush.Track
                 bool deck = loop || smp.position.y - TrackPath.SurfaceHeight > 0.03f;
                 float hw = path.HalfWidth(smp);
                 Vector3 l = smp.position - smp.right * hw, r = smp.position + smp.right * hw;
-                Vector3 Bottom(Vector3 top) => deck ? top - smp.up * BridgeDeck : new Vector3(top.x, 0f, top.z);
+                // En el rizo, la colisión es más gruesa que el tablero visible: un coche que se cae desde arriba
+                // va rápido y no debe colarse a través de una lámina de 12 mm.
+                float thick = loop ? LoopColliderDeck : BridgeDeck;
+                Vector3 Bottom(Vector3 top) => deck ? top - smp.up * thick : new Vector3(top.x, 0f, top.z);
                 verts.Add(l); verts.Add(r); verts.Add(Bottom(r)); verts.Add(Bottom(l));
             }
             for (int i = 0; i + 1 < idx.Count; i++)
@@ -341,6 +344,8 @@ namespace RailRush.Track
 
         /// <summary>Grosor del tablero en los tramos elevados (m).</summary>
         public const float BridgeDeck = 0.012f;
+        /// <summary>Grosor de la colisión del tablero en los rizos (más que el visible, para que nada lo atraviese).</summary>
+        public const float LoopColliderDeck = 0.03f;
 
         /// <summary>
         /// Pilares bajo los tramos elevados: parejas a los dos lados cada ~22 cm, sin ponerlos encima

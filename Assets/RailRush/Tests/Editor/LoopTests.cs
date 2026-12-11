@@ -22,7 +22,7 @@ namespace RailRush.Tests
             var p = new TrackPath(TrackLibrary.CircuitoDelRizo());
             Assert.Less(p.ClosureError, 0.002f, "Hueco de cierre (metros)");
             Assert.Less(Mathf.Abs(Mathf.DeltaAngle(0f, p.ClosureHeadingDeg)), 0.1f, "Ángulo de cierre (grados)");
-            Assert.That(p.Length, Is.EqualTo(6.54f).Within(0.05f));
+            Assert.That(p.Length, Is.EqualTo(6.63f).Within(0.05f));
             Assert.Less(Mathf.Max(p.LocalBounds.size.x, p.LocalBounds.size.z), 2.8f);
             Assert.Less(Mathf.Min(p.LocalBounds.size.x, p.LocalBounds.size.z), 1.2f);
         }
@@ -42,7 +42,7 @@ namespace RailRush.Tests
             Assert.Greater(Vector3.Dot(exit.forward, entry.forward), 0.99f, "Sale en la misma dirección");
             float lateral = Vector3.Dot(exit.position - entry.position, entry.right);
             Assert.That(lateral, Is.EqualTo(span.piece.shift).Within(0.01f), "Sale desplazado de lado");
-            Assert.Greater(span.piece.shift, p.Layout.trackWidth, "El desplazamiento deja paso a la pista de entrada");
+            Assert.Greater(span.piece.shift, p.Layout.trackWidth + 0.07f, "El desplazamiento deja paso a la pista de entrada, con hueco para un coche que derrapa o se cae");
             Assert.Greater(top.verticalCurvature, 0f);
 
             // El marco (derecha, arriba, delante) se mantiene ortonormal en todo el rizo.
