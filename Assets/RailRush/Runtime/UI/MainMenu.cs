@@ -293,7 +293,8 @@ namespace RailRush.UI
             carName.text = CarCatalog.Name(SelectedCar);
             var weighed = new CarSpec();
             CarCatalog.Apply(weighed, SelectedCar);
-            carDesc.text = CarCatalog.Description(SelectedCar) + "\n" + CarCatalog.WeightLine(weighed);
+            carDesc.text = CarCatalog.Description(SelectedCar) + "\n" + CarCatalog.CategoryName(CarCatalog.Category(SelectedCar))
+                           + " · " + CarCatalog.WeightLine(weighed);
             var tires = Tires.Chosen(SelectedCar);
             var surface = TrackLibrary.Surface(track);
             var best = Tires.Best(surface);

@@ -167,7 +167,10 @@ namespace RailRush.Race
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = m.mesh;
             var mats = new Material[m.materialNames.Length];
-            for (int i = 0; i < mats.Length; i++) mats[i] = MaterialFor(m.materialNames[i]);
+            for (int i = 0; i < mats.Length; i++)
+                mats[i] = m.materialNames[i] == "texture"
+                    ? CarModelLibrary.TexturedMaterial(m.data.texture, null, null, "RailRush/Drone/") ?? MaterialFor("white")
+                    : MaterialFor(m.materialNames[i]);
             go.AddComponent<MeshRenderer>().sharedMaterials = mats;
         }
 
@@ -348,7 +351,7 @@ namespace RailRush.Race
             float targetSpin = flying ? (target != null && target.IsCarried ? 32f : 26f) : 0f;
             rotorSpeed = Mathf.MoveTowards(rotorSpeed, targetSpin, (flying ? 60f : 18f) * dt);
             for (int i = 0; i < rotors.Count; i++)
-                rotors[i].Rotate(0f, (i == 1 ? -1f : 1f) * rotorSpeed * 360f * dt, 0f, Space.Self);
+                rotors[i].Rotate(0f, (i == 1 || i == 2 ? -1f : 1f) * rotorSpeed * 360f * dt, 0f, Space.Self);
             var eye = target != null ? EyeBusy : EyeIdle;
             if (target != null) eye *= 0.75f + 0.25f * Mathf.Sin(Time.time * 12f); // parpadeo en servicio
             if (eyeMat.HasProperty("_BaseColor")) eyeMat.SetColor("_BaseColor", eye);

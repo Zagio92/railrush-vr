@@ -41,5 +41,19 @@ namespace RailRush.Tests
             Assert.IsNotNull(Resources.Load<Texture2D>("RailRush/Cars/" + body.data.metallicMap), "Mapa de metal");
             Assert.That(body.data.guideZ, Is.GreaterThan(0f), "La guía va por delante del eje delantero");
         }
+
+        [Test]
+        public void Filigrana_TexturaConMetalNormalesYLuces()
+        {
+            var body = CarModelLibrary.Load("filigrana_body");
+            Assert.IsNotNull(body);
+            Assert.AreEqual(4, body.data.wheels.Length);
+            Assert.Contains("lightFront", body.materialNames);
+            Assert.Contains("lightRear", body.materialNames);
+            Assert.IsNotNull(Resources.Load<Texture2D>("RailRush/Cars/" + body.data.normalMap), "Mapa de normales");
+            Assert.IsNotNull(CarModelLibrary.TexturedMaterial(body.data.texture, body.data.metallicMap, body.data.normalMap));
+            Assert.Less(body.mesh.triangles.Length / 3, 60000, "Polígonos razonables para Quest");
+            Assert.AreEqual(CarCategory.GT, CarCatalog.Category(CarModelChoice.Filigrana));
+        }
     }
 }

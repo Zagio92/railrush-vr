@@ -43,6 +43,13 @@ namespace RailRush.Cars
             /// para que el cromo brille y la goma no.
             /// </summary>
             public string metallicMap;
+            /// <summary>Opcional: mapa de normales (PNG importado como Normal Map, ver Editor/CarTextureImport).</summary>
+            public string normalMap;
+            /// <summary>
+            /// Opcional: mapa de emisión de faros y pilotos (los píxeles que brillan, con su color). Si lo hay, las
+            /// submallas lightFront / lightRear se pintan con la textura y se encienden con la emisión.
+            /// </summary>
+            public string emissionMap;
             /// <summary>Las ruedas ya vienen orientadas (modelos importados): no se giran las del lado izquierdo.</summary>
             public bool wheelsOriented;
             public WheelData[] wheels;
@@ -65,15 +72,20 @@ namespace RailRush.Cars
 
         /// <summary>Material con la textura de un modelo importado (Resources/RailRush/Cars/&lt;nombre&gt;.png).</summary>
         /// <param name="metallicMap">Mapa opcional de metal (R) y suavidad (A) en la misma carpeta.</param>
-        public static Material TexturedMaterial(string texture, string metallicMap = null)
+        /// <param name="normalMap">Mapa opcional de normales en la misma carpeta.</param>
+        /// <param name="folder">Carpeta dentro de Resources (por defecto la de los coches).</param>
+        public static Material TexturedMaterial(string texture, string metallicMap = null, string normalMap = null, string folder = Folder)
         {
             if (string.IsNullOrEmpty(texture)) return null;
-            string key = texture + "|" + metallicMap;
+            string key = folder + texture + "|" + metallicMap + "|" + normalMap;
             if (textured.TryGetValue(key, out var mat) && mat != null) return mat;
-            var tex = Resources.Load<Texture2D>(Folder + texture);
+            var tex = Resources.Load<Texture2D>(folder + texture);
             if (tex == null) return null;
-            mat = RailRush.Util.MaterialLibrary.LitTextured(tex, 0.45f);
-            var metal = string.IsNullOrEmpty(metallicMap) ? null : Resources.Load<Texture2D>(Folder + metallicMap);
+            var normal = string.IsNullOrEmpty(normalMap) ? null : Resources.Load<Texture2D>(folder + normalMap);
+            mat = normal != null
+                ? RailRush.Util.MaterialLibrary.LitTexturedBump(tex, normal, 0.45f)
+                : RailRush.Util.MaterialLibrary.LitTextured(tex, 0.45f);
+            var metal = string.IsNullOrEmpty(metallicMap) ? null : Resources.Load<Texture2D>(folder + metallicMap);
             if (metal != null && mat.HasProperty("_MetallicGlossMap"))
             {
                 // URP Lit: metálico = R del mapa, suavidad = A del mapa × _Smoothness.
@@ -84,6 +96,29 @@ namespace RailRush.Cars
                 if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 1f);
             }
             textured[key] = mat;
+            return mat;
+        }
+
+        static readonly Dictionary<string, Material> glowing = new Dictionary<string, Material>();
+
+        /// <summary>
+        /// Material de faros o pilotos encendidos para un modelo con mapa de emisión: la textura del coche con la
+        /// emisión multiplicada por <paramref name="tint"/> (null si el modelo no tiene mapa de emisión).
+        /// </summary>
+        public static Material GlowMaterial(ModelData data, Color tint)
+        {
+            if (data == null || string.IsNullOrEmpty(data.emissionMap)) return null;
+            string key = data.texture + "|" + data.emissionMap + "|" + tint.ToString("F2");
+            if (glowing.TryGetValue(key, out var mat) && mat != null) return mat;
+            var baseMat = TexturedMaterial(data.texture, data.metallicMap, data.normalMap);
+            var map = Resources.Load<Texture2D>(Folder + data.emissionMap);
+            if (baseMat == null || map == null) return null;
+            mat = new Material(baseMat) { name = "RR_" + data.emissionMap };
+            mat.EnableKeyword("_EMISSION");
+            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            if (mat.HasProperty("_EmissionMap")) mat.SetTexture("_EmissionMap", map);
+            if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", tint);
+            glowing[key] = mat;
             return mat;
         }
 

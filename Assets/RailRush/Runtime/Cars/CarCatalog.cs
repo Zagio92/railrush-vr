@@ -10,6 +10,17 @@ namespace RailRush.Cars
         [InspectorName("Bestia V8")] BestiaV8 = 2,
         [InspectorName("Saeta 57")] Saeta = 3,
         [InspectorName("Chispa")] Chispa = 4,
+        [InspectorName("Filigrana")] Filigrana = 5,
+    }
+
+    /// <summary>Categoría del coche (pensada para campeonatos por categoría más adelante).</summary>
+    public enum CarCategory
+    {
+        Stock = 0,
+        Clasico = 1,
+        GT = 2,
+        Kart = 3,
+        Rally = 4,
     }
 
     /// <summary>
@@ -20,7 +31,7 @@ namespace RailRush.Cars
     public static class CarCatalog
     {
         /// <summary>Orden en el que aparecen en el menú.</summary>
-        public static readonly CarModelChoice[] All = { CarModelChoice.BestiaV8, CarModelChoice.Saeta, CarModelChoice.Chispa };
+        public static readonly CarModelChoice[] All = { CarModelChoice.BestiaV8, CarModelChoice.Saeta, CarModelChoice.Chispa, CarModelChoice.Filigrana };
 
         /// <summary>Devuelve un coche válido (un valor guardado de un coche retirado pasa al indicado).</summary>
         public static CarModelChoice Valid(CarModelChoice c, CarModelChoice fallback) =>
@@ -30,7 +41,25 @@ namespace RailRush.Cars
         {
             CarModelChoice.Saeta => "Saeta 57",
             CarModelChoice.Chispa => "Chispa",
+            CarModelChoice.Filigrana => "Filigrana GT",
             _ => "Bestia V8",
+        };
+
+        public static CarCategory Category(CarModelChoice c) => c switch
+        {
+            CarModelChoice.Saeta => CarCategory.Clasico,
+            CarModelChoice.Chispa => CarCategory.Kart,
+            CarModelChoice.Filigrana => CarCategory.GT,
+            _ => CarCategory.Stock,
+        };
+
+        public static string CategoryName(CarCategory c) => c switch
+        {
+            CarCategory.Clasico => "Clásico",
+            CarCategory.GT => "GT",
+            CarCategory.Kart => "Kart",
+            CarCategory.Rally => "Rally",
+            _ => "Stock",
         };
 
         /// <summary>Peso de la carrocería de cada coche (g). El chasis es común: 55 g.</summary>
@@ -38,6 +67,7 @@ namespace RailRush.Cars
         {
             CarModelChoice.Saeta => 22f,  // carrocería fina de competición
             CarModelChoice.Chispa => 26f, // kart: poca carrocería, pero motor y escapes a la vista
+            CarModelChoice.Filigrana => 30f, // GT de carrocería ancha con alerón y paragolpes gruesos
             _ => 33f,                     // muscle car de colección, carrocería gruesa
         };
 
@@ -48,6 +78,7 @@ namespace RailRush.Cars
         public static string Description(CarModelChoice c) => c switch
         {
             CarModelChoice.Saeta => "Barchetta de carreras de los 50 con alerón.\nBlanca con franjas azules. Carrocería de competición:\nligera, acelera y frena fuerte, pero colea rápido.",
+            CarModelChoice.Filigrana => "GT de carrocería ancha, granate con filigranas doradas.\nAlerón trasero y aletas anchas: estable en curva,\npero pesa más que un coche de competición.",
             CarModelChoice.Chispa => "Kart hot rod con el motor al aire y escapes cromados.\nCorto y ágil, con ruedas traseras gordas.\nPeso medio: el más equilibrado.",
             _ => "Muscle car con compresor sobre el capó.\nCarrocería gruesa de colección: pesada, tarda en\narrancar, pero derrapa suave y avisa antes de salirse.",
         };
@@ -88,6 +119,15 @@ namespace RailRush.Cars
                     spec.bodyGrams = BodyGrams(CarModelChoice.Chispa);
                     spec.model = "kart";
                     spec.size = new Vector3(0.060f, 0.036f, 0.094f);
+                    spec.scale = 1f;
+                    break;
+                case CarModelChoice.Filigrana:
+                    // "Car" de Sloyd (CC BY 4.0, ver CREDITOS.md) importado con Tools/car_model/import_glb_textured.py
+                    // (60 mm de ancho, 120 mm de largo; textura con mapas de metal y de normales).
+                    spec.displayName = "Filigrana GT";
+                    spec.bodyGrams = BodyGrams(CarModelChoice.Filigrana);
+                    spec.model = "filigrana";
+                    spec.size = new Vector3(0.060f, 0.043f, 0.120f);
                     spec.scale = 1f;
                     break;
                 default:

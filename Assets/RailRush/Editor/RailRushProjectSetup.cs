@@ -141,6 +141,17 @@ namespace RailRush.EditorTools
                 metalMat.EnableKeyword("_METALLICSPECGLOSSMAP");
                 EditorUtility.SetDirty(metalMat);
             }
+            // Coches con textura completa (Filigrana GT): normales + metal, y la misma con emisión (faros encendidos).
+            foreach (var (file, glow) in new[] { ("RR_LitCar", false), ("RR_LitCarGlow", true) })
+            {
+                CreateMaterialIfMissing(ResourcesFolder + "/" + file + ".mat", "Universal Render Pipeline/Lit");
+                var carMat = AssetDatabase.LoadAssetAtPath<Material>(ResourcesFolder + "/" + file + ".mat");
+                if (carMat == null) continue;
+                carMat.EnableKeyword("_NORMALMAP");
+                carMat.EnableKeyword("_METALLICSPECGLOSSMAP");
+                if (glow) carMat.EnableKeyword("_EMISSION");
+                EditorUtility.SetDirty(carMat);
+            }
             // Variante transparente para el coche fantasma de la contrarreloj.
             CreateMaterialIfMissing(ResourcesFolder + "/RR_Ghost.mat", "Universal Render Pipeline/Lit");
             var ghost = AssetDatabase.LoadAssetAtPath<Material>(ResourcesFolder + "/RR_Ghost.mat");

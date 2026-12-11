@@ -66,8 +66,8 @@ namespace RailRush.Cars
             go.AddComponent<MeshFilter>().sharedMesh = model.mesh;
             var mats = new Material[model.materialNames.Length];
             for (int i = 0; i < mats.Length; i++)
-                mats[i] = model.materialNames[i] == "texture" && CarModelLibrary.TexturedMaterial(model.data.texture, model.data.metallicMap) != null
-                    ? CarModelLibrary.TexturedMaterial(model.data.texture, model.data.metallicMap)
+                mats[i] = model.materialNames[i] == "texture" && CarModelLibrary.TexturedMaterial(model.data.texture, model.data.metallicMap, model.data.normalMap) != null
+                    ? CarModelLibrary.TexturedMaterial(model.data.texture, model.data.metallicMap, model.data.normalMap)
                     : MaterialFor(model.materialNames[i], spec);
             go.AddComponent<MeshRenderer>().sharedMaterials = mats;
             return go;
@@ -112,7 +112,7 @@ namespace RailRush.Cars
 
             // Si el modelo trae sus propios faros y pilotos (submallas lightFront / lightRear), se usan ésos;
             // si no, se añaden unos pegados al morro y a la cola.
-            if (!UseModelLights(bodyShell.GetComponent<MeshRenderer>(), body.materialNames))
+            if (!UseModelLights(bodyShell.GetComponent<MeshRenderer>(), body.materialNames, body.data))
                 BuildLights(bodyShell, body.mesh.bounds, k);
 
             float top = body.mesh.bounds.max.y;
@@ -216,7 +216,7 @@ namespace RailRush.Cars
         MeshRenderer modelLightRenderer;
         int[] modelHeadSlots = new int[0], modelTailSlots = new int[0];
 
-        bool UseModelLights(MeshRenderer r, string[] names)
+        bool UseModelLights(MeshRenderer r, string[] names, CarModelLibrary.ModelData data = null)
         {
             var head = new System.Collections.Generic.List<int>();
             var tail = new System.Collections.Generic.List<int>();
@@ -227,6 +227,17 @@ namespace RailRush.Cars
             }
             if (head.Count == 0 || tail.Count == 0) return false;
             EnsureLightMaterials();
+            // Modelos con mapa de emisión (Filigrana GT): los faros son parte de la textura y brillan con ella.
+            var baseMat = data != null && !string.IsNullOrEmpty(data.emissionMap)
+                ? CarModelLibrary.TexturedMaterial(data.texture, data.metallicMap, data.normalMap) : null;
+            var hOn = CarModelLibrary.GlowMaterial(data, new Color(1.6f, 1.5f, 1.3f));
+            var tOn = CarModelLibrary.GlowMaterial(data, new Color(1.1f, 1.1f, 1.1f));
+            var tBrake = CarModelLibrary.GlowMaterial(data, new Color(2.6f, 2.4f, 2.4f));
+            if (baseMat != null && hOn != null && tOn != null && tBrake != null)
+            {
+                headOn = hOn; headOff = baseMat;
+                tailOn = tOn; tailBrake = tBrake; tailOff = baseMat;
+            }
             modelLightRenderer = r;
             modelHeadSlots = head.ToArray();
             modelTailSlots = tail.ToArray();

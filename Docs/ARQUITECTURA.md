@@ -42,8 +42,8 @@ Assets/RailRush/
 └── Resources/RailRush/         portada, materiales base y modelos de coche
 
 Tools/
-├── drone_model/                import_obj_drone.py importa el dron del comisario (.obj de Rhino)
-├── car_model/                  import_glb.py importa un .glb con atlas; import_glb_scene.py importa un .glb de muchas piezas (reduce polígonos, separa ruedas y luces)
+├── drone_model/                import_glb_drone.py importa el dron del comisario (.glb de Sloyd, 4 hélices)
+├── car_model/                  import_glb.py importa un .glb con atlas; import_glb_scene.py importa un .glb de muchas piezas (reduce polígonos, separa ruedas y luces); import_glb_textured.py reduce un .glb denso de una pieza conservando la textura (Filigrana GT)
 ├── track_trace/trace_track.py  calca un circuito desde una imagen del trazado y escribe las piezas
 └── track_trace/trace_lanes.py  calca un circuito de carriles de colores en perspectiva (quita la perspectiva, puente)
 ```

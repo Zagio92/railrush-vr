@@ -9,11 +9,13 @@ namespace RailRush.Tests
     public class MarshalTests
     {
         [Test]
-        public void Dron_ModeloConTresRotores()
+        public void Dron_ModeloConCuatroRotores()
         {
             var body = CarModelLibrary.Load("drone_body", "RailRush/Drone/");
             Assert.IsNotNull(body, "Falta Resources/RailRush/Drone/drone_body.json");
-            Assert.AreEqual(3, body.data.wheels.Length, "Tres rotores");
+            Assert.AreEqual(4, body.data.wheels.Length, "Cuatro rotores");
+            Assert.Contains("eye", body.materialNames, "Barra de luces que cambia de color");
+            Assert.IsNotNull(CarModelLibrary.TexturedMaterial(body.data.texture, null, null, "RailRush/Drone/"), "Textura del dron");
             foreach (var w in body.data.wheels)
                 Assert.IsNotNull(CarModelLibrary.Load(w.mesh, "RailRush/Drone/"), w.mesh);
             var size = body.mesh.bounds.size;

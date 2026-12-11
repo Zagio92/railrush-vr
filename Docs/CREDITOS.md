@@ -5,9 +5,10 @@ Todo lo demás (código, pista, ambientación, sonidos) está generado por el pr
 | Recurso | Archivos en el proyecto | Origen | Licencia |
 |---|---|---|---|
 | Coche "Bestia V8" (modelo 3D low-poly y su textura atlas) | `Assets/RailRush/Resources/RailRush/Cars/muscle_*` | Pixabay 3D models (https://pixabay.com/3d-models), aportado por Sergio. Archivo original: `ergoninane-fast-72.glb` | Pixabay Content License (https://pixabay.com/service/license/) |
-| Dron del comisario de pista (tricóptero esférico con rotores carenados; reducido de 107 000 a unos 24 000 triángulos, colores propios) | `Assets/RailRush/Resources/RailRush/Drone/drone_*` | Open3dModel, ficha "Commercial Quad Drone" (https://open3dmodel.com/es/3d-models/commercial-quad-drone_301789.html), aportado por Sergio (`DRON.obj`; también `DRON.3ds` y `dron VEN.3dm`) | **Uso personal o educativo.** Vale para el prototipo, pero **hay que sustituirlo antes de publicar o vender el juego** |
 | Coche "Saeta 57" (barchetta de los 50 con alerón, reducida de 117 000 a unos 60 000 triángulos con neumáticos de revolución, solo colores) | `Assets/RailRush/Resources/RailRush/Cars/roadster_*` | Pixabay 3D models (https://pixabay.com/3d-models), aportado por Sergio. Archivo original: `sputnikjfkennedy-car-4473.glb` | Pixabay Content License (https://pixabay.com/service/license/) |
 | Coche "Chispa" (kart hot rod: ruedas separadas para que giren, neumáticos oscurecidos, normales suavizadas, faros y pilotos añadidos, mapa de metal propio) | `Assets/RailRush/Resources/RailRush/Cars/kart_*` | Sloyd, "A Fun Racing Kart That Would Look Good In A Mario Kart Game" por **KerwinExtrude**, generado con Sloyd (https://www.sloyd.ai/free-3d-models/model/a-fun-racing-kart-that-would-look-good-in-a-mario-kart-game-rz48n), aportado por Sergio (`rz48n.glb`) | **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/): uso comercial permitido, **obliga a citar al autor** (ver abajo) |
+| Coche "Filigrana GT" (GT de carrocería ancha: reducido de 500 000 a unos 52 000 triángulos conservando la textura, ruedas separadas para que giren, faros y pilotos que se encienden, mapas de metal y de normales a 1024) | `Assets/RailRush/Resources/RailRush/Cars/filigrana_*` | Sloyd, "Car" por **Sloyd**, generado con Sloyd (https://www.sloyd.ai/free-3d-models/model/car-xe2y6ict), aportado por Sergio (`car1.glb`). Importado con `Tools/car_model/import_glb_textured.py` | **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/): uso comercial permitido, **obliga a citar al autor** (ver abajo) |
+| Dron del comisario de pista (cuadricóptero; rótulos de "policía" borrados, franja ámbar propia, barra de luces que cambia de color, 4 hélices separadas para que giren) | `Assets/RailRush/Resources/RailRush/Drone/drone_*` | Sloyd, "Me A Police Drone" por **VertexLarry**, generado con Sloyd (https://www.sloyd.ai/free-3d-models/model/me-a-police-drone-7io0rutd), aportado por Sergio (`drone.glb`). Importado con `Tools/drone_model/import_glb_drone.py` | **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/): uso comercial permitido, **obliga a citar al autor** (ver abajo) |
 | Pino "Large Dense Pine Tree" (de 82 000 triángulos a 3 niveles de detalle: unos 3 900, 960 y un impostor de 4; texturas reducidas, versión nevada propia) | `Assets/RailRush/Resources/RailRush/Trees/pine_*` | Pixabay 3D models, ficha "pine-tree-nature-large-dense-6099" (https://pixabay.com/3d-models/pine-tree-nature-large-dense-6099/), autor BlenderTimer (Daniel Roberts), aportado por Sergio. Importado con `Tools/tree_model/import_pine.py` | Pixabay Content License (https://pixabay.com/service/license/) |
 | Matas de hierba (hojas rectas y espiga; colores propios, espiga simplificada) | `Assets/RailRush/Resources/RailRush/Grass/grass*` | Pixabay 3D models, aportadas por Sergio (`grass1.glb`, `grass2.glb`). Importadas con `Tools/grass_model/import_grass.py` | Pixabay Content License (https://pixabay.com/service/license/) |
 
@@ -20,21 +21,27 @@ Resumen (comprobar siempre el texto vigente antes de publicar):
 
 ## Atribución obligatoria (CC BY 4.0)
 
-El "Chispa" es un modelo con licencia Creative Commons Atribución 4.0. Hay que mostrar este texto en los créditos del
-juego (pantalla de créditos o ficha de la tienda), y señalar que el modelo se ha modificado:
+El "Chispa", el "Filigrana GT" y el dron del comisario son modelos con licencia Creative Commons Atribución 4.0. Hay que
+mostrar estos textos en los créditos del juego (pantalla de créditos o ficha de la tienda), y señalar que los modelos se
+han modificado:
 
 > "A Fun Racing Kart That Would Look Good In A Mario Kart Game" by KerwinExtrude, generated with Sloyd, licensed under
 > CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modificado para RailRush VR (ruedas separadas, materiales,
 > faros y pilotos).
 
-En el juego se llama "Chispa" y no se usa el nombre de ninguna marca ni juego de terceros.
+> "Car" by Sloyd, generated with Sloyd, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+> Modificado para RailRush VR (menos polígonos, ruedas separadas, faros y pilotos, materiales).
+
+> "Me A Police Drone" by VertexLarry, generated with Sloyd, licensed under CC BY 4.0
+> (https://creativecommons.org/licenses/by/4.0/). Modificado para RailRush VR (sin rótulos, franja y barra de luces
+> propias, hélices separadas).
+
+En el juego se llaman "Chispa", "Filigrana GT" y "comisario de pista", y no se usa el nombre de ninguna marca ni juego
+de terceros.
 
 ## Pendiente antes de publicar
 
 - **Pantalla de créditos:** el juego aún no tiene; hace falta una (o la ficha de la tienda) con la atribución del
-  "Chispa" de arriba, que exige la licencia CC BY 4.0.
-- **Dron del comisario de pista:** su licencia es solo para uso personal o educativo. Sustituirlo por un modelo con
-  licencia comercial (o uno propio) antes de publicar. Se importa con `Tools/drone_model/import_obj_drone.py`;
-  un modelo nuevo necesitará ajustar las listas de piezas del principio del script.
+  "Chispa", el "Filigrana GT" y el dron de arriba, que exige la licencia CC BY 4.0.
 - **Interruptor de desarrollo:** `Progress/DevFlags.UnlockAll` está a `true` para probar (todo desbloqueado y
   mejoras gratis). Ponerlo a `false` o borrarlo antes de publicar.
