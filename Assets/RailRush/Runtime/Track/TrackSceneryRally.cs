@@ -248,8 +248,20 @@ namespace RailRush.Track
         static Texture2D TerrainTexture(Context ctx, RallyTerrain t, RallyPalette pal, float ox, float oz)
         {
             float aspect = t.area.width / Mathf.Max(0.01f, t.area.height);
-            int w = aspect >= 1f ? 1024 : Mathf.Max(256, Mathf.RoundToInt(1024 * aspect));
-            int hgt = aspect >= 1f ? Mathf.Max(256, Mathf.RoundToInt(1024 / aspect)) : 1024;
+            // Con texturas realistas (Poly Haven) se hornea a más resolución para que se vea su grano.
+            int res = pal.snow ? 1024 : 1536;
+            int w = aspect >= 1f ? res : Mathf.Max(256, Mathf.RoundToInt(res * aspect));
+            int hgt = aspect >= 1f ? Mathf.Max(256, Mathf.RoundToInt(res / aspect)) : res;
+            // Hierba (verde o seca en la versión de tierra) y tierra reales; se usa su dibujo y se conserva el tono de la
+            // paleta (color / color medio de la textura). Sin texturas legibles, se queda la paleta de siempre.
+            var grassTex = pal.snow ? null : GroundTextures.Albedo(ctx.Path.Layout.surface == TrackSurface.Tierra ? GroundTextures.Seca : GroundTextures.Hierba);
+            var dirtTex = pal.snow ? null : GroundTextures.Albedo(GroundTextures.Tierra);
+            if (grassTex != null && !grassTex.isReadable) grassTex = null;
+            if (dirtTex != null && !dirtTex.isReadable) dirtTex = null;
+            Color grassMean = grassTex != null ? grassTex.GetPixel(0, 0, grassTex.mipmapCount - 1) : Color.white;
+            Color dirtMean = dirtTex != null ? dirtTex.GetPixel(0, 0, dirtTex.mipmapCount - 1) : Color.white;
+            const float tile = 0.45f;
+            int mip = 2;
             var tex = new Texture2D(w, hgt, TextureFormat.RGBA32, true)
             {
                 name = "Terreno_" + ctx.Path.Layout.surface,
@@ -271,17 +283,19 @@ namespace RailRush.Track
                 float grain = (float)rng.NextDouble();
 
                 Color c = Color.Lerp(pal.grassA, pal.grassB, Mathf.Clamp01(n1 * 1.3f - 0.15f));
+                if (grassTex != null) c = Detail(c, GroundTextures.Sample(grassTex, p, tile, mip), grassMean);
                 // Calvas de tierra en las lomas.
                 float bare = Mathf.Clamp01((Mathf.PerlinNoise(ox * 0.5f + p.x * 4f, oz * 0.5f + p.y * 4f) - 0.62f) * 5f);
-                c = Color.Lerp(c, pal.dirt, bare * 0.8f);
+                var dirt = dirtTex != null ? Detail(pal.dirt, GroundTextures.Sample(dirtTex, p * 1.3f, tile, mip), dirtMean) : pal.dirt;
+                c = Color.Lerp(c, dirt, bare * 0.8f);
                 // Roca en las pendientes fuertes y en lo alto.
                 float rock = Mathf.Clamp01((slope - (pal.snow ? 1.15f : 0.85f)) * 2.5f) + Mathf.Clamp01((h - 0.17f) * 18f) * 0.6f;
                 c = Color.Lerp(c, Color.Lerp(pal.rock, pal.rockDark, n2), Mathf.Clamp01(rock));
                 // Cuneta pisada junto a la pista.
                 float verge = 1f - Mathf.Clamp01((clear - EdgeHalf) / 0.03f);
                 c = Color.Lerp(c, pal.verge, verge * 0.85f);
-                // Grano fino (hierba, gravilla o cristales de nieve).
-                float j = pal.snow ? 0.97f + 0.06f * grain : 0.9f + 0.2f * grain;
+                // Grano fino (hierba, gravilla o cristales de nieve); con textura real, casi no hace falta.
+                float j = pal.snow ? 0.97f + 0.06f * grain : grassTex != null ? 0.96f + 0.08f * grain : 0.9f + 0.2f * grain;
                 c *= j * (0.92f + 0.16f * n2);
                 if (pal.snow) c = Color.Lerp(c, new Color(0.80f, 0.86f, 0.97f), Mathf.Clamp01(slope * 0.25f)); // sombra azulada
                 c.a = 1f;
@@ -290,6 +304,17 @@ namespace RailRush.Track
             tex.SetPixels32(px);
             tex.Apply(true);
             return tex;
+        }
+
+        /// <summary>Tono de la paleta con el dibujo de una textura real (su color dividido por el color medio).</summary>
+        static Color Detail(Color tone, Color texel, Color mean)
+        {
+            float k = 0.85f; // cuánto se respeta el color propio de la textura frente al tono de la paleta
+            var ratio = new Color(texel.r / Mathf.Max(0.02f, mean.r), texel.g / Mathf.Max(0.02f, mean.g), texel.b / Mathf.Max(0.02f, mean.b));
+            float lum = (ratio.r * 0.3f + ratio.g * 0.59f + ratio.b * 0.11f);
+            var mono = new Color(lum, lum, lum);
+            var r = Color.Lerp(mono, ratio, k);
+            return new Color(Mathf.Clamp01(tone.r * r.r), Mathf.Clamp01(tone.g * r.g), Mathf.Clamp01(tone.b * r.b), 1f);
         }
 
         /// <summary>Cantos del diorama: el corte del terreno con sus capas de tierra y un marco de madera.</summary>

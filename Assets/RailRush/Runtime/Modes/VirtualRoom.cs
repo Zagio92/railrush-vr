@@ -42,7 +42,9 @@ namespace RailRush.Modes
             var ceilMat = MaterialLibrary.Lit(new Color(0.12f, 0.12f, 0.14f), 0.1f);
             var rugMat = MaterialLibrary.Lit(new Color(0.12f, 0.16f, 0.3f), 0.05f);
             var woodMat = MaterialLibrary.Lit(new Color(0.42f, 0.27f, 0.16f), 0.45f);
-            var feltMat = MaterialLibrary.LitTextured(RailRush.Track.TrackScenery.GrassTexture(Mathf.Max(6, Mathf.RoundToInt(table.x / 0.3f))), 0.05f);
+            // Césped realista de Poly Haven (CC0) repetido a escala de maqueta; si falta, el de franjas de siempre.
+            var feltMat = RailRush.Track.GroundTextures.Board(table)
+                          ?? MaterialLibrary.LitTextured(RailRush.Track.TrackScenery.GrassTexture(Mathf.Max(6, Mathf.RoundToInt(table.x / 0.3f))), 0.05f);
             var lampMat = MaterialLibrary.Unlit(new Color(1f, 0.95f, 0.85f));
 
             // Suelo con colisionador (por si un coche sale volando de la mesa).

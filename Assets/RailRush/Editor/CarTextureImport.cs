@@ -23,6 +23,18 @@ namespace RailRush.EditorTools
                 gi.anisoLevel = 2;
                 return;
             }
+            if (path.Contains("/Resources/RailRush/Ground/"))
+            {
+                // Texturas de suelo de Poly Haven (CC0): se repiten en mosaico; el albedo es legible porque el diorama de rally
+                // las muestrea al hornear su textura de terreno.
+                var gt = (TextureImporter)assetImporter;
+                gt.mipmapEnabled = true;
+                gt.wrapMode = UnityEngine.TextureWrapMode.Repeat;
+                gt.anisoLevel = 8;
+                if (path.EndsWith("_nor.jpg")) gt.textureType = TextureImporterType.NormalMap;
+                else gt.isReadable = true;
+                return;
+            }
             if (!path.Contains("/Resources/RailRush/Cars/") && !path.Contains("/Resources/RailRush/Drone/")) return;
             var ti = (TextureImporter)assetImporter;
             ti.mipmapEnabled = true;
