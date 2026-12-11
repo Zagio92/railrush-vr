@@ -82,6 +82,7 @@ namespace RailRush.Core
         {
             Time.fixedDeltaTime = 1f / 72f;
             XRStartup.Ensure(gameObject);
+            Leaderboards.Init(gameObject);
             if (showMenu && PlayerPrefs.HasKey(PrefTrack))
             {
                 var saved = (TrackChoice)PlayerPrefs.GetInt(PrefTrack);
@@ -102,6 +103,7 @@ namespace RailRush.Core
             worldObjects.Clear();
             Menu = null;
             Board = null;
+            Records = null;
             BuildWorld();
         }
 
@@ -174,6 +176,17 @@ namespace RailRush.Core
                 toPlayer.y = 0f;
                 Board = TimingBoard.Build(far - toPlayer.normalized * 0.15f, toPlayer, Area.Surface.position.y + 1.2f, layout.trackId);
                 worldObjects.Add(Board.gameObject);
+
+                // Tablón de récords en el lateral izquierdo del jugador, mirando hacia donde está él.
+                var side = root.TransformPoint(spots[(start + 3) % spots.Count].floorPosition);
+                var center = Area.Surface.position;
+                center.y = side.y;
+                var outward = side - center;
+                outward.y = 0f;
+                var boardPos = side + outward.normalized * 0.25f + toPlayer.normalized * 0.35f;
+                Records = RecordsBoard.Build(boardPos, near - boardPos, Area.Surface.position.y + 0.6f, layout.trackId, layout.displayName, Rig);
+                Records.CanInteract = () => Race == null || Race.Phase == RacePhase.Finished || (Menu != null && Menu.IsOpen);
+                worldObjects.Add(Records.gameObject);
             }
 
             // 4) Menú principal (o carrera directa si se desactiva en el Inspector).
@@ -202,6 +215,7 @@ namespace RailRush.Core
         /// <summary>Polvo del rally (null en asfalto).</summary>
         public SurfacePowder Powder { get; private set; }
         public TimingBoard Board { get; private set; }
+        public RecordsBoard Records { get; private set; }
 
         /// <summary>Monta una carrera: coches, marcador y semáforo. Se llama desde el menú.</summary>
         public void StartSession(bool withAI, CarModelChoice car, int lapCount, RivalMix rivals = RivalMix.Variados, AIDifficulty difficulty = AIDifficulty.Normal)
@@ -319,6 +333,12 @@ namespace RailRush.Core
             ProgressTracker.Attach(Race, Race.TimeTrial, difficulty, layout.rally);
             sessionObjects.Add(RaceHud.Build(Race, Rig, Area).gameObject);
             if (Board != null) Board.SetRace(Race);
+            // Cada vuelta del jugador va a la clasificación (se queda la mejor por piloto y coche).
+            string recordTrack = trackId;
+            Race.LapCompleted += r =>
+            {
+                if (r.IsPlayer && r.LastLapTime > 0f) Leaderboards.Service.Submit(recordTrack, r.LastLapTime, r.Car.Spec.displayName);
+            };
             Race.StartRace();
             Race.Announce(startMessage, 3f);
         }

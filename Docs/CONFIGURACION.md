@@ -165,3 +165,26 @@ que las curvas a fondo sacan el coche y que una vuelta prudente se completa sin 
   entre coches, así que en el cambio de carril se pueden atravesar.
 - **Ambientación:** se puede quitar desmarcando *Scenery* en el componente *RailRush Game* (útil para comparar rendimiento).
 - **Realidad mixta:** aún no está; si eliges ese modo, el juego usa el inmersivo y lo avisa en la consola.
+
+## Tablón de récords (AMIGOS / GLOBAL) con Meta
+
+El tablón del lateral de la mesa funciona ya con los récords de este visor. Para que **AMIGOS** y **GLOBAL**
+usen la clasificación de Meta (todos los jugadores del mundo y tus amigos):
+
+1. En [developers.meta.com](https://developers.meta.com/horizon/) entra en **My Apps > Create New App**
+   (plataforma Meta Horizon Store / Quest). Copia el **App ID**.
+2. En Unity: **Meta > Platform > Edit Settings** y pega el App ID en *Meta Quest/2/Pro/3* (Android).
+3. En el panel de la app: **Engagement > Leaderboards > Create Leaderboard**, una por circuito, con
+   **Sort Order: Lower is Better** (el tiempo va en milisegundos) y estos *API Name*:
+   - `rr_circuito_del_pinar_v1`
+   - `rr_circuito_del_sur_v3`
+   - `rr_circuito_del_valle_2c_v1` y `rr_circuito_del_valle_4c_v1`
+   - `rr_circuito_del_rizo_v2`
+   - `rr_rally_sierra_asfalto_v1`, `rr_rally_sierra_tierra_v1` y `rr_rally_sierra_nieve_v1`
+4. Para probar antes de publicar: sube el APK a un canal de pruebas (**Distribution > Release Channels**, por
+   ejemplo *Alpha*) e invita a tu cuenta, o añádete en **Members** como desarrollador. Sin tener la app
+   «comprada» (entitlement), Meta no deja usar la clasificación.
+5. Instala desde ese canal (o con el APK firmado igual) y corre: el pie del tablón dirá *Clasificación de Meta*.
+
+Si algo falla, el tablón sigue con los récords locales y el pie dice el motivo; en el registro sale `[RailRush] Clasificación de Meta`.
+

@@ -4,7 +4,8 @@
     "references": [
         "Unity.InputSystem",
         "UnityEngine.UI",
-        "Unity.XR.Management"
+        "Unity.XR.Management",
+        "Oculus.Platform"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -18,6 +19,11 @@
             "name": "com.unity.xr.management",
             "expression": "4.0.0",
             "define": "RAILRUSH_XR_MANAGEMENT"
+        },
+        {
+            "name": "com.meta.xr.sdk.platform",
+            "expression": "1.0.0",
+            "define": "RAILRUSH_META_PLATFORM"
         }
     ],
     "noEngineReferences": false
