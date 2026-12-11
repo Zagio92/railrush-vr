@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using RailRush.Cars;
+using RailRush.Input;
+using UnityEngine;
+
+namespace RailRush.Progress
+{
+    /// <summary>Mejoras del garaje para cada coche.</summary>
+    public enum Upgrade
+    {
+        Motor = 0,   // más velocidad punta y más aceleración
+        Agarre = 1,  // imán más fuerte: más velocidad en curva
+        Peso = 2,    // carrocería aligerada: acelera y frena antes
+    }
+
+    /// <summary>Nivel de mejoras de un coche.</summary>
+    [Serializable]
+    public class CarUpgrades
+    {
+        public int car;
+        public int motor, grip, weight;
+
+        public int Level(Upgrade u) => u switch { Upgrade.Motor => motor, Upgrade.Agarre => grip, _ => weight };
+
+        public void Set(Upgrade u, int level)
+        {
+            switch (u)
+            {
+                case Upgrade.Motor: motor = level; break;
+                case Upgrade.Agarre: grip = level; break;
+                default: weight = level; break;
+            }
+        }
+    }
+
+    /// <summary>Lo que el jugador ha ganado. Se guarda en JSON en la carpeta de datos del juego.</summary>
+    [Serializable]
+    public class PlayerProgress
+    {
+        public int coins;
+        public int totalCoins;
+        public int racesWon;
+        public List<CarUpgrades> upgrades = new List<CarUpgrades>();
+        /// <summary>Retos superados ("circuito:reto").</summary>
+        public List<string> challenges = new List<string>();
+
+        public CarUpgrades For(CarModelChoice car)
+        {
+            foreach (var u in upgrades)
+                if (u.car == (int)car) return u;
+            var n = new CarUpgrades { car = (int)car };
+            upgrades.Add(n);
+            return n;
+        }
+
+        public bool HasChallenge(string trackId, Challenge c) => challenges.Contains(trackId + ":" + c);
+    }
+
+    /// <summary>Retos de cada circuito (los mismos tres en todos).</summary>
+    public enum Challenge
+    {
+        /// <summary>Contrarreloj: 5 vueltas seguidas sin salirte.</summary>
+        CincoLimpias = 0,
+        /// <summary>Contra la IA: gana en dificultad Difícil o Experto.</summary>
+        GanarEnDificil = 1,
+        /// <summary>Contra la IA: gana sin salirte ni una vez (al menos 5 vueltas).</summary>
+        GanarSinSalirse = 2,
+    }
+
+    /// <summary>
+    /// Economía del juego: monedas por carreras, medallas, récords y retos; mejoras del garaje y su efecto.
+    /// Lo que se gana jugando mejora los coches del juego base; los coches y circuitos nuevos serán de pago.
+    /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    public static class Progression
+    {
+        public const int MaxLevel = 3;
+        public static readonly Upgrade[] Upgrades = { Upgrade.Motor, Upgrade.Agarre, Upgrade.Peso };
+        public static readonly Challenge[] Challenges = { Challenge.CincoLimpias, Challenge.GanarEnDificil, Challenge.GanarSinSalirse };
+
+        /// <summary>Se ha ganado o gastado dinero (para refrescar el menú).</summary>
+        public static event Action Changed;
+
+        static PlayerProgress data;
+        /// <summary>Carpeta del archivo (las pruebas usan una temporal).</summary>
+        public static string Folder;
+
+        public static PlayerProgress Data
+        {
+            get
+            {
+                if (data == null) Load();
+                return data;
+            }
+        }
+
+        static string FilePath => System.IO.Path.Combine(Folder ?? Application.persistentDataPath, "progreso.json");
+
+        public static void Load()
+        {
+            data = null;
+            try
+            {
+                if (File.Exists(FilePath)) data = JsonUtility.FromJson<PlayerProgress>(File.ReadAllText(FilePath));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[RailRush] No se pudo leer el progreso: " + e.Message);
+            }
+            data ??= new PlayerProgress();
+        }
+
+        public static void Save()
+        {
+            try
+            {
+                File.WriteAllText(FilePath, JsonUtility.ToJson(Data, true));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[RailRush] No se pudo guardar el progreso: " + e.Message);
+            }
+            Changed?.Invoke();
+        }
+
+        /// <summary>Borra todo el progreso (para pruebas).</summary>
+        public static void Reset()
+        {
+            data = new PlayerProgress();
+            Save();
+        }
+
+        public static void AddCoins(int amount)
+        {
+            if (amount <= 0) return;
+            Data.coins += amount;
+            Data.totalCoins += amount;
+            Save();
+        }
+
+        // ------------------------------------------------------------------ premios
+
+        /// <summary>Monedas por terminar una carrera contra la IA.</summary>
+        public static int RaceReward(int position, int racers, AIDifficulty difficulty, int laps, int deslots)
+        {
+            int[] byPos = { 100, 60, 40, 25 };
+            int baseCoins = byPos[Mathf.Clamp(position - 1, 0, byPos.Length - 1)];
+            if (racers <= 2 && position == 2) baseCoins = 35; // con un solo rival, segundo es último
+            float diff = difficulty switch
+            {
+                AIDifficulty.Facil => 0.6f,
+                AIDifficulty.Dificil => 1.4f,
+                AIDifficulty.Experto => 1.8f,
+                _ => 1f,
+            };
+            float length = Mathf.Clamp(laps / 5f, 0.6f, 2.5f);
+            int coins = Mathf.RoundToInt(baseCoins * diff * length / 5f) * 5;
+            if (deslots == 0 && laps >= 3) coins += 25; // carrera limpia
+            return coins;
+        }
+
+        public static int MedalReward(Race.Medal m) => m switch
+        {
+            Race.Medal.Oro => 200,
+            Race.Medal.Plata => 100,
+            Race.Medal.Bronce => 50,
+            _ => 0,
+        };
+
+        /// <summary>Por batir tu récord de vuelta en un circuito.</summary>
+        public const int RecordReward = 20;
+
+        public static int ChallengeReward(Challenge c) => c switch
+        {
+            Challenge.GanarEnDificil => 200,
+            Challenge.GanarSinSalirse => 150,
+            _ => 100,
+        };
+
+        public static string Describe(Challenge c) => c switch
+        {
+            Challenge.GanarEnDificil => "Gana una carrera contra la IA en Difícil o Experto",
+            Challenge.GanarSinSalirse => "Gana contra la IA sin salirte (5 vueltas o más)",
+            _ => "Contrarreloj: 5 vueltas seguidas sin salirte",
+        };
+
+        /// <summary>Marca un reto como superado y da su premio. Devuelve las monedas (0 si ya lo tenía).</summary>
+        public static int CompleteChallenge(string trackId, Challenge c)
+        {
+            if (Data.HasChallenge(trackId, c)) return 0;
+            Data.challenges.Add(trackId + ":" + c);
+            int coins = ChallengeReward(c);
+            AddCoins(coins);
+            return coins;
+        }
+
+        // ------------------------------------------------------------------ garaje
+
+        public static string Name(Upgrade u) => u switch
+        {
+            Upgrade.Motor => "Motor",
+            Upgrade.Agarre => "Imán y neumáticos",
+            _ => "Aligerado",
+        };
+
+        public static string Effect(Upgrade u) => u switch
+        {
+            Upgrade.Motor => "Más velocidad punta y aceleración",
+            Upgrade.Agarre => "Más velocidad en curva antes de derrapar",
+            _ => "Acelera y frena antes",
+        };
+
+        /// <summary>Precio del siguiente nivel (nivel actual 0, 1 o 2), o -1 si ya está al máximo.</summary>
+        public static int Price(Upgrade u, int currentLevel)
+        {
+            if (currentLevel >= MaxLevel) return -1;
+            int[] prices = { 150, 300, 600 };
+            return prices[currentLevel] + (u == Upgrade.Agarre ? 50 : 0);
+        }
+
+        /// <summary>Compra el siguiente nivel. False si no hay dinero o ya está al máximo.</summary>
+        public static bool Buy(CarModelChoice car, Upgrade u)
+        {
+            var up = Data.For(car);
+            int level = up.Level(u);
+            int price = Price(u, level);
+            if (price < 0 || Data.coins < price) return false;
+            Data.coins -= price;
+            up.Set(u, level + 1);
+            Save();
+            return true;
+        }
+
+        /// <summary>Aplica las mejoras compradas a la física del coche (sobre una copia: no tocar el del Inspector).</summary>
+        public static void ApplyUpgrades(CarSpec spec, CarModelChoice car) => ApplyUpgrades(spec, Data.For(car));
+
+        public static void ApplyUpgrades(CarSpec spec, CarUpgrades up)
+        {
+            // Cada nivel: motor +4 % de punta y +6 % de aceleración; agarre +6 % de imán; peso +5 % de aceleración y freno.
+            int m = Mathf.Clamp(up.motor, 0, MaxLevel), g = Mathf.Clamp(up.grip, 0, MaxLevel), w = Mathf.Clamp(up.weight, 0, MaxLevel);
+            spec.maxSpeed *= 1f + 0.04f * m;
+            spec.accelRate *= (1f + 0.06f * m) * (1f + 0.05f * w);
+            spec.brakeRate *= 1f + 0.05f * w;
+            spec.magnetGrip *= 1f + 0.06f * g;
+            spec.mass *= 1f - 0.05f * w;
+        }
+    }
+}

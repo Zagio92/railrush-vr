@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using RailRush.Cars;
 using RailRush.Input;
 using RailRush.Player;
+using RailRush.Progress;
 using RailRush.Race;
 using RailRush.Track;
 using RailRush.Util;
@@ -67,9 +68,13 @@ namespace RailRush.UI
 
         PlayerRig rig;
         Font font;
-        enum Page { Main, Car, Race }
+        enum Page { Main, Car, Race, Garage, Records }
 
-        Transform pageMain, pageCar, pageRace;
+        Transform pageMain, pageCar, pageRace, pageGarage, pageRecords;
+        readonly List<MenuButton> garageButtons = new List<MenuButton>();
+        readonly List<MenuButton> recordsButtons = new List<MenuButton>();
+        Text coinsMain, coinsGarage, garageCar, garageEffect, garageStatus, recordsText;
+        Page page;
         readonly List<MenuButton> mainButtons = new List<MenuButton>();
         readonly List<MenuButton> carButtons = new List<MenuButton>();
         readonly List<MenuButton> raceButtons = new List<MenuButton>();
@@ -139,7 +144,40 @@ namespace RailRush.UI
             var mr = AddButton(mainButtons, pageMain, "Realidad mixta  (próximamente)", y, null); mr.enabled = false; y -= dy;
             trackButton = AddButton(mainButtons, pageMain, "", y, CycleTrack); y -= dy;
             carButton = AddButton(mainButtons, pageMain, "", y, () => ShowPage(Page.Car)); y -= dy;
+            AddButton(mainButtons, pageMain, "Garaje  ›", y, () => ShowPage(Page.Garage)); y -= dy;
+            AddButton(mainButtons, pageMain, "Récords y retos  ›", y, () => ShowPage(Page.Records)); y -= dy;
             AddButton(mainButtons, pageMain, "Salir", y, Quit);
+            coinsMain = Label(pageMain, "", 34, new Vector2(330f, 400f), new Vector2(380f, 50f), Amber);
+            coinsMain.alignment = TextAnchor.MiddleRight;
+
+            // Garaje: mejoras del coche elegido, pagadas con las monedas ganadas corriendo.
+            pageGarage = NewRect("Garaje", transform, Vector2.zero, new Vector2(Width, Height));
+            var garageTitle = Label(pageGarage, "Garaje", 54, new Vector2(-250f, 330f), new Vector2(540f, 80f), Amber);
+            garageTitle.fontStyle = FontStyle.Bold;
+            garageCar = Label(pageGarage, "", 50, new Vector2(-250f, 255f), new Vector2(540f, 70f), Color.white);
+            garageCar.fontStyle = FontStyle.Bold;
+            coinsGarage = Label(pageGarage, "", 34, new Vector2(-250f, 195f), new Vector2(540f, 50f), Amber);
+            float gy = 115f;
+            foreach (var up in Progression.Upgrades)
+            {
+                var u = up;
+                AddButton(garageButtons, pageGarage, "", gy, () => BuyUpgrade(u), -250f, 540f);
+                gy -= dy;
+            }
+            garageEffect = Label(pageGarage, "", 28, new Vector2(-250f, -110f), new Vector2(540f, 80f), new Color(0.8f, 0.85f, 0.95f));
+            garageStatus = Label(pageGarage, "", 28, new Vector2(-250f, -170f), new Vector2(540f, 44f), Amber);
+            AddButton(garageButtons, pageGarage, "‹  Volver", -250f, () => ShowPage(Page.Main), -380f, 260f);
+            AddButton(garageButtons, pageGarage, "Otro coche  ›", -250f, () => { ChangeCar(1); RefreshGarage(); }, -110f, 260f);
+
+            // Récords y retos de todos los circuitos.
+            pageRecords = NewRect("Records", transform, Vector2.zero, new Vector2(Width, Height));
+            var recTitle = Label(pageRecords, "Récords y retos", 54, new Vector2(0f, 340f), new Vector2(900f, 80f), Amber);
+            recTitle.fontStyle = FontStyle.Bold;
+            recTitle.alignment = TextAnchor.MiddleCenter;
+            recordsText = Label(pageRecords, "", 28, new Vector2(0f, 20f), new Vector2(960f, 560f), Color.white);
+            recordsText.alignment = TextAnchor.UpperLeft;
+            recordsText.supportRichText = true;
+            AddButton(recordsButtons, pageRecords, "‹  Volver", -330f, () => ShowPage(Page.Main));
 
             // Página de la carrera contra la IA: todos sus ajustes y la salida.
             pageRace = NewRect("CarreraIA", transform, Vector2.zero, new Vector2(Width, Height));
@@ -258,15 +296,33 @@ namespace RailRush.UI
 
         void ShowPage(Page page)
         {
-            bool car = page == Page.Car;
+            this.page = page;
+            bool car = page == Page.Car || page == Page.Garage;
             pageMain.gameObject.SetActive(page == Page.Main);
-            pageCar.gameObject.SetActive(car);
+            pageCar.gameObject.SetActive(page == Page.Car);
             pageRace.gameObject.SetActive(page == Page.Race);
+            pageGarage.gameObject.SetActive(page == Page.Garage);
+            pageRecords.gameObject.SetActive(page == Page.Records);
             turntable.gameObject.SetActive(car);
-            active = page == Page.Car ? carButtons : page == Page.Race ? raceButtons : mainButtons;
+            active = page switch
+            {
+                Page.Car => carButtons,
+                Page.Race => raceButtons,
+                Page.Garage => garageButtons,
+                Page.Records => recordsButtons,
+                _ => mainButtons,
+            };
             // En la página de carrera, el foco empieza en "¡A correr!".
-            focus = page == Page.Car ? carButtons.Count - 1 : page == Page.Race ? raceButtons.Count - 2 : 0;
+            focus = page switch
+            {
+                Page.Car => carButtons.Count - 1,
+                Page.Race => raceButtons.Count - 2,
+                _ => 0,
+            };
             if (car) BuildPreview();
+            if (page == Page.Garage) RefreshGarage();
+            if (page == Page.Records) RefreshRecords();
+            RefreshCoins();
             hint.text = XRControllers.XRActive
                 ? "Apunta con el mando y aprieta el gatillo  ·  Joystick y A también valen"
                 : "Ratón: clic  ·  Flechas e Intro  ·  Esc: volver";
@@ -287,6 +343,67 @@ namespace RailRush.UI
             track = TrackLibrary.All[(i + 1) % TrackLibrary.All.Length];
             RefreshLabels();
             TrackChanged?.Invoke(track);
+        }
+
+        void RefreshCoins()
+        {
+            string text = Progression.Data.coins + " monedas";
+            coinsMain.text = text;
+            coinsGarage.text = text;
+        }
+
+        void RefreshGarage()
+        {
+            var car = SelectedCar;
+            garageCar.text = CarCatalog.Name(car);
+            var up = Progression.Data.For(car);
+            for (int i = 0; i < Progression.Upgrades.Length; i++)
+            {
+                var u = Progression.Upgrades[i];
+                int level = up.Level(u);
+                int price = Progression.Price(u, level);
+                string dots = new string('■', level) + new string('□', Progression.MaxLevel - level);
+                garageButtons[i].label.text = $"{Progression.Name(u)}   {dots}   " + (price < 0 ? "al máximo" : $"{price} monedas");
+                garageButtons[i].enabled = price >= 0;
+            }
+            RefreshCoins();
+        }
+
+        void BuyUpgrade(Upgrade u)
+        {
+            var car = SelectedCar;
+            int level = Progression.Data.For(car).Level(u);
+            int price = Progression.Price(u, level);
+            if (price < 0) return;
+            if (Progression.Buy(car, u))
+                garageStatus.text = $"{Progression.Name(u)} mejorado a nivel {level + 1}.";
+            else
+                garageStatus.text = $"Te faltan {price - Progression.Data.coins} monedas. ¡A correr!";
+            RefreshGarage();
+        }
+
+        void RefreshRecords()
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var t in TrackLibrary.All)
+            {
+                string id = TrackLibrary.Id(t);
+                float best = PlayerPrefs.GetFloat("railrush_mejor_vuelta_" + id, -1f);
+                var medal = Medals.Earned(id);
+                int done = 0;
+                foreach (var c in Progression.Challenges) if (Progression.Data.HasChallenge(id, c)) done++;
+                sb.Append($"<b>{TrackLibrary.Name(t)}</b>    récord {RaceController.FormatTime(best)}    medalla {(medal == Medal.Ninguna ? "—" : MedalTag(medal))}    retos {done}/{Progression.Challenges.Length}\n");
+            }
+            sb.Append($"\n<b>Retos de {TrackLibrary.Name(track)}</b>\n");
+            string cur = TrackLibrary.Id(track);
+            foreach (var c in Progression.Challenges)
+            {
+                bool ok = Progression.Data.HasChallenge(cur, c);
+                sb.Append(ok ? "<color=#4CFF66>HECHO</color>   " : $"<color=#FFB31A>+{Progression.ChallengeReward(c)}</color>   ");
+                sb.Append(Progression.Describe(c)).Append('\n');
+            }
+            sb.Append($"\nCarreras ganadas: {Progression.Data.racesWon}    Monedas ganadas en total: {Progression.Data.totalCoins}");
+            recordsText.text = sb.ToString();
         }
 
         static string MedalTag(Medal m) => m switch
@@ -534,6 +651,8 @@ namespace RailRush.UI
 
         void Paint()
         {
+            if (page == Page.Garage && garageEffect != null)
+                garageEffect.text = focus >= 0 && focus < Progression.Upgrades.Length ? Progression.Effect(Progression.Upgrades[focus]) : "";
             for (int i = 0; i < active.Count; i++)
             {
                 var b = active[i];

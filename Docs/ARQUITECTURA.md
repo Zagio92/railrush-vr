@@ -32,6 +32,7 @@ Assets/RailRush/
 │   │   ├── Ghost.cs            graba la mejor vuelta (JSON en persistentDataPath) y la repite como fantasma
 │   │   ├── Medals.cs           vuelta ideal del circuito y tiempos de oro, plata y bronce
 │   │   └── TrackMarshal.cs     comisario de pista: dron que recoge los coches salidos y los devuelve a la ranura
+│   ├── Progress/               monedas, mejoras del garaje y retos (progreso.json) y el reparto de premios por carrera
 │   ├── Modes/                  dónde se juega (IPlayArea): sala virtual hoy, mesa real mañana
 │   ├── Player/PlayerRig.cs     cámara y manos, puntos de vista alrededor de la mesa
 │   ├── UI/RaceHud.cs           marcador flotante

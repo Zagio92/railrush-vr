@@ -41,6 +41,12 @@ namespace RailRush.Race
         /// <summary>Mensaje temporal para el marcador ("¡Vuelta rápida!", "Fuera de pista"...).</summary>
         public event Action<string, float> Message;
         public event Action<Racer> LapCompleted;
+        /// <summary>El jugador ha conseguido una medalla mejor que la que tenía en este circuito.</summary>
+        public event Action<Medal> MedalWon;
+        /// <summary>El jugador ha batido su récord de vuelta del circuito (no la primera vuelta registrada).</summary>
+        public event Action<float> NewRecord;
+        /// <summary>El jugador ha cruzado la meta en la última vuelta.</summary>
+        public event Action RaceFinished;
 
         readonly List<Racer> racers = new List<Racer>();
         readonly List<int> gridLanes = new List<int>();
@@ -153,8 +159,10 @@ namespace RailRush.Race
                     bool newMedal = medal != Medal.Ninguna && Medals.Award(TrackId, medal);
                     if (r.NewBestThisLap)
                     {
+                        bool hadRecord = PlayerPrefs.HasKey(BestKey);
                         PlayerPrefs.SetFloat(BestKey, r.BestLapTime);
                         PlayerPrefs.Save();
+                        if (hadRecord) NewRecord?.Invoke(r.BestLapTime);
                     }
                     if (newMedal)
                         Message?.Invoke($"¡Medalla de {Medals.Name(medal)}! {FormatTime(r.LastLapTime)}", 2.5f);
@@ -163,11 +171,14 @@ namespace RailRush.Race
                     else if (r.BestLapTime > 0f && r.LastLapTime > 0f)
                         // Diferencia con la mejor vuelta (la del fantasma).
                         Message?.Invoke("+" + (r.LastLapTime - r.BestLapTime).ToString("0.000"), 1.2f);
+                    // Después del aviso de la carrera, para que el premio se vea encima.
+                    if (newMedal) MedalWon?.Invoke(medal);
                     if (r.Finished)
                     {
                         Phase = RacePhase.Finished;
                         foreach (var other in racers) other.Car.InputEnabled = false;
                         Message?.Invoke("¡Bandera a cuadros!", 2f);
+                        RaceFinished?.Invoke();
                     }
                 }
                 else if (r.Finished)

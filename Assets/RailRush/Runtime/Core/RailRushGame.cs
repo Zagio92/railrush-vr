@@ -2,6 +2,7 @@ using RailRush.Cars;
 using RailRush.Input;
 using RailRush.Modes;
 using RailRush.Player;
+using RailRush.Progress;
 using RailRush.Race;
 using RailRush.Track;
 using RailRush.UI;
@@ -221,7 +222,10 @@ namespace RailRush.Core
             if (rivalChoice == car) rivalChoice = car == CarModelChoice.Saeta ? CarModelChoice.BestiaV8 : CarModelChoice.Saeta;
             CarCatalog.Apply(rivalCar, rivalChoice);
             int playerLaneUsed = Mathf.Clamp(Path.Layout.LaneCount > 2 ? playerLane + 1 : playerLane, 0, Path.Layout.LaneCount - 1);
-            var playerCarObj = CreateCar("Coche jugador", trackRoot, playerLaneUsed, playerCar, playerInput);
+            // Mejoras del garaje, sobre una copia (el coche del Inspector y las medallas usan la física de serie).
+            var playerSpec = CloneSpec(playerCar);
+            Progression.ApplyUpgrades(playerSpec, car);
+            var playerCarObj = CreateCar("Coche jugador", trackRoot, playerLaneUsed, playerSpec, playerInput);
             playerCarObj.gameObject.AddComponent<CarFeedback>().playerInput = playerInput;
             sessionObjects.Add(playerCarObj.gameObject);
             Race.AddRacer("Tú", playerCarObj, playerInput, true, playerLaneUsed);
@@ -286,6 +290,7 @@ namespace RailRush.Core
                 if (marshal != null) marshal.Watch(sc);
             }
 
+            ProgressTracker.Attach(Race, Race.TimeTrial, difficulty);
             sessionObjects.Add(RaceHud.Build(Race, Rig, Area).gameObject);
             if (Board != null) Board.SetRace(Race);
             Race.StartRace();
