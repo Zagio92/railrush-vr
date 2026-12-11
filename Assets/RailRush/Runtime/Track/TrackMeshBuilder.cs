@@ -12,13 +12,15 @@ namespace RailRush.Track
     /// </summary>
     public static class TrackMeshBuilder
     {
-        enum Sub { Road, Groove, Line, CurbRed, CurbWhite, Side, Checker, Rail, Slick, Count }
+        enum Sub { Road, Groove, Line, CurbRed, CurbWhite, Side, Checker, Rail, Slick, Concrete, Count }
 
         public const float GrooveHalfWidth = 0.0025f;
         const float LineHalfWidth = 0.002f;
         const float LineInset = 0.008f;
         const float CurbWidth = 0.022f;
         const float CurbStripe = 0.03f;
+        /// <summary>Muro bajo de hormigón en las curvas de los tramos elevados (en vez de un piano que quedaría volando).</summary>
+        const float ParapetWidth = 0.012f, ParapetHeight = 0.02f;
         const float Lift = 0.0006f; // separa capas para evitar z-fighting
         public const float RailWidth = 0.0030f;  // pletina metálica a cada lado de la ranura
         const float SlotDepth = 0.0060f;  // profundidad de la ranura
@@ -219,12 +221,19 @@ namespace RailRush.Track
 
                 if (span.piece.IsCurve)
                 {
-                    // Pianos rojos y blancos en el exterior de la curva.
+                    // Pianos rojos y blancos en el exterior de la curva; en los tramos elevados (puentes), un muro bajo
+                    // de hormigón pegado al borde del tablero.
                     float side = Mathf.Sign(span.piece.angleDeg); // exterior: derecha (+1) si gira a la izquierda
+                    bool loopPiece = span.piece.type == PieceType.Loop;
                     for (int k = from; k < to; k++)
                     {
                         var s0 = path.Samples[k];
                         var s1 = path.Samples[k + 1];
+                        if (!loopPiece && (s0.position.y - TrackPath.SurfaceHeight > 0.03f || s1.position.y - TrackPath.SurfaceHeight > 0.03f))
+                        {
+                            Parapet(b, path, s0, s1, side);
+                            continue;
+                        }
                         int stripe = Mathf.FloorToInt(s0.s / CurbStripe);
                         var sub = (stripe & 1) == 0 ? Sub.CurbRed : Sub.CurbWhite;
                         float hw = path.HalfWidth(s0);
@@ -461,6 +470,34 @@ namespace RailRush.Track
             return (o - GrooveHalfWidth, o + GrooveHalfWidth);
         }
 
+        /// <summary>Muro bajo en el borde exterior del tablero, entre dos muestras: cara de dentro, de arriba y de fuera
+        /// (que baja hasta la cara inferior del tablero, para que se vea parte del puente).</summary>
+        static void Parapet(Builder b, TrackPath path, TrackPath.Sample s0, TrackPath.Sample s1, float side)
+        {
+            float h0 = path.HalfWidth(s0), h1 = path.HalfWidth(s1);
+            Vector3 In(TrackPath.Sample smp, float hw) => smp.position + smp.right * side * hw;
+            Vector3 Out(TrackPath.Sample smp, float hw) => smp.position + smp.right * side * (hw + ParapetWidth);
+            Vector3 up = Vector3.up * ParapetHeight;
+            Vector3 down = Vector3.down * BridgeDeck;
+            var i0 = In(s0, h0); var i1 = In(s1, h1);
+            var o0 = Out(s0, h0); var o1 = Out(s1, h1);
+            var nIn = -s0.right * side;
+            var nOut = s0.right * side;
+            // Orden de vértices igual que los laterales y los pianos (cara visible hacia la normal).
+            if (side < 0)
+            {
+                b.Quad(Sub.Concrete, i0 + up, i0, i1, i1 + up, nIn);               // cara de dentro
+                b.Quad(Sub.Concrete, o0 + up, i0 + up, i1 + up, o1 + up, Vector3.up); // arriba
+                b.Quad(Sub.Concrete, o0 + down, o0 + up, o1 + up, o1 + down, nOut);    // cara de fuera
+            }
+            else
+            {
+                b.Quad(Sub.Concrete, i0, i0 + up, i1 + up, i1, nIn);
+                b.Quad(Sub.Concrete, i0 + up, o0 + up, o1 + up, i1 + up, Vector3.up);
+                b.Quad(Sub.Concrete, o0 + up, o0 + down, o1 + down, o1 + up, nOut);
+            }
+        }
+
         /// <summary>Materiales en el mismo orden que los submeshes.</summary>
         public static Material[] Materials(TrackLayout layout = null)
         {
@@ -480,6 +517,7 @@ namespace RailRush.Track
                 MaterialLibrary.Lit(new Color(0.05f, 0.05f, 0.05f), 0.3f),  // cuadros negros
                 MaterialLibrary.Lit(new Color(0.74f, 0.75f, 0.78f), 0.8f, 0.9f), // pletinas metálicas
                 MaterialLibrary.Lit(new Color(0.30f, 0.33f, 0.40f), 0.92f, 0.15f), // superdeslizante: liso y brillante
+                GroundTextures.Concrete() ?? MaterialLibrary.Lit(new Color(0.62f, 0.61f, 0.58f), 0.15f), // muro de hormigón
             };
         }
     }

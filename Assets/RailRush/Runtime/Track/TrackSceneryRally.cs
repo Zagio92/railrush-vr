@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using RailRush.Util;
+using RailRush.Cars;
 using UnityEngine;
 
 namespace RailRush.Track
@@ -93,7 +94,7 @@ namespace RailRush.Track
             if (Helipad.HasValue)
             {
                 ctx.Occupy(Helipad.Value, HelipadRadius + 0.03f);
-                ctx.NoGrass(Helipad.Value, HelipadRadius + 0.03f);
+                ctx.NoGrass(Helipad.Value, HelipadRadius + 0.06f);
             }
 
             var terrain = BuildTerrain(ctx, parent, pal);
@@ -234,7 +235,11 @@ namespace RailRush.Track
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = MaterialLibrary.LitTextured(TerrainTexture(ctx, t, pal, ox, oz), pal.snow ? 0.35f : 0.05f);
+            var baked = TerrainTexture(ctx, t, pal, ox, oz);
+            // De cerca, el grano real de Poly Haven (hierba, hierba seca o monte) sobre el horneado.
+            string detail = pal.snow ? null : ctx.Path.Layout.surface == TrackSurface.Tierra ? GroundTextures.Monte : GroundTextures.Hierba;
+            mr.sharedMaterial = (detail != null ? GroundTextures.TerrainMaterial(baked, detail, area.size, 0.3f, 0.05f) : null)
+                                ?? MaterialLibrary.LitTextured(baked, pal.snow ? 0.35f : 0.05f);
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             // Los coches que se salen caen sobre el monte, no lo atraviesan.
             var col = go.AddComponent<MeshCollider>();
@@ -254,10 +259,9 @@ namespace RailRush.Track
             int hgt = aspect >= 1f ? Mathf.Max(256, Mathf.RoundToInt(res / aspect)) : res;
             // Hierba (verde o seca en la versión de tierra) y tierra reales; se usa su dibujo y se conserva el tono de la
             // paleta (color / color medio de la textura). Sin texturas legibles, se queda la paleta de siempre.
-            var grassTex = pal.snow ? null : GroundTextures.Albedo(ctx.Path.Layout.surface == TrackSurface.Tierra ? GroundTextures.Seca : GroundTextures.Hierba);
-            var dirtTex = pal.snow ? null : GroundTextures.Albedo(GroundTextures.Tierra);
-            if (grassTex != null && !grassTex.isReadable) grassTex = null;
-            if (dirtTex != null && !dirtTex.isReadable) dirtTex = null;
+            // Se leen aunque no se hayan importado legibles (copia por la GPU). La tierra es "Brown Mud Dry" de Poly Haven.
+            var grassTex = pal.snow ? null : GroundTextures.ReadableAlbedo(ctx.Path.Layout.surface == TrackSurface.Tierra ? GroundTextures.Seca : GroundTextures.Hierba);
+            var dirtTex = pal.snow ? null : GroundTextures.ReadableAlbedo(GroundTextures.Monte) ?? GroundTextures.ReadableAlbedo(GroundTextures.Tierra);
             Color grassMean = grassTex != null ? grassTex.GetPixel(0, 0, grassTex.mipmapCount - 1) : Color.white;
             Color dirtMean = dirtTex != null ? dirtTex.GetPixel(0, 0, dirtTex.mipmapCount - 1) : Color.white;
             const float tile = 0.45f;
@@ -483,13 +487,26 @@ namespace RailRush.Track
             }
         }
 
+        /// <summary>Rocas de Poly Haven (boulder_01, namaqualand_boulder_03, rock_09; CC0) en Resources/RailRush/Rocks.</summary>
+        static readonly string[] RockModels = { "roca_a", "roca_b", "roca_c" };
+        const string RockFolder = "RailRush/Rocks/";
+
         static void BuildRocks(Context ctx, RallyTerrain t, RallyPalette pal)
         {
+            // Modelos reales con textura y normales; si faltan, las rocas facetadas de antes.
+            var models = new List<CarModelLibrary.Model>();
+            foreach (var n in RockModels)
+            {
+                var m = CarModelLibrary.Load(n, RockFolder);
+                if (m != null && m.mesh != null) models.Add(m);
+            }
+            var instances = new List<CombineInstance>[models.Count];
+            for (int i = 0; i < instances.Length; i++) instances[i] = new List<CombineInstance>();
             var rockA = ctx.Mesh.Get("rally_roca_a", pal.rock, 0.15f);
             var rockB = ctx.Mesh.Get("rally_roca_b", pal.rockDark, 0.15f);
             var snowCap = pal.snow ? ctx.Mesh.Get("rally_roca_nieve", new Color(0.95f, 0.97f, 1f), 0.35f) : null;
             int count = 0;
-            for (int tries = 0; tries < 3000 && count < 140; tries++)
+            for (int tries = 0; tries < 3000 && count < 110; tries++)
             {
                 var p = new Vector2(ctx.Range(ctx.Area.xMin, ctx.Area.xMax), ctx.Range(ctx.Area.yMin, ctx.Area.yMax));
                 if (!ctx.InArea(p, 0.04f)) continue;
@@ -502,13 +519,56 @@ namespace RailRush.Track
                 if (!ctx.FreeOfDecor(p, r)) continue;
                 var rot = Quaternion.Euler(ctx.Range(-15f, 15f), ctx.Range(0f, 360f), ctx.Range(-15f, 15f));
                 var scale = new Vector3(ctx.Range(0.9f, 1.4f), ctx.Range(0.55f, 0.9f), ctx.Range(0.8f, 1.2f));
-                var center = OnTerrain(t, p, r * scale.y * 0.25f);
-                Blob(ctx.Rng.NextDouble() < 0.5 ? rockA : rockB, center, r, scale, ctx.Rng, rot);
+                Vector3 center;
+                float top;
+                if (models.Count > 0)
+                {
+                    int mi = ctx.Rng.Next(models.Count);
+                    var mesh = models[mi].mesh;
+                    // Ancho 1 en el modelo: 2r de ancho, algo hundida en el terreno (sin bordes flotando en la ladera).
+                    float k = 2f * r;
+                    var s3 = new Vector3(k * scale.x, k * (0.8f + 0.5f * scale.y), k * scale.z);
+                    float height = mesh.bounds.size.y * s3.y;
+                    var basePos = OnTerrain(t, p, -height * 0.22f - slope * r * 0.35f);
+                    instances[mi].Add(new CombineInstance { mesh = mesh, transform = Matrix4x4.TRS(basePos, rot, s3) });
+                    center = basePos + Vector3.up * height * 0.5f;
+                    top = basePos.y + height;
+                    scale = new Vector3(scale.x, height / (2f * r), scale.z);
+                }
+                else
+                {
+                    center = OnTerrain(t, p, r * scale.y * 0.25f);
+                    Blob(ctx.Rng.NextDouble() < 0.5 ? rockA : rockB, center, r, scale, ctx.Rng, rot);
+                    top = center.y + r * scale.y;
+                }
                 if (snowCap != null)
-                    Blob(snowCap, center + Vector3.up * r * scale.y * 0.78f, r * 0.85f, new Vector3(scale.x, scale.y * 0.4f, scale.z), ctx.Rng, rot, smooth: true);
+                    Blob(snowCap, new Vector3(center.x, top - r * scale.y * 0.2f, center.z), r * 0.85f, new Vector3(scale.x, Mathf.Min(scale.y, 0.9f) * 0.4f, scale.z), ctx.Rng, rot, smooth: true);
                 ctx.Solid(center, new Vector3(r * scale.x * 1.5f, r * scale.y * 1.5f, r * scale.z * 1.5f), rot);
                 ctx.Occupy(p, r);
                 count++;
+            }
+
+            // Una malla por modelo de roca (pocas llamadas de dibujo).
+            for (int i = 0; i < models.Count; i++)
+            {
+                if (instances[i].Count == 0) continue;
+                var mesh = new Mesh { name = "Rocas " + RockModels[i], indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                mesh.CombineMeshes(instances[i].ToArray(), true, true);
+                var go = new GameObject("Rocas");
+                go.transform.SetParent(ctx.Root, false);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var mr = go.AddComponent<MeshRenderer>();
+                var d = models[i].data;
+                var mat = CarModelLibrary.TexturedMaterial(d.texture, null, d.normalMap, RockFolder);
+                if (mat != null)
+                {
+                    // Tono según el decorado: más gris y frío en la nieve, algo más cálido en la tierra.
+                    var tint = pal.snow ? new Color(0.82f, 0.85f, 0.92f) : ctx.Path.Layout.surface == TrackSurface.Tierra ? new Color(1f, 0.93f, 0.85f) : Color.white;
+                    mat = new Material(mat) { name = mat.name + "_" + ctx.Path.Layout.surface };
+                    MaterialLibrary.SetColor(mat, tint);
+                    if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", pal.snow ? 0.3f : 0.12f);
+                }
+                mr.sharedMaterial = mat != null ? mat : MaterialLibrary.Lit(pal.rock, 0.15f);
             }
         }
 

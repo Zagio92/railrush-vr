@@ -25,7 +25,7 @@ namespace RailRush.Tests
         {
             foreach (var f in new[] { "Rajdhani-Bold", "Rajdhani-SemiBold", "Inter-Regular", "Inter-SemiBold" })
                 Assert.IsNotNull(Resources.Load<Font>("RailRush/Fonts/" + f), f);
-            foreach (var i in new[] { "coche", "garaje", "circuitos", "records", "multijugador", "ajustes", "correr", "preparar", "izquierda", "derecha", "pintura" })
+            foreach (var i in new[] { "coche", "garaje", "circuitos", "records", "multijugador", "ajustes", "correr", "preparar", "izquierda", "derecha", "pintura", "tienda", "crear", "mejoras" })
                 Assert.IsNotNull(Resources.Load<Texture2D>("RailRush/UI/icon_" + i), i);
         }
 
@@ -51,6 +51,13 @@ namespace RailRush.Tests
             {
                 if (before != null) PlayerPrefs.SetString(key, before); else PlayerPrefs.DeleteKey(key);
             }
+        }
+
+        [Test]
+        public void RocasDePolyHaven()
+        {
+            foreach (var r in new[] { "roca_a", "roca_b", "roca_c" })
+                Assert.IsNotNull(CarModelLibrary.Load(r, "RailRush/Rocks/"), r);
         }
 
         [Test]

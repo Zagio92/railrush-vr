@@ -147,14 +147,20 @@ namespace RailRush.Cars
             preps[model] = null;
             var atlas = Resources.Load<Texture2D>(Folder + model + "_atlas");
             var mask = Resources.Load<Texture2D>(Folder + model + "_paint");
-            if (atlas == null || mask == null || !atlas.isReadable || !mask.isReadable) return null;
+            if (atlas == null || mask == null) return null;
             if (atlas.width != mask.width || atlas.height != mask.height)
             {
                 Debug.LogWarning($"[RailRush] La máscara de pintura de {model} no mide lo mismo que su textura.");
                 return null;
             }
-            var px = atlas.GetPixels32();
-            var mk = mask.GetPixels32();
+            // Se leen aunque estén importadas sin "legible" o comprimidas (antes, en el visor, solo se pintaba el Saeta 57).
+            var px = RailRush.Util.TextureRead.Pixels(atlas);
+            var mk = RailRush.Util.TextureRead.Pixels(mask, true);
+            if (px == null || mk == null || px.Length != mk.Length)
+            {
+                Debug.LogWarning($"[RailRush] No se pudo leer la textura o la máscara de pintura de {model}.");
+                return null;
+            }
             var index = new List<int>();
             var weight = new List<float>();
             var lums = new List<float>();

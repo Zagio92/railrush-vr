@@ -58,7 +58,7 @@ namespace RailRush.UI
         const string PrefRivals = "railrush_rivales", PrefDifficulty = "railrush_dificultad";
         const float PaintInterval = 0.08f;
 
-        enum Page { Car, Garage, Race, Tracks, Records, Settings }
+        enum Page { Car, Garage, Upgrades, Race, Tracks, Records, Settings, Shop }
         enum Style { Normal, Primary, Rail, Tab, Arrow, Card, Toggle, Slider, Swatch }
 
         class MenuButton
@@ -102,9 +102,9 @@ namespace RailRush.UI
         bool paintDirty;
         float lastPaint;
 
-        // Garaje.
-        readonly List<MenuButton> upgradeButtons = new List<MenuButton>();
-        Text garageCar, garageEffect, garageStatus;
+        // Garaje y mejoras.
+        readonly MenuButton[][] upgradeRows = new MenuButton[3][];
+        Text garageCar, garageParts, garageEffect, garageStatus, upgradesCar, upgradesEffect;
 
         // Carrera.
         RaceMode mode = RaceMode.ContraIA;
@@ -158,6 +158,8 @@ namespace RailRush.UI
             BuildTabs();
             BuildCarPage();
             BuildGaragePage();
+            BuildUpgradesPage();
+            BuildShopPage();
             BuildRacePage();
             BuildTracksPage();
             BuildRecordsPage();
@@ -204,8 +206,8 @@ namespace RailRush.UI
         void BuildRail()
         {
             float x = -575f, cy = PanelY - 20f;
-            UiKit.Box("Carril", transform, new Vector2(x, cy), new Vector2(120f, 820f), UiKit.Bg, 60f);
-            UiKit.Box("CarrilBorde", transform, new Vector2(x, cy), new Vector2(120f, 820f), new Color(UiKit.Blue.r, UiKit.Blue.g, UiKit.Blue.b, 0.3f), 60f, UiKit.RoundedOutline);
+            UiKit.Box("Carril", transform, new Vector2(x, cy), new Vector2(120f, 880f), UiKit.Bg, 60f);
+            UiKit.Box("CarrilBorde", transform, new Vector2(x, cy), new Vector2(120f, 880f), new Color(UiKit.Blue.r, UiKit.Blue.g, UiKit.Blue.b, 0.3f), 60f, UiKit.RoundedOutline);
             var items = new (string icon, string caption, Page? page)[]
             {
                 ("coche", "Coche", Page.Car),
@@ -213,18 +215,31 @@ namespace RailRush.UI
                 ("circuitos", "Circuitos", Page.Tracks),
                 ("records", "Récords", Page.Records),
                 ("multijugador", "Multijugador", null),
+                ("tienda", "Tienda", Page.Shop),
+                ("crear", "Crear pistas", null),
                 ("ajustes", "Ajustes", Page.Settings),
             };
-            float y = cy + 330f;
+            float y = cy + 370f;
             foreach (var it in items)
             {
                 var target = it.page;
-                var b = AddRound(globalButtons, transform, it.icon, new Vector2(x, y + 10f), 84f, Style.Rail,
+                var b = AddRound(globalButtons, transform, it.icon, new Vector2(x, y), 72f, Style.Rail,
                                  target.HasValue ? () => ShowPage(target.Value) : (Action)null);
-                b.caption = UiKit.Label(b.rt, it.caption, UiKit.BodySemi, 16, new Vector2(0f, -58f), new Vector2(118f, 24f), UiKit.Soft, TextAnchor.MiddleCenter);
-                if (target.HasValue) b.selected = () => page == target.Value;
-                else { b.enabled = false; b.caption.text = "Multijugador\n<size=12>próximamente</size>"; b.caption.rectTransform.sizeDelta = new Vector2(118f, 40f); b.caption.rectTransform.anchoredPosition = new Vector2(0f, -64f); }
-                y -= 132f;
+                b.caption = UiKit.Label(b.rt, it.caption, UiKit.BodySemi, 16, new Vector2(0f, -50f), new Vector2(118f, 24f), UiKit.Soft, TextAnchor.MiddleCenter);
+                if (target.HasValue)
+                {
+                    var pg = target.Value;
+                    b.selected = () => page == pg || (pg == Page.Garage && page == Page.Upgrades);
+                }
+                else
+                {
+                    // Multijugador y editor de pistas: todavía no.
+                    b.enabled = false;
+                    b.caption.text = it.caption + "\n<size=12>próximamente</size>";
+                    b.caption.rectTransform.sizeDelta = new Vector2(118f, 40f);
+                    b.caption.rectTransform.anchoredPosition = new Vector2(0f, -56f);
+                }
+                y -= 108f;
             }
         }
 
@@ -232,7 +247,7 @@ namespace RailRush.UI
         {
             float y = PanelY - PanelH * 0.5f - 62f;
             var prep = AddButton(globalButtons, transform, "PREPARAR", new Vector2(PanelX - 155f, y), new Vector2(290f, 76f), () => ShowPage(Page.Car), Style.Tab, "preparar");
-            prep.selected = () => page == Page.Car || page == Page.Garage;
+            prep.selected = () => page == Page.Car || page == Page.Garage || page == Page.Upgrades;
             var run = AddButton(globalButtons, transform, "CORRER", new Vector2(PanelX + 155f, y), new Vector2(290f, 76f), () => ShowPage(Page.Race), Style.Tab, "correr");
             run.selected = () => page == Page.Race || page == Page.Tracks;
         }
@@ -275,9 +290,10 @@ namespace RailRush.UI
             categoryChip = UiKit.Box("Categoria", p, new Vector2(ix0 + 20f + 55f, wy0 - 128f), new Vector2(110f, 34f), UiKit.Amber, 17f);
             carCategory = UiKit.Label(categoryChip.transform, "", UiKit.BodySemi, 19, Vector2.zero, new Vector2(102f, 30f), UiKit.Ink, TextAnchor.MiddleCenter);
             carWeight = UiKit.Label(p, "", UiKit.BodySemi, 18, new Vector2(cx + 65f, wy0 - 128f), new Vector2(w - 130f, 32f), UiKit.Soft, TextAnchor.MiddleRight);
-            carDesc = UiKit.Label(p, "", UiKit.Body, 21, new Vector2(cx, wy0 - 200f), new Vector2(w, 96f), UiKit.Soft, TextAnchor.UpperLeft);
-            tireHint = UiKit.Label(p, "", UiKit.Body, 18, new Vector2(cx, wy1 + 92f), new Vector2(w, 48f), UiKit.Muted, TextAnchor.LowerLeft);
-            tireButton = AddButton(list, p, "", new Vector2(cx, wy1 + 42f), new Vector2(w, 56f), CycleTires);
+            carDesc = UiKit.Label(p, "", UiKit.Body, 21, new Vector2(cx, wy0 - 202f), new Vector2(w, 88f), UiKit.Soft, TextAnchor.UpperLeft);
+            // Pista de neumáticos por encima del botón, sin tocar su marco de foco (antes se tapaba al señalarlo).
+            tireHint = UiKit.Label(p, "", UiKit.Body, 18, new Vector2(cx, wy1 + 100f), new Vector2(w, 44f), UiKit.Muted, TextAnchor.MiddleLeft);
+            tireButton = AddButton(list, p, "", new Vector2(cx, wy1 + 38f), new Vector2(w, 56f), CycleTires);
 
             // Taller de pintura.
             const float py0 = -75f, py1 = ContentBottom;
@@ -313,30 +329,86 @@ namespace RailRush.UI
         {
             var p = NewPage(Page.Garage);
             var list = pageButtons[Page.Garage];
+            // Elegir el coche en el garaje (el mismo que en la página Coche) y ver lo que lleva montado.
             const float wx0 = Left, wx1 = 150f, wy0 = ContentTop, wy1 = -50f;
             PreviewWindow(p, wx0, wx1, wy0, wy1);
             AddRound(list, p, "izquierda", new Vector2(wx0 + 50f, (wy0 + wy1) * 0.5f), 72f, Style.Arrow, () => { ChangeCar(-1); RefreshGarage(); });
             AddRound(list, p, "derecha", new Vector2(wx1 - 50f, (wy0 + wy1) * 0.5f), 72f, Style.Arrow, () => { ChangeCar(1); RefreshGarage(); });
 
-            // Mejoras a la derecha.
             const float ix0 = 180f, ix1 = Right;
             float cx = (ix0 + ix1) * 0.5f, w = ix1 - ix0 - 40f;
-            UiKit.Box("Mejoras", p, Center(ix0, ix1, ContentTop, ContentBottom), Size(ix0, ix1, ContentTop, ContentBottom), UiKit.Card, 22f);
-            UiKit.Label(p, "MEJORAS", UiKit.BodySemi, 22, new Vector2(cx, ContentTop - 32f), new Vector2(w, 30f), UiKit.Blue);
+            UiKit.Box("Montado", p, Center(ix0, ix1, ContentTop, ContentBottom), Size(ix0, ix1, ContentTop, ContentBottom), UiKit.Card, 22f);
+            UiKit.Label(p, "COCHE", UiKit.BodySemi, 22, new Vector2(cx, ContentTop - 32f), new Vector2(w, 30f), UiKit.Blue);
             garageCar = UiKit.Label(p, "", UiKit.Title, 44, new Vector2(cx, ContentTop - 80f), new Vector2(w, 54f), Color.white);
-            float y = ContentTop - 175f;
-            foreach (var up in Progression.Upgrades)
-            {
-                var u = up;
-                upgradeButtons.Add(AddButton(list, p, "", new Vector2(cx, y), new Vector2(w, 84f), () => BuyUpgrade(u)));
-                y -= 104f;
-            }
-            garageStatus = UiKit.Label(p, "", UiKit.Body, 20, new Vector2(cx, ContentBottom + 60f), new Vector2(w, 80f), UiKit.Amber, TextAnchor.MiddleLeft);
+            UiKit.Label(p, "LLEVA MONTADO", UiKit.BodySemi, 22, new Vector2(cx, ContentTop - 140f), new Vector2(w, 30f), UiKit.Blue);
+            garageParts = UiKit.Label(p, "", UiKit.Body, 22, new Vector2(cx, ContentTop - 245f), new Vector2(w, 170f), Color.white, TextAnchor.UpperLeft);
+            var up = AddButton(list, p, "Mejoras  ›", new Vector2(cx, ContentBottom + 62f), new Vector2(w, 90f), () => ShowPage(Page.Upgrades), Style.Normal, "mejoras");
+            up.label.font = UiKit.Title;
+            up.label.fontSize = up.label.resizeTextMaxSize = 40;
 
-            // Qué hace la mejora señalada, bajo la ventana.
-            UiKit.Box("Efecto", p, Center(Left, 150f, -75f, ContentBottom), Size(Left, 150f, -75f, ContentBottom), UiKit.Card, 22f);
-            UiKit.Label(p, "QUÉ CAMBIA", UiKit.BodySemi, 22, new Vector2((Left + 150f) * 0.5f, -107f), new Vector2(580f, 30f), UiKit.Blue);
-            garageEffect = UiKit.Label(p, "", UiKit.Body, 24, new Vector2((Left + 150f) * 0.5f, -235f), new Vector2(580f, 200f), UiKit.Soft, TextAnchor.UpperLeft);
+            // Cómo anda con lo montado, bajo la ventana.
+            UiKit.Box("Datos", p, Center(Left, 150f, -75f, ContentBottom), Size(Left, 150f, -75f, ContentBottom), UiKit.Card, 22f);
+            UiKit.Label(p, "CÓMO ANDA", UiKit.BodySemi, 22, new Vector2((Left + 150f) * 0.5f, -107f), new Vector2(580f, 30f), UiKit.Blue);
+            garageEffect = UiKit.Label(p, "", UiKit.Body, 22, new Vector2((Left + 150f) * 0.5f, -235f), new Vector2(580f, 200f), UiKit.Soft, TextAnchor.UpperLeft);
+        }
+
+        void BuildUpgradesPage()
+        {
+            var p = NewPage(Page.Upgrades);
+            var list = pageButtons[Page.Upgrades];
+            upgradesCar = UiKit.Label(p, "", UiKit.TitleSemi, 34, new Vector2(Right - 260f, ContentTop + 60f), new Vector2(500f, 44f), UiKit.Soft, TextAnchor.MiddleRight);
+            const float cw = 340f, gap = 30f, top = ContentTop, bottom = -150f;
+            var icons = new[] { "garaje", "circuitos", "coche" };
+            for (int k = 0; k < Progression.Upgrades.Length; k++)
+            {
+                var u = Progression.Upgrades[k];
+                float cx = Left + cw * 0.5f + k * (cw + gap);
+                UiKit.Box("Columna", p, new Vector2(cx, (top + bottom) * 0.5f), new Vector2(cw, top - bottom), UiKit.Card, 22f);
+                UiKit.Label(p, Progression.Name(u).ToUpperInvariant(), UiKit.Title, 40, new Vector2(cx, top - 38f), new Vector2(cw - 40f, 50f), Color.white, TextAnchor.MiddleCenter);
+                var row = new MenuButton[Progression.MaxLevel + 1];
+                for (int level = 0; level <= Progression.MaxLevel; level++)
+                {
+                    int lv = level;
+                    var b = AddButton(list, p, "", new Vector2(cx, top - 112f - level * 90f), new Vector2(cw - 30f, 78f), () => ChooseUpgrade(u, lv));
+                    b.label.alignment = TextAnchor.MiddleLeft;
+                    b.label.fontSize = b.label.resizeTextMaxSize = 22;
+                    b.selected = () => Progression.Data.For(SelectedCar).Equipped(u) == lv;
+                    row[level] = b;
+                }
+                upgradeRows[k] = row;
+            }
+            UiKit.Box("Efecto", p, Center(Left, Right, -170f, -285f), Size(Left, Right, -170f, -285f), UiKit.Card, 22f);
+            upgradesEffect = UiKit.Label(p, "", UiKit.Body, 24, Center(Left + 30f, Right - 30f, -175f, -280f), Size(Left + 30f, Right - 30f, -175f, -280f), UiKit.Soft);
+            AddButton(list, p, "‹  Garaje", new Vector2(Left + 150f, ContentBottom + 38f), new Vector2(300f, 64f), () => ShowPage(Page.Garage));
+            garageStatus = UiKit.Label(p, "", UiKit.Body, 22, new Vector2(240f, ContentBottom + 38f), new Vector2(740f, 64f), UiKit.Amber);
+        }
+
+        void BuildShopPage()
+        {
+            var p = NewPage(Page.Shop);
+            UiKit.Label(p, "Aquí verás los coches y circuitos nuevos que se puedan comprar: en paquetes (salen más a cuenta) o sueltos. " +
+                           "Lo que ganas jugando sirve para mejorar los coches del juego base.", UiKit.Body, 24,
+                        new Vector2((Left + Right) * 0.5f, ContentTop - 45f), new Vector2(Right - Left, 90f), UiKit.Soft, TextAnchor.UpperLeft);
+            var cards = new (string icon, string name, string desc)[]
+            {
+                ("coche", "Paquete de coches", "Varios coches nuevos de una categoría (GT, rally, clásicos...)."),
+                ("circuitos", "Paquete de circuitos", "Circuitos nuevos con su decorado y sus retos."),
+                ("coche", "Coches sueltos", "Un coche nuevo, con su pintura y sus mejoras."),
+                ("circuitos", "Circuitos sueltos", "Un circuito nuevo para correr contra el crono o la IA."),
+            };
+            const float cw = 525f, ch = 250f;
+            for (int i = 0; i < cards.Length; i++)
+            {
+                var c = cards[i];
+                var pos = new Vector2(Left + cw * 0.5f + (i % 2) * (cw + 30f), ContentTop - 130f - ch * 0.5f - (i / 2) * (ch + 25f));
+                var card = UiKit.Box("Tarjeta", p, pos, new Vector2(cw, ch), UiKit.Card, 22f);
+                UiKit.Disc("Fondo", card.transform, new Vector2(-cw * 0.5f + 80f, 30f), 104f, UiKit.ButtonIdle);
+                UiKit.IconImage(c.icon, card.transform, new Vector2(-cw * 0.5f + 80f, 30f), 60f, UiKit.Blue);
+                UiKit.Label(card.transform, c.name, UiKit.Title, 38, new Vector2(70f, 60f), new Vector2(cw - 200f, 48f), Color.white);
+                UiKit.Label(card.transform, c.desc, UiKit.Body, 20, new Vector2(70f, -5f), new Vector2(cw - 200f, 70f), UiKit.Soft, TextAnchor.UpperLeft);
+                var chip = UiKit.Box("Pronto", card.transform, new Vector2(cw * 0.5f - 110f, -ch * 0.5f + 34f), new Vector2(180f, 36f), new Color(0.35f, 0.38f, 0.45f), 18f);
+                UiKit.Label(chip.transform, "PRÓXIMAMENTE", UiKit.BodySemi, 17, Vector2.zero, new Vector2(170f, 32f), UiKit.Ink, TextAnchor.MiddleCenter);
+            }
         }
 
         void BuildRacePage()
@@ -521,6 +593,8 @@ namespace RailRush.UI
         {
             (Page.Car, "PREPARAR  ›  COCHE", "TU COCHE"),
             (Page.Garage, "PREPARAR  ›  GARAJE", "GARAJE"),
+            (Page.Upgrades, "PREPARAR  ›  GARAJE  ›  MEJORAS", "MEJORAS"),
+            (Page.Shop, "TIENDA", "TIENDA"),
             (Page.Race, "CORRER  ›  CARRERA", "CARRERA"),
             (Page.Tracks, "CORRER  ›  CIRCUITOS", "CIRCUITOS"),
             (Page.Records, "RÉCORDS Y RETOS", "RÉCORDS Y RETOS"),
@@ -610,12 +684,13 @@ namespace RailRush.UI
             {
                 Page.Race => pageButtons[p].IndexOf(goButton),
                 Page.Car => pageButtons[p].IndexOf(tireButton),
+                Page.Garage => pageButtons[p].Count - 1,
                 _ => 0,
             };
             if (focus < 0 || !active[focus].enabled) focus = active.FindIndex(b => b.enabled);
             dragging = null;
             if (car) { LoadPaint(); BuildPreview(); }
-            if (p == Page.Garage) RefreshGarage();
+            if (p == Page.Garage || p == Page.Upgrades) RefreshGarage();
             if (p == Page.Records) RefreshRecords();
             if (p == Page.Settings) RefreshHeight();
             RefreshLabels();
@@ -655,34 +730,68 @@ namespace RailRush.UI
         {
             var car = SelectedCar;
             var up = Progression.Data.For(car);
-            var weighed = new CarSpec();
-            CarCatalog.Apply(weighed, car);
-            Progression.ApplyUpgrades(weighed, up);
-            garageCar.text = $"{CarCatalog.Name(car)}  <size=26><color=#C8D1E6>{weighed.TotalGrams:0.#} g</color></size>";
-            for (int i = 0; i < Progression.Upgrades.Length; i++)
+            var stock = new CarSpec();
+            CarCatalog.Apply(stock, car);
+            var tuned = new CarSpec();
+            CarCatalog.Apply(tuned, car);
+            Progression.ApplyUpgrades(tuned, up);
+            garageCar.text = CarCatalog.Name(car);
+            upgradesCar.text = CarCatalog.Name(car);
+            var sb = new System.Text.StringBuilder();
+            foreach (var u in Progression.Upgrades)
+                sb.Append($"<color=#C8D1E6>{Progression.Name(u)}</color>\n<b>{Progression.PartName(u, up.Equipped(u))}</b>\n");
+            garageParts.text = sb.ToString().TrimEnd();
+            garageEffect.text =
+                $"Velocidad punta   {Pct(tuned.maxSpeed, stock.maxSpeed)}\n" +
+                $"Aceleración   {Pct(tuned.accelRate, stock.accelRate)}\n" +
+                $"Imán   {Pct(tuned.magnetGrip, stock.magnetGrip)}\n" +
+                $"Peso   {tuned.TotalGrams:0.#} g  (de serie {stock.TotalGrams:0.#} g)";
+
+            for (int k = 0; k < Progression.Upgrades.Length; k++)
             {
-                var u = Progression.Upgrades[i];
-                int level = up.Level(u);
-                int price = Progression.Price(u, level);
-                string dots = new string('■', level) + new string('□', Progression.MaxLevel - level);
-                upgradeButtons[i].label.alignment = TextAnchor.MiddleLeft;
-                upgradeButtons[i].label.text = $"{Progression.Name(u)}   <color=#29A8FF>{dots}</color>\n<size=20>"
-                                               + (price < 0 ? "Al máximo" : $"<color=#FFB31A>{price} monedas</color>") + "</size>";
-                upgradeButtons[i].enabled = price >= 0;
+                var u = Progression.Upgrades[k];
+                int owned = up.Level(u), on = up.Equipped(u);
+                for (int level = 0; level <= Progression.MaxLevel; level++)
+                {
+                    var b = upgradeRows[k][level];
+                    string state;
+                    if (level == on) state = "Montada";
+                    else if (level == 0) state = "Pieza de serie · montar";
+                    else if (level <= owned) state = "Comprada · montar";
+                    else if (level == owned + 1) state = $"<color=#FFB31A>{Progression.Price(u, owned)} monedas</color>";
+                    else state = $"Compra antes la fase {level - 1}";
+                    b.label.text = $"{Progression.PartName(u, level)}\n<size=18>{state}</size>";
+                    b.enabled = level <= owned + 1;
+                }
             }
             RefreshHeader();
         }
 
-        void BuyUpgrade(Upgrade u)
+        static string Pct(float v, float stock)
+        {
+            float d = (v / Mathf.Max(1e-4f, stock) - 1f) * 100f;
+            return Mathf.Abs(d) < 0.5f ? "de serie" : $"<color=#29A8FF>{(d > 0 ? "+" : "")}{d:0} %</color>";
+        }
+
+        /// <summary>Pieza elegida: si está comprada se monta; si es la siguiente fase, se compra (y se monta).</summary>
+        void ChooseUpgrade(Upgrade u, int level)
         {
             var car = SelectedCar;
-            int level = Progression.Data.For(car).Level(u);
-            int price = Progression.Price(u, level);
-            if (price < 0) return;
-            if (Progression.Buy(car, u))
-                garageStatus.text = $"{Progression.Name(u)} mejorado a nivel {level + 1}.";
-            else
-                garageStatus.text = $"Te faltan {price - Progression.Data.coins} monedas. Gana carreras o cumple retos.";
+            var up = Progression.Data.For(car);
+            int owned = up.Level(u);
+            if (level <= owned)
+            {
+                Progression.Equip(car, u, level);
+                garageStatus.text = $"{Progression.Name(u)}: montada la pieza {Progression.PartName(u, level).ToLowerInvariant()}.";
+            }
+            else if (level == owned + 1)
+            {
+                int price = Progression.Price(u, owned);
+                if (Progression.Buy(car, u))
+                    garageStatus.text = $"Comprada y montada: {Progression.Name(u)} {Progression.PartName(u, level)}.";
+                else
+                    garageStatus.text = $"Te faltan {price - Progression.Data.coins} monedas. Gana carreras o cumple retos.";
+            }
             RefreshGarage();
         }
 
@@ -1042,7 +1151,7 @@ namespace RailRush.UI
                 return;
             }
             if (page == Page.Car) ChangeCar(dir > 0 ? 1 : -1);
-            else if (page == Page.Garage) { ChangeCar(dir > 0 ? 1 : -1); RefreshGarage(); }
+            else if (page == Page.Garage || page == Page.Upgrades) { ChangeCar(dir > 0 ? 1 : -1); RefreshGarage(); }
         }
 
         bool TryHandRay(XRNode node, Transform hand, out Ray ray)
@@ -1111,10 +1220,17 @@ namespace RailRush.UI
 
         void Paint()
         {
-            if (page == Page.Garage && garageEffect != null)
+            if (page == Page.Upgrades && upgradesEffect != null)
             {
-                int i = focus >= 0 && focus < active.Count ? upgradeButtons.IndexOf(active[focus]) : -1;
-                garageEffect.text = i >= 0 ? Progression.Effect(Progression.Upgrades[i]) : "Señala una mejora para ver qué cambia en el coche.";
+                string text = "Señala una pieza para ver qué cambia. Las compradas se pueden montar y desmontar cuando quieras.";
+                var f = focus >= 0 && focus < active.Count ? active[focus] : null;
+                for (int k = 0; k < upgradeRows.Length && f != null; k++)
+                {
+                    int level = Array.IndexOf(upgradeRows[k], f);
+                    if (level >= 0) text = $"<b>{Progression.Name(Progression.Upgrades[k])} · {Progression.PartName(Progression.Upgrades[k], level)}</b>\n"
+                                           + Progression.PartEffect(Progression.Upgrades[k], level);
+                }
+                upgradesEffect.text = text;
             }
             for (int i = 0; i < active.Count; i++)
             {

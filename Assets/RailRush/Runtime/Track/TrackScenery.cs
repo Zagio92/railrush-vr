@@ -44,7 +44,7 @@ namespace RailRush.Track
             if (Helipad.HasValue)
             {
                 ctx.Occupy(Helipad.Value, HelipadRadius + 0.03f);
-                ctx.NoGrass(Helipad.Value, HelipadRadius + 0.03f);
+                ctx.NoGrass(Helipad.Value, HelipadRadius + 0.06f);
             }
             BuildTrees(ctx);
             BuildGrass(ctx, null);
@@ -560,7 +560,7 @@ namespace RailRush.Track
             var seatsB = ctx.Mesh.Get("asientos_b", new Color(0.85f, 0.15f, 0.12f), 0.4f);
             var roof = ctx.Mesh.Get("tejado", new Color(0.93f, 0.93f, 0.95f), 0.5f, 0.2f);
             var pillar = ctx.Mesh.Get("poste", new Color(0.35f, 0.36f, 0.38f), 0.3f, 0.5f);
-            var crowd = ctx.Mesh.Get("publico", new Color(0.9f, 0.78f, 0.6f), 0.2f);
+            var people = new Crowd(ctx);
 
             const int tiers = 6;
             float tierD = depth / tiers, tierH = 0.012f;
@@ -577,13 +577,13 @@ namespace RailRush.Track
                     float u = -len * 0.5f + len * (b + 0.5f) / blocks;
                     var sc = basePos + fwd * u + right * (tierD * (t + 0.35f)) + Vector3.up * (h + 0.002f);
                     ((b + t) % 3 == 0 ? seatsB : seatsA).Box(sc, new Vector3(len / blocks * 0.94f, 0.004f, tierD * 0.45f), rot);
-                    // Algo de público: puntitos de colores.
-                    if (ctx.Rng.NextDouble() < 0.7)
-                    {
-                        float pu = u + ctx.Range(-0.03f, 0.03f);
-                        var pc = basePos + fwd * pu + right * (tierD * (t + 0.55f)) + Vector3.up * (h + 0.006f);
-                        crowd.Box(pc, new Vector3(0.006f, 0.008f, 0.005f), rot);
-                    }
+                }
+                // Público sentado (muñecos con camiseta, cabeza, pelo y brazos; algunos animando con los brazos en alto).
+                for (float u = -len * 0.5f + 0.008f; u < len * 0.5f - 0.006f; u += 0.0115f)
+                {
+                    if (ctx.Rng.NextDouble() > 0.72) continue;
+                    var seat = basePos + fwd * (u + ctx.Range(-0.002f, 0.002f)) + right * (tierD * (t + 0.55f)) + Vector3.up * (h + 0.0005f);
+                    people.Seated(seat, rot, right);
                 }
             }
             // Tejado sobre pilares.
@@ -595,6 +595,63 @@ namespace RailRush.Track
             ctx.Solid(roofCenter, new Vector3(len + 0.04f, 0.005f, depth + 0.05f), Quaternion.AngleAxis(-side * 6f, fwd) * rot);
 
             ctx.Occupy(new Vector2(basePos.x, basePos.z) + new Vector2(right.x, right.z) * depth * 0.5f, len * 0.5f + 0.05f);
+        }
+
+        /// <summary>
+        /// Muñecos de público para las gradas, hechos con cajas (unos 16 mm sentados), en pocos materiales: camisetas
+        /// de varios colores, tonos de piel, pelo y pantalones. Miran a la pista (hacia -<c>outward</c>).
+        /// </summary>
+        sealed class Crowd
+        {
+            readonly Context ctx;
+            readonly MeshPart[] shirts, skins, hair;
+            readonly MeshPart legs;
+
+            public Crowd(Context ctx)
+            {
+                this.ctx = ctx;
+                var shirtColors = new[]
+                {
+                    new Color(0.85f, 0.12f, 0.1f), new Color(0.16f, 0.66f, 1f), new Color(1f, 0.70f, 0.1f), new Color(0.95f, 0.95f, 0.93f),
+                    new Color(0.12f, 0.45f, 0.2f), new Color(0.1f, 0.12f, 0.2f), new Color(0.6f, 0.2f, 0.6f),
+                };
+                shirts = new MeshPart[shirtColors.Length];
+                for (int i = 0; i < shirts.Length; i++) shirts[i] = ctx.Mesh.Get("publico_camiseta_" + i, shirtColors[i], 0.25f);
+                var skinColors = new[] { new Color(0.95f, 0.78f, 0.64f), new Color(0.78f, 0.57f, 0.42f), new Color(0.45f, 0.30f, 0.2f) };
+                skins = new MeshPart[skinColors.Length];
+                for (int i = 0; i < skins.Length; i++) skins[i] = ctx.Mesh.Get("publico_piel_" + i, skinColors[i], 0.3f);
+                var hairColors = new[] { new Color(0.12f, 0.08f, 0.05f), new Color(0.35f, 0.22f, 0.1f), new Color(0.8f, 0.65f, 0.35f), new Color(0.55f, 0.55f, 0.55f) };
+                hair = new MeshPart[hairColors.Length];
+                for (int i = 0; i < hair.Length; i++) hair[i] = ctx.Mesh.Get("publico_pelo_" + i, hairColors[i], 0.2f);
+                legs = ctx.Mesh.Get("publico_pantalon", new Color(0.13f, 0.16f, 0.26f), 0.2f);
+            }
+
+            public void Seated(Vector3 seat, Quaternion rot, Vector3 outward)
+            {
+                var rng = ctx.Rng;
+                // Que la pista quede a su -z (mirando al frente).
+                if (Vector3.Dot(rot * Vector3.forward, outward) < 0f) rot *= Quaternion.Euler(0f, 180f, 0f);
+                float k = 0.9f + 0.25f * (float)rng.NextDouble();   // niños y mayores
+                var turn = rot * Quaternion.Euler(0f, ctx.Range(-12f, 12f), 0f);
+                Vector3 P(float x, float y, float z) => seat + turn * new Vector3(x, y, z) * k;
+                Vector3 S(float x, float y, float z) => new Vector3(x, y, z) * k;
+                var shirt = shirts[rng.Next(shirts.Length)];
+                var skin = skins[rng.Next(skins.Length)];
+                // Muslos hacia la pista (local -z) y espinillas colgando del escalón.
+                legs.Box(P(0f, 0.0016f, -0.0032f), S(0.0062f, 0.0028f, 0.0062f), turn);
+                legs.Box(P(0f, -0.0022f, -0.0062f), S(0.0058f, 0.0055f, 0.0024f), turn);
+                // Tronco y cabeza.
+                shirt.Box(P(0f, 0.0068f, 0f), S(0.0068f, 0.0078f, 0.0042f), turn);
+                skin.Box(P(0f, 0.0128f, -0.0002f), S(0.0044f, 0.0046f, 0.0044f), turn);
+                if (rng.NextDouble() < 0.75) hair[rng.Next(hair.Length)].Box(P(0f, 0.0154f, 0.0004f), S(0.0048f, 0.0014f, 0.0048f), turn);
+                // Brazos: abajo, o en alto animando.
+                bool cheer = rng.NextDouble() < 0.22;
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    if (cheer) skin.Box(P(sx * 0.0045f, 0.0135f, -0.0005f), S(0.0017f, 0.0068f, 0.0017f), turn * Quaternion.Euler(0f, 0f, -sx * 12f));
+                    else shirt.Box(P(sx * 0.0043f, 0.0062f, -0.0012f), S(0.0017f, 0.0062f, 0.0018f), turn);
+                }
+            }
         }
 
         static void Pits(Context ctx, float s, float side, float len)

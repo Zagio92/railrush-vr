@@ -15,14 +15,39 @@ namespace RailRush.Progress
         Peso = 2,    // carrocería aligerada: acelera y frena antes
     }
 
-    /// <summary>Nivel de mejoras de un coche.</summary>
+    /// <summary>
+    /// Piezas de un coche: hasta qué fase se ha comprado cada mejora (motor, grip, weight: 0 = de serie, 1-3 = fases)
+    /// y qué fase lleva montada (se puede montar cualquiera de las compradas, también la de serie).
+    /// </summary>
     [Serializable]
     public class CarUpgrades
     {
         public int car;
         public int motor, grip, weight;
+        /// <summary>Fase montada de cada mejora; -1 = la más alta comprada (partidas guardadas antes de poder elegir).</summary>
+        public int motorOn = -1, gripOn = -1, weightOn = -1;
 
+        /// <summary>Fase más alta comprada.</summary>
         public int Level(Upgrade u) => u switch { Upgrade.Motor => motor, Upgrade.Agarre => grip, _ => weight };
+
+        /// <summary>Fase montada (0 = pieza de serie).</summary>
+        public int Equipped(Upgrade u)
+        {
+            int on = u switch { Upgrade.Motor => motorOn, Upgrade.Agarre => gripOn, _ => weightOn };
+            int owned = Level(u);
+            return on < 0 ? owned : Mathf.Min(on, owned);
+        }
+
+        public void Equip(Upgrade u, int level)
+        {
+            level = Mathf.Clamp(level, 0, Level(u));
+            switch (u)
+            {
+                case Upgrade.Motor: motorOn = level; break;
+                case Upgrade.Agarre: gripOn = level; break;
+                default: weightOn = level; break;
+            }
+        }
 
         public void Set(Upgrade u, int level)
         {
@@ -204,7 +229,7 @@ namespace RailRush.Progress
         public static string Name(Upgrade u) => u switch
         {
             Upgrade.Motor => "Motor",
-            Upgrade.Agarre => "Imán y neumáticos",
+            Upgrade.Agarre => "Imán",
             _ => "Aligerado",
         };
 
@@ -214,6 +239,47 @@ namespace RailRush.Progress
             Upgrade.Agarre => "Más velocidad en curva antes de derrapar",
             _ => "Carrocería 2,5 g más ligera: acelera, frena y agarra más",
         };
+
+        /// <summary>Nombre de la pieza de cada fase (0 = de serie).</summary>
+        public static string PartName(Upgrade u, int level)
+        {
+            level = Mathf.Clamp(level, 0, MaxLevel);
+            string[] names = u switch
+            {
+                Upgrade.Motor => new[] { "De serie", "Fase 1 · Sport", "Fase 2 · Competición", "Fase 3 · Bobinado a mano" },
+                Upgrade.Agarre => new[] { "De serie", "Fase 1 · Ferrita", "Fase 2 · Neodimio", "Fase 3 · Neodimio doble" },
+                _ => new[] { "De serie", "Fase 1 · −2,5 g", "Fase 2 · −5 g", "Fase 3 · −7,5 g" },
+            };
+            return names[level];
+        }
+
+        /// <summary>Qué cambia una fase respecto a la pieza de serie (texto para el menú).</summary>
+        public static string PartEffect(Upgrade u, int level)
+        {
+            if (level <= 0)
+                return u switch
+                {
+                    Upgrade.Motor => "Motor de serie del coche.",
+                    Upgrade.Agarre => "Imán de serie del coche.",
+                    _ => "Carrocería de serie, sin aligerar.",
+                };
+            return u switch
+            {
+                Upgrade.Motor => $"+{4 * level} % de velocidad punta y +{6 * level} % de aceleración.",
+                Upgrade.Agarre => $"Imán +{6 * level} % más fuerte: entra más rápido en las curvas antes de derrapar.",
+                _ => $"Carrocería {WeightPerLevelGrams * level:0.#} g más ligera: acelera, frena y agarra más.",
+            };
+        }
+
+        /// <summary>Monta una fase ya comprada (o la de serie). False si no está comprada.</summary>
+        public static bool Equip(CarModelChoice car, Upgrade u, int level)
+        {
+            var up = Data.For(car);
+            if (level < 0 || level > up.Level(u)) return false;
+            up.Equip(u, level);
+            Save();
+            return true;
+        }
 
         /// <summary>Precio del siguiente nivel (nivel actual 0, 1 o 2), o -1 si ya está al máximo.</summary>
         public static int Price(Upgrade u, int currentLevel)
@@ -237,6 +303,7 @@ namespace RailRush.Progress
                 Data.coins -= price;
             }
             up.Set(u, level + 1);
+            up.Equip(u, level + 1);   // la pieza recién comprada se monta (se puede volver a otra en el garaje)
             Save();
             return true;
         }
@@ -251,7 +318,9 @@ namespace RailRush.Progress
         {
             // Cada nivel: motor +4 % de punta y +6 % de aceleración; agarre +6 % de imán; peso: carrocería 2,5 g
             // más ligera (aligerada por dentro), que con la física del peso da más aceleración, freno e imán.
-            int m = Mathf.Clamp(up.motor, 0, MaxLevel), g = Mathf.Clamp(up.grip, 0, MaxLevel), w = Mathf.Clamp(up.weight, 0, MaxLevel);
+            // Cuenta la fase montada, no la más alta comprada.
+            int m = Mathf.Clamp(up.Equipped(Upgrade.Motor), 0, MaxLevel), g = Mathf.Clamp(up.Equipped(Upgrade.Agarre), 0, MaxLevel),
+                w = Mathf.Clamp(up.Equipped(Upgrade.Peso), 0, MaxLevel);
             spec.maxSpeed *= 1f + 0.04f * m;
             spec.accelRate *= 1f + 0.06f * m;
             spec.magnetGrip *= 1f + 0.06f * g;

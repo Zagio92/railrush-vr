@@ -140,9 +140,38 @@ def paint():
     return im
 
 
+def shop():
+    im, d = canvas()
+    # Bolsa de la tienda con asas.
+    d.rounded_rectangle((96, 180, 416, 460), 34, fill=W)
+    d.arc((170, 70, 342, 250), 180, 360, fill=W, width=34)
+    d.ellipse((168, 230, 200, 262), fill=CLEAR)
+    d.ellipse((312, 230, 344, 262), fill=CLEAR)
+    return im
+
+
+def build():
+    im, d = canvas()
+    # Pieza de pista curva con un "+" (crear pistas).
+    d.arc((40, 120, 420, 500), 180, 270, fill=W, width=110)
+    d.line([(108, 350), (108, 470)], fill=CLEAR, width=10)
+    d.arc((95, 175, 365, 445), 180, 270, fill=CLEAR, width=8)
+    d.rectangle((330, 60, 380, 260), fill=W)
+    d.rectangle((255, 135, 455, 185), fill=W)
+    return im
+
+
+def bolt():
+    im, d = canvas()
+    # Rayo (mejoras).
+    d.polygon([(300, 40), (120, 290), (240, 290), (190, 472), (392, 200), (268, 200)], fill=W)
+    return im
+
+
 ICONS = {"coche": car, "garaje": gauge, "circuitos": track, "records": trophy, "multijugador": people,
          "ajustes": gear, "correr": flag, "preparar": wrench, "izquierda": lambda: chevron(True),
-         "derecha": lambda: chevron(False), "pintura": paint}
+         "derecha": lambda: chevron(False), "pintura": paint,
+         "tienda": shop, "crear": build, "mejoras": bolt}
 
 if __name__ == "__main__":
     out = os.path.join(os.path.dirname(__file__), "..", "..", "Assets", "RailRush", "Resources", "RailRush", "UI")

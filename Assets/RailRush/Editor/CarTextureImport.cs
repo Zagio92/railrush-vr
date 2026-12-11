@@ -9,6 +9,9 @@ namespace RailRush.EditorTools
     /// </summary>
     public class CarTextureImport : AssetPostprocessor
     {
+        /// <summary>Al cambiar las reglas se sube la versión para que Unity reimporte las texturas afectadas.</summary>
+        public override uint GetVersion() => 4;
+
         void OnPreprocessTexture()
         {
             string path = assetPath.Replace('\\', '/');
@@ -43,7 +46,8 @@ namespace RailRush.EditorTools
                 gt.wrapMode = UnityEngine.TextureWrapMode.Repeat;
                 gt.anisoLevel = 8;
                 if (path.EndsWith("_nor.jpg")) gt.textureType = TextureImporterType.NormalMap;
-                else if (!path.EndsWith("/cesped.jpg"))
+                else if (path.EndsWith("_det.png")) gt.sRGBTexture = false;   // detalle ×2 del terreno: valores lineales
+                else if (path.EndsWith("/hierba.jpg") || path.EndsWith("/seca.jpg") || path.EndsWith("/tierra.jpg") || path.EndsWith("/monte.jpg"))
                 {
                     // Se leen en la CPU: sin comprimir (GetPixel no lee todos los formatos comprimidos).
                     gt.isReadable = true;
@@ -51,7 +55,7 @@ namespace RailRush.EditorTools
                 }
                 return;
             }
-            if (!path.Contains("/Resources/RailRush/Cars/") && !path.Contains("/Resources/RailRush/Drone/")) return;
+            if (!path.Contains("/Resources/RailRush/Cars/") && !path.Contains("/Resources/RailRush/Drone/") && !path.Contains("/Resources/RailRush/Rocks/")) return;
             var ti = (TextureImporter)assetImporter;
             ti.mipmapEnabled = true;
             ti.anisoLevel = 4;

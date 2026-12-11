@@ -86,5 +86,19 @@ namespace RailRush.Tests
             Assert.IsFalse(Progression.Data.HasChallenge("otro", Challenge.GanarEnDificil));
             Assert.AreEqual(coins, Progression.Data.coins);
         }
+
+        [Test]
+        public void SeMontaCualquierFaseComprada()
+        {
+            var up = new CarUpgrades { motor = 2 };
+            Assert.AreEqual(2, up.Equipped(Upgrade.Motor), "Partidas antiguas: montada la más alta");
+            up.Equip(Upgrade.Motor, 0);
+            Assert.AreEqual(0, up.Equipped(Upgrade.Motor));
+            var stock = new CarSpec(); var tuned = new CarSpec();
+            Progression.ApplyUpgrades(tuned, up);
+            Assert.AreEqual(stock.maxSpeed, tuned.maxSpeed, 1e-5f, "Con la de serie montada no hay mejora");
+            up.Equip(Upgrade.Motor, 3);
+            Assert.AreEqual(2, up.Equipped(Upgrade.Motor), "No se monta una fase sin comprar");
+        }
     }
 }

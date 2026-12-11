@@ -132,6 +132,10 @@ medio. La mejora de Peso del garaje quita 2,5 g de carrocería por nivel.
   Seleccionado = relleno azul; foco = marco ámbar. Al cambiar de circuito el mundo se reconstruye y el menú se reabre en Carrera.
 - `UI/UiKit.cs`: paleta, fuentes (Resources/RailRush/Fonts, OFL en Docs/Licencias) y sprites redondeados generados al vuelo.
 - `UI/TrackMaps.cs`: planos de los circuitos dibujados desde el trazado.
+- Garaje: elegir coche y botón Mejoras (página propia): motor, imán y aligerado en fases 1-3; se compran en orden y se
+  monta cualquiera de las compradas, también la de serie (`CarUpgrades.Equipped/Equip`, campos `motorOn/gripOn/weightOn`).
+- Carril: Tienda (página informativa, próximamente) y Crear pistas (desactivado, próximamente).
+- Pantalla de inicio: `Editor/SplashSetup.cs` pone la portada (Assets/RailRush/Splash) sin el logo de Unity antes de cada build.
 - `Cars/CarPaint.cs`: color por coche (PlayerPrefs `railrush_pintura_<coche>`). Los coches con textura usan la máscara
   `<modelo>_paint.png` (`Tools/car_model/make_paint_masks.py`) y se repinta la chapa conservando el sombreado; el Saeta 57 cambia
   `bodyColor`. Solo el coche del jugador lleva la pintura; las ruedas quedan de serie.

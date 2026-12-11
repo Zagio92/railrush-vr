@@ -29,6 +29,7 @@ namespace RailRush.EditorTools
         {
             bool urpOk = EnsureUrp(out string urpReport);
             EnsureMaterials();
+            SplashSetup.Apply();
             EnsurePlayerSettings();
             string questReport = QuestSetup.Apply();
             CreateScene();
@@ -151,6 +152,15 @@ namespace RailRush.EditorTools
                 carMat.EnableKeyword("_METALLICSPECGLOSSMAP");
                 if (glow) carMat.EnableKeyword("_EMISSION");
                 EditorUtility.SetDirty(carMat);
+            }
+            // Terreno del rally: textura horneada + detalle ×2 y normales de detalle (texturas de Poly Haven de cerca).
+            CreateMaterialIfMissing(ResourcesFolder + "/RR_LitDetail.mat", "Universal Render Pipeline/Lit");
+            var detailMat = AssetDatabase.LoadAssetAtPath<Material>(ResourcesFolder + "/RR_LitDetail.mat");
+            if (detailMat != null && (!detailMat.IsKeywordEnabled("_DETAIL_MULX2") || !detailMat.IsKeywordEnabled("_NORMALMAP")))
+            {
+                detailMat.EnableKeyword("_NORMALMAP");
+                detailMat.EnableKeyword("_DETAIL_MULX2");
+                EditorUtility.SetDirty(detailMat);
             }
             // Variante transparente para el coche fantasma de la contrarreloj.
             CreateMaterialIfMissing(ResourcesFolder + "/RR_Ghost.mat", "Universal Render Pipeline/Lit");

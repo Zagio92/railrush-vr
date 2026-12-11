@@ -88,7 +88,9 @@ namespace RailRush.Race
             if (!queue.Contains(car) && car != target) queue.Enqueue(car);
         }
 
-        Vector3 ParkedPosition => padPos + Vector3.up * (BellyDrop + 0.006f);
+        /// <summary>Alto de la base del helipuerto (encima van el aro y el centro, 1,5 mm más cada uno).</summary>
+        const float PadBase = 0.008f;
+        Vector3 ParkedPosition => padPos + Vector3.up * (BellyDrop + PadBase + 0.004f);
 
         // ------------------------------------------------------------------ construcción
 
@@ -101,13 +103,16 @@ namespace RailRush.Race
             var concrete = MaterialLibrary.Lit(new Color(0.2f, 0.21f, 0.23f), 0.3f);
             var amber = MaterialLibrary.Lit(EyeBusy, 0.4f);
             var white = MaterialLibrary.Lit(new Color(0.92f, 0.92f, 0.9f), 0.3f);
-            MaterialLibrary.Primitive(PrimitiveType.Cylinder, pad, new Vector3(0f, 0.003f, 0f), new Vector3(r * 2f, 0.003f, r * 2f), concrete, "Base");
-            MaterialLibrary.Primitive(PrimitiveType.Cylinder, pad, new Vector3(0f, 0.0035f, 0f), new Vector3(r * 1.8f, 0.003f, r * 1.8f), amber, "Aro");
-            MaterialLibrary.Primitive(PrimitiveType.Cylinder, pad, new Vector3(0f, 0.004f, 0f), new Vector3(r * 1.62f, 0.003f, r * 1.62f), concrete, "Centro");
+            // Capas con escalones de 1,5 mm: con solo medio milímetro entre caras, en el visor (mesa a 1-3 m) parpadeaban
+            // unas sobre otras y con el césped del tablero.
+            MaterialLibrary.Primitive(PrimitiveType.Cylinder, pad, new Vector3(0f, PadBase * 0.5f, 0f), new Vector3(r * 2f, PadBase * 0.5f, r * 2f), concrete, "Base");
+            MaterialLibrary.Primitive(PrimitiveType.Cylinder, pad, new Vector3(0f, (PadBase + 0.0015f) * 0.5f, 0f), new Vector3(r * 1.8f, (PadBase + 0.0015f) * 0.5f, r * 1.8f), amber, "Aro");
+            MaterialLibrary.Primitive(PrimitiveType.Cylinder, pad, new Vector3(0f, (PadBase + 0.003f) * 0.5f, 0f), new Vector3(r * 1.62f, (PadBase + 0.003f) * 0.5f, r * 1.62f), concrete, "Centro");
             // Una "H" de helipuerto.
-            MaterialLibrary.Primitive(PrimitiveType.Cube, pad, new Vector3(-0.03f, 0.0062f, 0f), new Vector3(0.012f, 0.001f, 0.08f), white, "H");
-            MaterialLibrary.Primitive(PrimitiveType.Cube, pad, new Vector3(0.03f, 0.0062f, 0f), new Vector3(0.012f, 0.001f, 0.08f), white, "H");
-            MaterialLibrary.Primitive(PrimitiveType.Cube, pad, new Vector3(0f, 0.0062f, 0f), new Vector3(0.06f, 0.001f, 0.012f), white, "H");
+            float hy = PadBase + 0.003f + 0.001f;
+            MaterialLibrary.Primitive(PrimitiveType.Cube, pad, new Vector3(-0.03f, hy, 0f), new Vector3(0.012f, 0.002f, 0.08f), white, "H");
+            MaterialLibrary.Primitive(PrimitiveType.Cube, pad, new Vector3(0.03f, hy, 0f), new Vector3(0.012f, 0.002f, 0.08f), white, "H");
+            MaterialLibrary.Primitive(PrimitiveType.Cube, pad, new Vector3(0f, hy, 0f), new Vector3(0.06f, 0.002f, 0.012f), white, "H");
         }
 
         void BuildModel()
