@@ -63,8 +63,16 @@ namespace RailRush.Track
         readonly List<float> pieceStartHeight = new List<float>();
         Vector3 closureCorrection;
 
-        public TrackPath(TrackLayout layout, float sampleStep = 0.01f)
+        /// <summary>Circuito cerrado (lo normal) o tramo abierto (el creador de pistas mientras se monta).</summary>
+        public bool Closed { get; }
+
+        /// <param name="closed">
+        /// false = tramo abierto (creador de pistas): no se reparte el error de cierre ni se enlaza la pendiente del final
+        /// con la del principio.
+        /// </param>
+        public TrackPath(TrackLayout layout, float sampleStep = 0.01f, bool closed = true)
         {
+            Closed = closed;
             Layout = layout ?? throw new ArgumentNullException(nameof(layout));
             if (layout.pieces == null || layout.pieces.Count == 0)
                 throw new ArgumentException("El circuito no tiene piezas", nameof(layout));
@@ -94,8 +102,8 @@ namespace RailRush.Track
             jointSlope = new float[np_ + 1];
             for (int i = 0; i <= np_; i++)
             {
-                float gPrev = PieceGrade((i - 1 + np_) % np_);
-                float gNext = PieceGrade(i % np_);
+                float gPrev = !closed && i == 0 ? 0f : PieceGrade((i - 1 + np_) % np_);
+                float gNext = !closed && i == np_ ? 0f : PieceGrade(i % np_);
                 jointSlope[i] = gPrev * gNext <= 0f ? 0f : 2f * gPrev * gNext / (gPrev + gNext);
             }
 
@@ -103,7 +111,7 @@ namespace RailRush.Track
             ClosureError = new Vector2(closure.x, closure.z).magnitude;
             ClosureHeadingDeg = Mathf.DeltaAngle(0f, yaw);
             // Si el circuito no cierra exacto (redondeos), repartimos el error a lo largo de la vuelta.
-            closureCorrection = -new Vector3(closure.x, 0f, closure.z);
+            closureCorrection = closed ? -new Vector3(closure.x, 0f, closure.z) : Vector3.zero;
 
             // 2) Muestrear a paso fijo.
             int n = Mathf.Max(8, Mathf.CeilToInt(Length / sampleStep));
@@ -205,6 +213,14 @@ namespace RailRush.Track
             h = (2f * u3 - 3f * u2 + 1f) * h0 + (u3 - 2f * u2 + u) * m0 + (-2f * u3 + 3f * u2) * h1 + (u3 - u2) * m1;
             float dh = (6f * u2 - 6f * u) * h0 + (3f * u2 - 4f * u + 1f) * m0 + (-6f * u2 + 6f * u) * h1 + (3f * u2 - 2f * u) * m1;
             slope = L > 0f ? dh / L : 0f;
+            var piece = pieces[i].piece;
+            if (piece.type == PieceType.Jump && piece.jumpHeight > 0f && L > 0f)
+            {
+                // Salto: joroba sin(πu)² (pendiente cero en los extremos); el centro es el hueco (ver JumpGapStart).
+                float sn = Mathf.Sin(Mathf.PI * u);
+                h += piece.jumpHeight * sn * sn;
+                slope += piece.jumpHeight * Mathf.PI / L * Mathf.Sin(2f * Mathf.PI * u);
+            }
         }
 
         /// <summary>Altura de la pista sobre la mesa en la distancia s (para pilares y decorado).</summary>
@@ -215,6 +231,30 @@ namespace RailRush.Track
             float u = pieces[i].Length > 0f ? Mathf.Clamp01((s - pieces[i].start) / pieces[i].Length) : 0f;
             HeightAt(i, u, out float h, out _);
             return h;
+        }
+
+        /// <summary>Fracción de la pieza de salto donde acaba la rampa de subida y empieza el hueco.</summary>
+        public const float JumpGapStart = 0.35f;
+        /// <summary>Fracción de la pieza de salto donde acaba el hueco y empieza la rampa de bajada.</summary>
+        public const float JumpGapEnd = 0.65f;
+
+        /// <summary>Hueco del salto de la pieza i (distancias s del principio y del final del hueco). false si no es un salto.</summary>
+        public bool TryGetJumpGap(int pieceIndex, out float gapStart, out float gapEnd)
+        {
+            gapStart = gapEnd = 0f;
+            if (pieceIndex < 0 || pieceIndex >= pieces.Count) return false;
+            var span = pieces[pieceIndex];
+            if (span.piece.type != PieceType.Jump) return false;
+            gapStart = span.start + span.Length * JumpGapStart;
+            gapEnd = span.start + span.Length * JumpGapEnd;
+            return true;
+        }
+
+        /// <summary>¿Cae la distancia s en el hueco de un salto (donde no hay pista)?</summary>
+        public bool InJumpGap(float s)
+        {
+            s = Wrap(s);
+            return TryGetJumpGap(PieceIndexAt(s), out float a, out float b) && s > a && s < b;
         }
 
         static float Smooth(float x) => x * x * (3f - 2f * x);

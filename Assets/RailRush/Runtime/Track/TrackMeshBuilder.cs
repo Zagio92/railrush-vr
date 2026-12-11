@@ -12,7 +12,7 @@ namespace RailRush.Track
     /// </summary>
     public static class TrackMeshBuilder
     {
-        enum Sub { Road, Groove, Line, CurbRed, CurbWhite, Side, Checker, Rail, Slick, Concrete, Count }
+        enum Sub { Road, Groove, Line, CurbRed, CurbWhite, Side, Checker, Rail, Slick, Concrete, Boost, Count }
 
         public const float GrooveHalfWidth = 0.0025f;
         const float LineHalfWidth = 0.002f;
@@ -103,6 +103,8 @@ namespace RailRush.Track
             var isCross = new bool[last + 1];
             var isSlick = new bool[last + 1];
             var hideRoad = new bool[last + 1];
+            // Hueco de los saltos: ahí no hay pista (ni ranuras, ni líneas, ni laterales).
+            var isGap = GapMask(path);
             var crossingCenters = new List<Vector3>();
             foreach (var span in path.Pieces)
             {
@@ -132,9 +134,11 @@ namespace RailRush.Track
             int runStart = 0;
             for (int k = 1; k <= last; k++)
             {
-                bool cut = k == last || isCross[k] != isCross[runStart] || isSlick[k] != isSlick[runStart] || hideRoad[k] != hideRoad[runStart];
+                bool cut = k == last || isCross[k] != isCross[runStart] || isSlick[k] != isSlick[runStart] || hideRoad[k] != hideRoad[runStart]
+                           || isGap[k] != isGap[runStart];
                 if (!cut) continue;
                 int from = runStart, to = k;
+                if (isGap[runStart]) { runStart = k; continue; }
                 if (isCross[runStart])
                 {
                     // Asfalto entero; las ranuras rectas y cruzadas van pintadas encima.
@@ -173,7 +177,7 @@ namespace RailRush.Track
 
             // Líneas de borde: blancas, negras en los superdeslizantes y sin línea en los cruces
             // (cruzarían el asfalto del otro paso).
-            var noLine = new bool[last + 1];
+            var noLine = (bool[])isGap.Clone();
             foreach (var span in path.Pieces)
             {
                 if (span.piece.type != PieceType.Crossing) continue;
@@ -255,6 +259,13 @@ namespace RailRush.Track
             {
                 var s0 = path.Samples[k];
                 var s1 = path.Samples[k + 1];
+                if (isGap[k] || isGap[k + 1])
+                {
+                    // Bordes del hueco de un salto: tapa vertical de la rampa, de la superficie a la mesa.
+                    if (!isGap[k]) GapCap(b, path, s0, true);
+                    if (!isGap[k + 1]) GapCap(b, path, s1, false);
+                    continue;
+                }
                 // Hasta 3 cm de altura la rampa es maciza; por encima, tablero con pilares.
                 // En los rizos la pista es siempre un tablero, con su grosor hacia "abajo" de la propia pista.
                 bool loop = path.Pieces[s0.pieceIndex].piece.type == PieceType.Loop
@@ -286,6 +297,7 @@ namespace RailRush.Track
             }
 
             BuildPillars(b, path, half);
+            BuildBoostArrows(b, path, lanes);
 
             // Línea de meta a cuadros en s = 0.
             {
@@ -349,38 +361,58 @@ namespace RailRush.Track
             var samples = path.Samples;
             int last = samples.Count - 1;
             int stride = Mathf.Max(1, Mathf.RoundToInt(spacing / Mathf.Max(1e-4f, path.Length / last)));
-            var idx = new List<int>();
-            for (int k = 0; k < last; k += stride) idx.Add(k);
-            idx.Add(last);
+            var gap = GapMask(path);
+            // Tramos continuos (los huecos de los saltos cortan la colisión: por ahí se cae el coche que no llega).
+            var runs = new List<List<int>>();
+            List<int> run = null;
+            for (int k = 0; k <= last; k++)
+            {
+                if (gap[k]) { run = null; continue; }
+                bool edge = k == last || gap[Mathf.Min(last, k + 1)] || (k > 0 && gap[k - 1]);
+                if (run == null) { run = new List<int>(); runs.Add(run); }
+                if (edge || k % stride == 0 || run.Count == 0) run.Add(k);
+            }
 
             var verts = new List<Vector3>();
             var tris = new List<int>();
-            // Por sección: 0 = arriba izq., 1 = arriba der., 2 = abajo der., 3 = abajo izq.
-            foreach (int k in idx)
+            foreach (var idx in runs)
             {
-                var smp = samples[k];
-                bool loop = path.Pieces[smp.pieceIndex].piece.type == PieceType.Loop;
-                bool deck = loop || smp.position.y - TrackPath.SurfaceHeight > 0.03f;
-                float hw = path.HalfWidth(smp);
-                Vector3 l = smp.position - smp.right * hw, r = smp.position + smp.right * hw;
-                // En el rizo, la colisión es más gruesa que el tablero visible: un coche que se cae desde arriba
-                // va rápido y no debe colarse a través de una lámina de 12 mm.
-                float thick = loop ? LoopColliderDeck : BridgeDeck;
-                Vector3 Bottom(Vector3 top) => deck ? top - smp.up * thick : new Vector3(top.x, 0f, top.z);
-                verts.Add(l); verts.Add(r); verts.Add(Bottom(r)); verts.Add(Bottom(l));
-            }
-            for (int i = 0; i + 1 < idx.Count; i++)
-            {
-                int a = i * 4, b = (i + 1) * 4;
-                void Quad(int p0, int p1, int q1, int q0)
+                if (idx.Count < 2) continue;
+                int baseV = verts.Count;
+                // Por sección: 0 = arriba izq., 1 = arriba der., 2 = abajo der., 3 = abajo izq.
+                foreach (int k in idx)
                 {
-                    tris.Add(a + p0); tris.Add(b + q0); tris.Add(a + p1);
-                    tris.Add(a + p1); tris.Add(b + q0); tris.Add(b + q1);
+                    var smp = samples[k];
+                    bool loop = path.Pieces[smp.pieceIndex].piece.type == PieceType.Loop;
+                    bool deck = loop || smp.position.y - TrackPath.SurfaceHeight > 0.03f;
+                    float hw = path.HalfWidth(smp);
+                    Vector3 l = smp.position - smp.right * hw, r = smp.position + smp.right * hw;
+                    // En el rizo, la colisión es más gruesa que el tablero visible: un coche que se cae desde arriba
+                    // va rápido y no debe colarse a través de una lámina de 12 mm.
+                    float thick = loop ? LoopColliderDeck : BridgeDeck;
+                    Vector3 Bottom(Vector3 top) => deck ? top - smp.up * thick : new Vector3(top.x, 0f, top.z);
+                    verts.Add(l); verts.Add(r); verts.Add(Bottom(r)); verts.Add(Bottom(l));
                 }
-                Quad(0, 1, 1, 0); // arriba
-                Quad(1, 2, 2, 1); // lado derecho
-                Quad(2, 3, 3, 2); // abajo
-                Quad(3, 0, 0, 3); // lado izquierdo
+                for (int i = 0; i + 1 < idx.Count; i++)
+                {
+                    int a = baseV + i * 4, b = baseV + (i + 1) * 4;
+                    void Quad(int p0, int p1, int q1, int q0)
+                    {
+                        tris.Add(a + p0); tris.Add(b + q0); tris.Add(a + p1);
+                        tris.Add(a + p1); tris.Add(b + q0); tris.Add(b + q1);
+                    }
+                    Quad(0, 1, 1, 0); // arriba
+                    Quad(1, 2, 2, 1); // lado derecho
+                    Quad(2, 3, 3, 2); // abajo
+                    Quad(3, 0, 0, 3); // lado izquierdo
+                }
+                // Tapas en los extremos de un tramo cortado por un salto (el circuito cerrado no las necesita).
+                bool cutStart = idx[0] > 0 || gap[last], cutEnd = idx[idx.Count - 1] < last || gap[0];
+                if (runs.Count > 1 || !path.Closed)
+                {
+                    if (cutStart || !path.Closed) { int a = baseV; tris.Add(a); tris.Add(a + 1); tris.Add(a + 2); tris.Add(a); tris.Add(a + 2); tris.Add(a + 3); }
+                    if (cutEnd || !path.Closed) { int a = baseV + (idx.Count - 1) * 4; tris.Add(a); tris.Add(a + 2); tris.Add(a + 1); tris.Add(a); tris.Add(a + 3); tris.Add(a + 2); }
+                }
             }
             var mesh = new Mesh { name = "PistaColision_" + path.Layout.trackId, indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(verts);
@@ -388,6 +420,76 @@ namespace RailRush.Track
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        /// <summary>Muestras que caen en el hueco de un salto.</summary>
+        static bool[] GapMask(TrackPath path)
+        {
+            int last = path.Samples.Count - 1;
+            var gap = new bool[last + 1];
+            for (int i = 0; i < path.Pieces.Count; i++)
+            {
+                if (!path.TryGetJumpGap(i, out float a, out float c)) continue;
+                for (int k = 0; k <= last; k++)
+                {
+                    float sk = path.Samples[k].s;
+                    if (sk > a && sk < c) gap[k] = true;
+                }
+            }
+            return gap;
+        }
+
+        /// <summary>Tapa vertical al borde del hueco de un salto (cara hacia el hueco).</summary>
+        static void GapCap(Builder b, TrackPath path, TrackPath.Sample smp, bool facingForward)
+        {
+            float hw = path.HalfWidth(smp);
+            Vector3 l = smp.position - smp.right * hw, r = smp.position + smp.right * hw;
+            Vector3 lb = new Vector3(l.x, 0f, l.z), rb = new Vector3(r.x, 0f, r.z);
+            Vector3 n = facingForward ? smp.forward : -smp.forward;
+            n.y = 0f;
+            n = n.sqrMagnitude > 1e-6f ? n.normalized : Vector3.forward;
+            if (facingForward) b.Quad(Sub.Side, r, rb, lb, l, n);
+            else b.Quad(Sub.Side, l, lb, rb, r, n);
+        }
+
+        /// <summary>
+        /// Flechas ámbar pintadas en las piezas de turbo: una fila de "^" entre cada pareja de ranuras y otra junto a cada
+        /// borde, cada 6 cm.
+        /// </summary>
+        static void BuildBoostArrows(Builder b, TrackPath path, float[] lanes)
+        {
+            const float spacing = 0.06f, arm = 0.016f, thick = 0.005f;
+            foreach (var span in path.Pieces)
+            {
+                if (!span.piece.boost) continue;
+                for (float s = span.start + spacing * 0.5f; s < span.end - spacing * 0.3f; s += spacing)
+                {
+                    var smp = path.Evaluate(s);
+                    float hw = path.HalfWidth(smp);
+                    var centers = new List<float>();
+                    float edgeIn = GrooveHalfWidth + RailWidth;
+                    centers.Add((-hw + path.LaneLateral(smp, lanes[0]) - edgeIn) * 0.5f);
+                    for (int i = 0; i + 1 < lanes.Length; i++)
+                        centers.Add((path.LaneLateral(smp, lanes[i]) + path.LaneLateral(smp, lanes[i + 1])) * 0.5f);
+                    centers.Add((hw + path.LaneLateral(smp, lanes[lanes.Length - 1]) + edgeIn) * 0.5f);
+                    foreach (float c in centers)
+                    {
+                        // Dos brazos en V que apuntan hacia delante.
+                        float w = Mathf.Min(arm, (hw - Mathf.Abs(c)) * 1.6f + arm * 0.5f);
+                        Vector3 tip = smp.position + smp.right * c + smp.forward * w * 0.5f + smp.up * Lift * 1.5f;
+                        foreach (float side in new[] { -1f, 1f })
+                        {
+                            Vector3 end = tip - smp.forward * w + smp.right * side * w * 0.75f;
+                            Vector3 along = (end - tip).normalized;
+                            Vector3 off = -smp.forward * thick;
+                            Vector3 a = tip, bb = end, c2 = end + off, d = tip + off;
+                            // Orden para que la cara mire hacia arriba (como Strip).
+                            if (Vector3.Dot(Vector3.Cross(bb - a, d - a), smp.up) < 0f) b.Quad(Sub.Boost, a, bb, c2, d, smp.up);
+                            else b.Quad(Sub.Boost, a, d, c2, bb, smp.up);
+                        }
+                    }
+                }
+            }
         }
 
         /// <summary>Grosor del tablero en los tramos elevados (m).</summary>
@@ -518,6 +620,7 @@ namespace RailRush.Track
                 MaterialLibrary.Lit(new Color(0.74f, 0.75f, 0.78f), 0.8f, 0.9f), // pletinas metálicas
                 MaterialLibrary.Lit(new Color(0.30f, 0.33f, 0.40f), 0.92f, 0.15f), // superdeslizante: liso y brillante
                 GroundTextures.Concrete() ?? MaterialLibrary.Lit(new Color(0.62f, 0.61f, 0.58f), 0.15f), // muro de hormigón
+                MaterialLibrary.Lit(new Color(1f, 0.70f, 0.10f), 0.45f),    // flechas del turbo (ámbar RailRush)
             };
         }
     }

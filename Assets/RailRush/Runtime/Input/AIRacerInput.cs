@@ -124,9 +124,35 @@ namespace RailRush.Input
             float throttle = allowed / spec.maxSpeed;
             if (car.Speed > allowed) throttle = 0f;
             if (inLoop || (loopAhead && car.Speed <= allowed)) throttle = 1f;
+            throttle = JumpThrottle(path, spec, throttle);
             Throttle = Mathf.Clamp01(throttle);
 
             DecideLaneChange(path);
+        }
+
+        /// <summary>
+        /// Saltos del creador de pistas: llegar al labio con la velocidad ideal (ni corto ni largo). Si hay un turbo delante del
+        /// salto y ya va rápido, suelta el gatillo para que no lo empuje de más.
+        /// </summary>
+        float JumpThrottle(TrackPath path, CarSpec spec, float throttle)
+        {
+            if (car.Airborne) return 0f;
+            for (int i = 0; i < path.Pieces.Count; i++)
+            {
+                var span = path.Pieces[i];
+                if (span.piece.type != PieceType.Jump) continue;
+                float lip = span.start + span.Length * TrackPath.JumpGapStart;
+                float ahead = path.Wrap(lip - car.S);
+                if (ahead > 1.2f) continue;
+                if (!JumpPhysics.Window(path, i, out _, out float ideal, out _)) continue;
+                // Lo que pide la curva más cercana manda si es más lento (no estrellarse antes de llegar).
+                float want = Mathf.Min(ideal * 1.03f, throttle * spec.maxSpeed + 0.05f);
+                bool onTurbo = path.Pieces[path.PieceIndexAt(car.S)].piece.boost;
+                if (onTurbo && car.Speed >= want * 0.97f) return 0f;
+                if (car.Speed > want) return 0f;
+                return Mathf.Clamp01(want / spec.maxSpeed + 0.08f);
+            }
+            return throttle;
         }
 
         /// <summary>Margen sobre el límite de una curva: normalmente por debajo, a veces (error) por encima.</summary>

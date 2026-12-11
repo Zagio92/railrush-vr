@@ -18,6 +18,8 @@ namespace RailRush.Track
         [InspectorName("Rally de la Sierra (tierra)")] RallyTierra = 6,
         [InspectorName("Rally de la Sierra (nieve)")] RallyNieve = 7,
         [InspectorName("Circuito del Ocho")] Ocho = 8,
+        /// <summary>Pista del creador de pistas (la del hueco activo, ver <see cref="CustomTracks.ActiveSlot"/>).</summary>
+        [InspectorName("Pista propia (creador)")] Custom = 100,
     }
 
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
@@ -398,6 +400,7 @@ namespace RailRush.Track
             TrackChoice.RallyAsfalto => RallyDeLaSierra(TrackSurface.Asfalto),
             TrackChoice.RallyTierra => RallyDeLaSierra(TrackSurface.Tierra),
             TrackChoice.RallyNieve => RallyDeLaSierra(TrackSurface.Nieve),
+            TrackChoice.Custom => CustomTracks.ActiveLayout(),
             _ => CircuitoDelSur(),
         };
 
@@ -406,6 +409,12 @@ namespace RailRush.Track
         /// <summary>Identificador del circuito (récords, fantasma y medallas se guardan con él).</summary>
         public static string Id(TrackChoice c)
         {
+            // La pista propia cambia al editarla: su identificador no se guarda.
+            if (c == TrackChoice.Custom)
+            {
+                int slot = CustomTracks.ActiveSlot;
+                return CustomTracks.Id(slot, CustomTracks.Load(slot));
+            }
             if (!ids.TryGetValue(c, out var id))
             {
                 var layout = Get(c);
@@ -426,6 +435,7 @@ namespace RailRush.Track
             TrackChoice.RallyAsfalto => T("Rally Sierra (asfalto)"),
             TrackChoice.RallyTierra => T("Rally Sierra (tierra)"),
             TrackChoice.RallyNieve => T("Rally Sierra (nieve)"),
+            TrackChoice.Custom => CustomTracks.Name(CustomTracks.ActiveSlot),
             _ => T("Del Sur"),
         };
 }

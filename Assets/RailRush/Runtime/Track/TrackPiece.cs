@@ -13,6 +13,8 @@ namespace RailRush.Track
         Loop,
         /// <summary>Cruce a nivel: recta corta que se cruza con otra pieza Crossing del mismo circuito (el ocho).</summary>
         Crossing,
+        /// <summary>Salto: rampa de subida, hueco sin pista y rampa de bajada. Hay que llegar con la velocidad justa.</summary>
+        Jump,
     }
 
     /// <summary>
@@ -53,6 +55,12 @@ namespace RailRush.Track
         [Tooltip("Tramo superdeslizante: superficie lisa con mucho menos agarre (ver Tires.SlickFactor).")]
         public bool slippery;
 
+        [Tooltip("Turbo: con el gatillo apretado empuja el coche por encima de su velocidad punta (ver SlotCar).")]
+        public bool boost;
+
+        [Tooltip("Salto: altura del labio de las rampas en metros (hasta 3 cm, para que sean rampas macizas).")]
+        public float jumpHeight;
+
         [Tooltip("Nombre del tramo, para depurar y para el HUD.")]
         public string label;
 
@@ -76,6 +84,16 @@ namespace RailRush.Track
         /// <summary>Cruce a nivel de largo <paramref name="length"/> (normalmente el ancho de la pista, para que sea cuadrado).</summary>
         public static TrackPiece Crossing(float length, string label = null) =>
             new TrackPiece { type = PieceType.Crossing, length = length, label = label };
+
+        /// <summary>
+        /// Salto de largo <paramref name="length"/>: sube hasta <paramref name="height"/> en el primer 35 %, hueco en el 30 % central
+        /// y baja en el último 35 % (ver <see cref="TrackPath.JumpGapStart"/>).
+        /// </summary>
+        public static TrackPiece Jump(float length, float height, string label = null) =>
+            new TrackPiece { type = PieceType.Jump, length = length, jumpHeight = height, label = label };
+
+        /// <summary>Copia con turbo (ver <see cref="boost"/>).</summary>
+        public TrackPiece Boost() { var p = this; p.boost = true; return p; }
 
         public bool IsCurve => type == PieceType.Curve;
 

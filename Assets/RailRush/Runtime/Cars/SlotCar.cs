@@ -134,6 +134,7 @@ namespace RailRush.Cars
             State = CarState.OnTrack;
             carried = false;
             handHeld = false;
+            Airborne = false;
             Speed = 0f;
             SlipAngle = 0f;
             GripRatio = 0f;
@@ -195,6 +196,11 @@ namespace RailRush.Cars
             bool control = !Frozen && InputEnabled && Driver != null;
             Throttle = control ? Driver.Throttle : 0f;
 
+            // En el aire (salto): sigue su parábola; el gatillo no hace nada hasta que aterrice.
+            if (Airborne) { UpdateAirborne(dt); return; }
+            // Dejado (o recolocado) justo encima del hueco de un salto: se cae.
+            if (!Frozen && Path.InJumpGap(S)) { Deslot(Path.Evaluate(S), 0f, true); return; }
+
             if (control && Driver.LaneChangePressed)
                 LaneChangeArmed = !LaneChangeArmed;
 
@@ -212,6 +218,10 @@ namespace RailRush.Cars
             }
             else
                 Speed = Mathf.Max(0f, Speed + SlotCarPhysics.LongitudinalAccel(Speed, Throttle, Spec) * dt);
+            // Turbo: con gatillo, empuja por encima de la velocidad punta (hasta un 30 % más); al salir, el motor frena solo.
+            if (!Frozen && Path.Pieces[smp.pieceIndex].piece.boost && Throttle > 0.05f)
+                Speed = Mathf.Min(Mathf.Max(Speed, Spec.maxSpeed * JumpPhysics.TurboTopFactor),
+                                  Speed + JumpPhysics.TurboAccel * Throttle * dt);
             // La gravedad frena en las subidas y empuja en las bajadas (rizos, puentes).
             if (!Frozen) Speed = Mathf.Max(0f, Speed + SlotCarPhysics.SlopeAccel(smp.forward) * dt);
             if (Frozen) Speed = 0f;
@@ -245,10 +255,96 @@ namespace RailRush.Cars
             }
 
             float ds = Path.CenterDistance(Speed * dt, smp, LaneOffset);
+            // ¿Despega? Al pasar por el labio de la rampa de un salto.
+            if (!Frozen && Path.TryGetJumpGap(smp.pieceIndex, out float gapStart, out _) && S < gapStart && S + ds >= gapStart)
+            {
+                float toLip = gapStart - S;
+                S = gapStart;
+                TotalDistance += toLip;
+                TakeOff();
+                return;
+            }
             S = Path.Wrap(S + ds);
             TotalDistance += ds;
             ApplyPose(ds);
         }
+
+        // ------------------------------------------------------------------ saltos
+
+        /// <summary>Va por el aire en un salto (dentro del estado OnTrack: sigue contando vueltas y posiciones).</summary>
+        public bool Airborne { get; private set; }
+        float airT, airS0, airY0, airVh, airVy, airGapEnd, airPieceEnd;
+
+        void TakeOff()
+        {
+            var smp = Path.Evaluate(S);
+            float horiz = new Vector2(smp.forward.x, smp.forward.z).magnitude;
+            Airborne = true;
+            airT = 0f;
+            airS0 = S;
+            airY0 = smp.position.y;
+            airVh = Speed * horiz;
+            airVy = Speed * smp.forward.y;
+            Path.TryGetJumpGap(smp.pieceIndex, out _, out airGapEnd);
+            airPieceEnd = Path.Pieces[smp.pieceIndex].end;
+            SlipAngle *= 0.5f;
+            yawRate = 0f;
+            GripRatio = 0f;
+        }
+
+        void UpdateAirborne(float dt)
+        {
+            airT += dt;
+            float sAir = airS0 + airVh * airT;
+            float y = airY0 + airVy * airT - 0.5f * SlotCarPhysics.Gravity * airT * airT;
+            float vy = airVy - SlotCarPhysics.Gravity * airT;
+            float ds = sAir - S;
+            S = Path.Wrap(sAir);
+            TotalDistance += ds;
+            Speed = Mathf.Sqrt(airVh * airVh + vy * vy);
+            float ground = TrackPath.SurfaceHeight + Path.HeightAtS(S);
+
+            if (sAir < airGapEnd)
+            {
+                // Sobre el hueco: si ya está por debajo del labio de la rampa de bajada, no llega y se cae dentro.
+                float landingLip = TrackPath.SurfaceHeight + Path.HeightAtS(airGapEnd);
+                if (y < landingLip - 0.004f)
+                {
+                    Airborne = false;
+                    Speed = airVh;
+                    Deslot(Path.Evaluate(S), 0f, true);
+                    return;
+                }
+            }
+            else if (y <= ground)
+            {
+                Airborne = false;
+                // Aterriza: demasiado lejos (se pasa de la rampa) es un golpe que lo saca de la ranura.
+                if (sAir > airPieceEnd + JumpPhysics.OvershootMargin)
+                {
+                    Speed = airVh;
+                    Deslot(Path.Evaluate(S), 0f, true);
+                    return;
+                }
+                Speed = airVh * JumpPhysics.LandingKeep;
+                ApplyPose(ds);
+                Landed?.Invoke(this);
+                return;
+            }
+
+            // Pose en el aire: sobre su carril, a la altura de la parábola y cabeceando con la velocidad.
+            var smp = Path.Evaluate(S);
+            Vector3 pos = smp.position + smp.right * Path.LaneLateral(smp, LaneOffset);
+            pos.y = y;
+            Vector3 flat = new Vector3(smp.forward.x, 0f, smp.forward.z).normalized;
+            Vector3 dir = (flat * airVh + Vector3.up * vy).normalized;
+            Vector3 up = Vector3.Cross(dir, smp.right).normalized;
+            transform.localPosition = pos;
+            transform.localRotation = Quaternion.LookRotation(dir, up) * Quaternion.Euler(0f, -SlipAngle, 0f);
+        }
+
+        /// <summary>Ha aterrizado de un salto.</summary>
+        public event Action<SlotCar> Landed;
 
         /// <summary>
         /// Dinámica de giro de la carrocería alrededor de la guía (sólido rígido pivotando en la ranura).
@@ -349,6 +445,7 @@ namespace RailRush.Cars
 
         void Deslot(TrackPath.Sample smp, float laneCurvature, bool fell = false)
         {
+            Airborne = false;
             FellFromTrack = fell;
             State = CarState.Off;
             offTimer = 0f;
@@ -421,7 +518,7 @@ namespace RailRush.Cars
                     if (backCand > backBest && backCand < path.Length * 0.5f) best = candidate;
                 }
             }
-            return best;
+            return JumpPhysics.RecoverBeforeJump(path, spec, best);
         }
 
         /// <summary>Metros de carrerilla (desde parado) para completar el rizo con el 90 % de gatillo.</summary>
@@ -513,6 +610,7 @@ namespace RailRush.Cars
             DestroyBody();
             transform.SetParent(trackRoot, true);
             pickupS = State == CarState.Off ? recoverS : S;
+            Airborne = false;
             State = CarState.Recovering;
             carried = false;
             handHeld = true;
