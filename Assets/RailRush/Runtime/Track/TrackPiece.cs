@@ -11,6 +11,8 @@ namespace RailRush.Track
         LaneChange,
         /// <summary>Rizo vertical de 360°: sale en la misma dirección, desplazado de lado para no chocar consigo mismo.</summary>
         Loop,
+        /// <summary>Cruce a nivel: recta corta que se cruza con otra pieza Crossing del mismo circuito (el ocho).</summary>
+        Crossing,
     }
 
     /// <summary>
@@ -48,6 +50,9 @@ namespace RailRush.Track
         [Tooltip("Separación extra entre los carriles en esta pieza (m). Rally: cada carril con su trazada. Se pasa de la separación de la pieza anterior a ésta en el primer tramo de la pieza.")]
         public float laneSplit;
 
+        [Tooltip("Tramo superdeslizante: superficie lisa con mucho menos agarre (ver Tires.SlickFactor).")]
+        public bool slippery;
+
         [Tooltip("Nombre del tramo, para depurar y para el HUD.")]
         public string label;
 
@@ -68,7 +73,14 @@ namespace RailRush.Track
         public static TrackPiece Loop(float radius, float shift, string label = null) =>
             new TrackPiece { type = PieceType.Loop, radius = radius, shift = shift, label = label };
 
+        /// <summary>Cruce a nivel de largo <paramref name="length"/> (normalmente el ancho de la pista, para que sea cuadrado).</summary>
+        public static TrackPiece Crossing(float length, string label = null) =>
+            new TrackPiece { type = PieceType.Crossing, length = length, label = label };
+
         public bool IsCurve => type == PieceType.Curve;
+
+        /// <summary>Copia superdeslizante.</summary>
+        public TrackPiece Slick() { var p = this; p.slippery = true; return p; }
 
         /// <summary>Copia con otra separación entre carriles (ver <see cref="laneSplit"/>).</summary>
         public TrackPiece WithSplit(float split) { var p = this; p.laneSplit = split; return p; }

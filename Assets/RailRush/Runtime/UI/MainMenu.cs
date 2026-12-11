@@ -81,7 +81,8 @@ namespace RailRush.UI
         Text rivalsDesc;
         List<MenuButton> active;
         MenuButton carButton, lapsButton, trackButton, rivalsButton, difficultyButton;
-        Text carName, carDesc, hint;
+        Text carName, carDesc, hint, tireDesc;
+        MenuButton tireButton;
         MenuButton goButton;
         Transform turntable;
         GameObject previewCar;
@@ -204,7 +205,10 @@ namespace RailRush.UI
             carDesc = Label(pageCar, "", 28, new Vector2(-250f, 55f), new Vector2(560f, 160f), new Color(0.8f, 0.85f, 0.95f));
             AddButton(carButtons, pageCar, "‹  Anterior", -60f, () => ChangeCar(-1), -380f, 260f);
             AddButton(carButtons, pageCar, "Siguiente  ›", -60f, () => ChangeCar(1), -110f, 260f);
-            AddButton(carButtons, pageCar, "Elegir este coche", -160f, () => ShowPage(Page.Main), -250f, 540f);
+            // Neumáticos del coche (se guardan por coche).
+            tireButton = AddButton(carButtons, pageCar, "", -160f, CycleTires, -250f, 540f);
+            tireDesc = Label(pageCar, "", 24, new Vector2(-250f, -245f), new Vector2(560f, 90f), new Color(0.8f, 0.85f, 0.95f));
+            AddButton(carButtons, pageCar, "Elegir este coche", -340f, () => ShowPage(Page.Main), -250f, 540f);
             // Peana para el coche, delante de la mitad derecha del panel.
             var pedestalMat = MaterialLibrary.Lit(new Color(0.12f, 0.14f, 0.2f), 0.6f, 0.3f);
             var ringMat = MaterialLibrary.Unlit(Blue);
@@ -290,6 +294,20 @@ namespace RailRush.UI
             var weighed = new CarSpec();
             CarCatalog.Apply(weighed, SelectedCar);
             carDesc.text = CarCatalog.Description(SelectedCar) + "\n" + CarCatalog.WeightLine(weighed);
+            var tires = Tires.Chosen(SelectedCar);
+            var surface = TrackLibrary.Surface(track);
+            var best = Tires.Best(surface);
+            tireButton.label.text = "Neumáticos:  " + Tires.Name(tires) + "   ›";
+            tireDesc.text = Tires.Description(tires) + "\nPara " + TrackLibrary.Name(track) + ": " + Tires.Name(best)
+                            + (best == tires ? " (los llevas)" : "");
+        }
+
+        void CycleTires()
+        {
+            var c = Tires.Chosen(SelectedCar);
+            int i = System.Array.IndexOf(Tires.All, c);
+            Tires.Choose(SelectedCar, Tires.All[(i + 1) % Tires.All.Length]);
+            RefreshLabels();
         }
 
         static string RivalsDescription(RivalMix mix) => mix switch

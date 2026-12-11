@@ -12,7 +12,7 @@ namespace RailRush.Track
     /// </summary>
     public static class TrackMeshBuilder
     {
-        enum Sub { Road, Groove, Line, CurbRed, CurbWhite, Side, Checker, Rail, Count }
+        enum Sub { Road, Groove, Line, CurbRed, CurbWhite, Side, Checker, Rail, Slick, Count }
 
         public const float GrooveHalfWidth = 0.0025f;
         const float LineHalfWidth = 0.002f;
@@ -95,14 +95,33 @@ namespace RailRush.Track
             float half = layout.trackWidth * 0.5f;
             int last = path.Samples.Count - 1;
 
-            // Tramos con cambio de carril (allí la ranura se dibuja plana, con los cruces).
+            // Tramos con cambio de carril o cruce (allí la ranura se dibuja plana, pintada encima).
+            // isSlick: tramos superdeslizantes (otra superficie). hideRoad: segundo paso de un cruce, cuyo
+            // tablero ya está dibujado por el primero (si no, los dos se pelearían en pantalla).
             var isCross = new bool[last + 1];
+            var isSlick = new bool[last + 1];
+            var hideRoad = new bool[last + 1];
+            var crossingCenters = new List<Vector3>();
             foreach (var span in path.Pieces)
             {
-                if (span.piece.type != PieceType.LaneChange) continue;
                 int f0 = Mathf.Clamp(Mathf.FloorToInt(span.start / path.Length * last), 0, last);
                 int t0 = Mathf.Clamp(Mathf.CeilToInt(span.end / path.Length * last), 0, last);
-                for (int k = f0; k <= t0; k++) isCross[k] = true;
+                if (span.piece.slippery)
+                    for (int k = f0; k <= t0; k++) isSlick[k] = true;
+                if (span.piece.type != PieceType.LaneChange && span.piece.type != PieceType.Crossing) continue;
+                bool second = false;
+                if (span.piece.type == PieceType.Crossing)
+                {
+                    var c = path.Evaluate((span.start + span.end) * 0.5f).position;
+                    foreach (var o in crossingCenters) if ((o - c).sqrMagnitude < 0.03f * 0.03f) second = true;
+                    crossingCenters.Add(c);
+                }
+                for (int k = f0; k <= t0; k++)
+                {
+                    isCross[k] = true;
+                    // Solo el interior: los extremos de la pieza siguen dibujando su tablero.
+                    if (second && k > f0 && k < t0) hideRoad[k] = true;
+                }
             }
             int nl = layout.LaneCount;
             var lanes = new float[nl];
@@ -111,13 +130,14 @@ namespace RailRush.Track
             int runStart = 0;
             for (int k = 1; k <= last; k++)
             {
-                bool cut = k == last || isCross[k] != isCross[runStart];
+                bool cut = k == last || isCross[k] != isCross[runStart] || isSlick[k] != isSlick[runStart] || hideRoad[k] != hideRoad[runStart];
                 if (!cut) continue;
                 int from = runStart, to = k;
                 if (isCross[runStart])
                 {
                     // Asfalto entero; las ranuras rectas y cruzadas van pintadas encima.
-                    b.Strip(Sub.Road, path, from, to, smp => (-path.HalfWidth(smp), path.HalfWidth(smp)), 0f);
+                    if (!hideRoad[runStart])
+                        b.Strip(isSlick[runStart] ? Sub.Slick : Sub.Road, path, from, to, smp => (-path.HalfWidth(smp), path.HalfWidth(smp)), 0f);
                     foreach (float o in lanes)
                         b.Strip(Sub.Groove, path, from, to, smp => (path.LaneLateral(smp, o) - g, path.LaneLateral(smp, o) + g), Lift);
                 }
@@ -129,7 +149,7 @@ namespace RailRush.Track
                     for (int li = 0; li <= lanes.Length; li++)
                     {
                         int lo = li - 1, hi = li;
-                        b.Strip(Sub.Road, path, from, to, smp => (
+                        b.Strip(isSlick[runStart] ? Sub.Slick : Sub.Road, path, from, to, smp => (
                             lo < 0 ? -path.HalfWidth(smp) : path.LaneLateral(smp, lanes[lo]) + g,
                             hi >= lanes.Length ? path.HalfWidth(smp) : path.LaneLateral(smp, lanes[hi]) - g), 0f);
                     }
@@ -149,9 +169,28 @@ namespace RailRush.Track
                 runStart = k;
             }
 
-            // Líneas blancas de borde.
-            b.Strip(Sub.Line, path, 0, last, smp => (-path.HalfWidth(smp) + LineInset - LineHalfWidth, -path.HalfWidth(smp) + LineInset + LineHalfWidth), Lift);
-            b.Strip(Sub.Line, path, 0, last, smp => (path.HalfWidth(smp) - LineInset - LineHalfWidth, path.HalfWidth(smp) - LineInset + LineHalfWidth), Lift);
+            // Líneas de borde: blancas, negras en los superdeslizantes y sin línea en los cruces
+            // (cruzarían el asfalto del otro paso).
+            var noLine = new bool[last + 1];
+            foreach (var span in path.Pieces)
+            {
+                if (span.piece.type != PieceType.Crossing) continue;
+                int f0 = Mathf.Clamp(Mathf.FloorToInt(span.start / path.Length * last), 0, last);
+                int t0 = Mathf.Clamp(Mathf.CeilToInt(span.end / path.Length * last), 0, last);
+                for (int k = f0; k < t0; k++) noLine[k] = true;
+            }
+            int ls = 0;
+            for (int k = 1; k <= last; k++)
+            {
+                if (k != last && noLine[k] == noLine[ls] && isSlick[k] == isSlick[ls]) continue;
+                if (!noLine[ls])
+                {
+                    int f = ls, t = k;
+                    b.Strip(isSlick[ls] ? Sub.Checker : Sub.Line, path, f, t, smp => (-path.HalfWidth(smp) + LineInset - LineHalfWidth, -path.HalfWidth(smp) + LineInset + LineHalfWidth), Lift);
+                    b.Strip(isSlick[ls] ? Sub.Checker : Sub.Line, path, f, t, smp => (path.HalfWidth(smp) - LineInset - LineHalfWidth, path.HalfWidth(smp) - LineInset + LineHalfWidth), Lift);
+                }
+                ls = k;
+            }
 
             foreach (var span in path.Pieces)
             {
@@ -440,6 +479,7 @@ namespace RailRush.Track
                 side,                                                       // laterales
                 MaterialLibrary.Lit(new Color(0.05f, 0.05f, 0.05f), 0.3f),  // cuadros negros
                 MaterialLibrary.Lit(new Color(0.74f, 0.75f, 0.78f), 0.8f, 0.9f), // pletinas metálicas
+                MaterialLibrary.Lit(new Color(0.30f, 0.33f, 0.40f), 0.92f, 0.15f), // superdeslizante: liso y brillante
             };
         }
     }

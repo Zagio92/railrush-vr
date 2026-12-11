@@ -38,6 +38,8 @@ namespace RailRush.Cars
         public float tireGrip = 0.7f;
         [Tooltip("Agarre extra del imán, en g.")]
         public float magnetGrip = 1.0f;
+        [Tooltip("Compuesto de los neumáticos (ver Tires). Lo pone Tires.Apply; el agarre ya viene multiplicado.")]
+        public TireCompound tires = TireCompound.Estandar;
         [Tooltip("Zona de derrape: cuánto se puede pasar del límite antes de salirse (0,15 = 15 %).")]
         public float slideMargin = 0.15f;
         [Tooltip("Pérdida de velocidad al derrapar en el borde de la zona (m/s²).")]
@@ -235,6 +237,15 @@ namespace RailRush.Cars
             float k = Mathf.Abs(laneCurvature);
             if (k < 1e-4f) return float.PositiveInfinity;
             return Mathf.Sqrt(LateralLimit(spec, bankDeg) / k);
+        }
+
+        /// <summary>Igual, con el agarre de los neumáticos multiplicado por tireScale (tramos superdeslizantes).</summary>
+        public static float CornerSpeedLimit(float laneCurvature, CarSpec spec, float bankDeg, float tireScale)
+        {
+            float k = Mathf.Abs(laneCurvature);
+            if (k < 1e-4f) return float.PositiveInfinity;
+            float bank = Mathf.Tan(Mathf.Abs(bankDeg) * Mathf.Deg2Rad);
+            return Mathf.Sqrt(Gravity * (spec.tireGrip * tireScale + spec.MagnetGripEff + bank) / k);
         }
     }
 }

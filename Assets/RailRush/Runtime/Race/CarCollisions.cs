@@ -39,6 +39,8 @@ namespace RailRush.Race
                 // La lista no cambia durante la carrera: el par de índices identifica el contacto.
                 int key = i * 64 + j;
                 if (cooldown.TryGetValue(key, out float until) && Time.time < until) continue;
+                // Un coche que pasa por un puente no choca con el de abajo.
+                if (Mathf.Abs(a.transform.position.y - b.transform.position.y) > 0.03f * a.transform.lossyScale.y + 0.01f) continue;
                 if (!Overlap(a, b)) continue;
                 cooldown[key] = Time.time + 0.25f;
                 Resolve(a, b);
@@ -48,6 +50,32 @@ namespace RailRush.Race
         void Resolve(SlotCar a, SlotCar b)
         {
             var path = a.Path;
+            // Cruce a nivel (el ocho): se embisten de lado. El que llega con el morro empuja al otro fuera.
+            var fa2 = new Vector2(a.transform.forward.x, a.transform.forward.z).normalized;
+            var fb2 = new Vector2(b.transform.forward.x, b.transform.forward.z).normalized;
+            if (Mathf.Abs(Vector2.Dot(fa2, fb2)) < 0.7f)
+            {
+                var pa = new Vector2(a.transform.position.x, a.transform.position.z);
+                var pb = new Vector2(b.transform.position.x, b.transform.position.z);
+                // Embiste el que tiene al otro delante.
+                var hitter = Vector2.Dot(fa2, pb - pa) > Vector2.Dot(fb2, pa - pb) ? a : b;
+                var hit = hitter == a ? b : a;
+                var fh = hitter == a ? fa2 : fb2;
+                var rightHit = new Vector2(hit.transform.right.x, hit.transform.right.z);
+                float impact = hitter.Speed + 0.3f * hit.Speed;
+                if (impact > sideDeslotSpeed)
+                {
+                    hit.KnockOff(Mathf.Sign(Vector2.Dot(fh, rightHit)), impact);
+                    if (impact > rearEndDeslotSpeed && Random.value < 0.5f) hitter.KnockOff(Random.value < 0.5f ? -1f : 1f, impact * 0.5f);
+                    else hitter.Bump(hitter.Speed * 0.3f, impact);
+                }
+                else
+                {
+                    hitter.Bump(hitter.Speed * 0.4f, impact);
+                    hit.Bump(hit.Speed * 0.8f, impact);
+                }
+                return;
+            }
             // Quién va delante (distancia más corta a lo largo de la vuelta).
             float ds = b.S - a.S;
             if (ds > path.Length * 0.5f) ds -= path.Length;

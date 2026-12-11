@@ -110,6 +110,19 @@ escalan con 83 / peso total, y la inercia de giro de la carrocería crece con el
 acelera, frena y agarra más pero colea rápido; Bestia V8 (33 g) es más lenta y progresiva; Chispa (26 g) en
 medio. La mejora de Peso del garaje quita 2,5 g de carrocería por nivel.
 
+## Neumáticos y piezas nuevas
+
+- `Cars/Tires.cs`: compuestos Estándar, Blando, Tacos y Clavos. `SurfaceFactor` multiplica el agarre según la superficie
+  (blando: asfalto 1,18 / tierra 0,78 / nieve 0,72; tacos: 0,86 / 1,32 / 1,15; clavos: 0,80 / 1,08 / 1,48).
+  Los tacos notan menos el polvo del rally (`PowderSensitivity`). Se elige por coche en la página de coche del menú
+  (PlayerPrefs `railrush_neumaticos_<coche>`); rivales y medallas van con los de serie.
+- Piezas: `PieceType.Crossing` (cruce: dos piezas con el mismo centro; la segunda no repite el asfalto), peralte
+  (`bankDeg` en curvas, suma `tan(peralte)` al límite lateral) y superdeslizante (`TrackPiece.Slick()`: agarre × 0,45
+  con neumático de serie, ver `Tires.SlickFactor`; asfalto brillante con bordes de damero).
+- `CarCollisions`: ignora pares a distinta altura (puentes) y en el cruce el que embiste saca de la ranura al otro.
+- Circuito del Ocho (`TrackChoice.Ocho`): ocho con cruce, lazo peraltado de 270°, rizo y curva superdeslizante.
+- Cámara lenta al salirse: solo con un jugador humano (`RaceController.HumanPlayers`).
+
 ## Siguientes pasos propuestos
 
 1. **Realidad mixta:** passthrough + MR Utility Kit para encontrar la mesa más grande de la habitación y

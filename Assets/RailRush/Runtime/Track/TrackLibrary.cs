@@ -16,6 +16,7 @@ namespace RailRush.Track
         [InspectorName("Rally de la Sierra (asfalto)")] RallyAsfalto = 5,
         [InspectorName("Rally de la Sierra (tierra)")] RallyTierra = 6,
         [InspectorName("Rally de la Sierra (nieve)")] RallyNieve = 7,
+        [InspectorName("Circuito del Ocho")] Ocho = 8,
     }
 
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
@@ -282,6 +283,45 @@ namespace RailRush.Track
         }
 
         /// <summary>
+        /// "Circuito del Ocho" (pedido de Sergio: el ocho con rizo, gracias a la pieza de cruce). Dos lazos de 270° de
+        /// radio 0,5 m que se cruzan a nivel en el centro, con todas las piezas especiales:
+        /// - cruce a 90° (los coches pueden chocar de lado si coinciden);
+        /// - rizo de 26 cm en la recta que sale del cruce hacia el lazo norte;
+        /// - curva superdeslizante en el centro del lazo norte (a derechas);
+        /// - lazo sur peraltado 15° (a izquierdas), que se puede tomar mucho más rápido;
+        /// - cambio de carril antes del cruce.
+        /// Geometría: con L = ancho de la pista (cruce cuadrado) y s = desplazamiento del rizo, las rectas valen
+        /// R − L/2 y la que vuelve al cruce, s + R − L/2; así el trazado cierra exacto. Unos 2,3 × 2,0 m y 7,8 m por vuelta.
+        /// Las dos pasadas por cada lazo van una por dentro y otra por fuera, así que los dos carriles miden lo mismo.
+        /// </summary>
+        public static TrackLayout CircuitoDelOcho()
+        {
+            var t = ScriptableObject.CreateInstance<TrackLayout>();
+            t.name = "CircuitoDelOcho";
+            t.trackId = "circuito-del-ocho-v1";
+            t.displayName = "Circuito del Ocho";
+            const float R = 0.5f, LoopR = 0.13f, Shift = 0.24f;
+            float L = t.trackWidth;
+            float a = R - L * 0.5f;
+            const float beforeLoop = 0.3f;
+            var p = t.pieces;
+            p.Add(TrackPiece.Straight(Shift + a, "Recta de meta"));
+            p.Add(TrackPiece.Crossing(L, "Cruce"));
+            p.Add(TrackPiece.Straight(a, "Recta del cruce"));
+            p.Add(TrackPiece.Arc(R, 270f, "Lazo peraltado", bankDeg: 15f));
+            p.Add(TrackPiece.LaneChange(0.35f, "Cambio de carril"));
+            p.Add(TrackPiece.Straight(a - 0.35f, "Recta del cruce"));
+            p.Add(TrackPiece.Crossing(L, "Cruce"));
+            p.Add(TrackPiece.Straight(beforeLoop, "Recta del rizo"));
+            p.Add(TrackPiece.Loop(LoopR, Shift, "El rizo"));
+            p.Add(TrackPiece.Straight(a - beforeLoop, "Recta del rizo"));
+            p.Add(TrackPiece.Arc(R, -90f, "Lazo norte"));
+            p.Add(TrackPiece.Arc(R, -90f, "Curva superdeslizante").Slick());
+            p.Add(TrackPiece.Arc(R, -90f, "Lazo norte"));
+            return t;
+        }
+
+        /// <summary>
         /// "Rally de la Sierra": tramo de montaña de diorama (unos 2,3 × 3,7 m, 12,9 m por vuelta), inspirado en la
         /// maqueta de rally que pasó Sergio. Sube por unas eses hasta la cresta, cruza por un puente de 12,5 cm sobre
         /// la recta de salida y baja por la horquilla de la Umbría. En las cuatro curvas grandes los carriles se
@@ -334,10 +374,18 @@ namespace RailRush.Track
             return t;
         }
 
+        /// <summary>Superficie del circuito sin construirlo.</summary>
+        public static TrackSurface Surface(TrackChoice c) => c switch
+        {
+            TrackChoice.RallyTierra => TrackSurface.Tierra,
+            TrackChoice.RallyNieve => TrackSurface.Nieve,
+            _ => TrackSurface.Asfalto,
+        };
+
         public static bool IsRally(TrackChoice c) => c == TrackChoice.RallyAsfalto || c == TrackChoice.RallyTierra || c == TrackChoice.RallyNieve;
 
         /// <summary>Circuitos que se pueden elegir en el menú, en orden (de más corto y fácil a más largo).</summary>
-        public static readonly TrackChoice[] All = { TrackChoice.Pinar, TrackChoice.Sur, TrackChoice.Valle, TrackChoice.Valle4, TrackChoice.RallyAsfalto, TrackChoice.RallyTierra, TrackChoice.RallyNieve, TrackChoice.Rizo };
+        public static readonly TrackChoice[] All = { TrackChoice.Pinar, TrackChoice.Sur, TrackChoice.Valle, TrackChoice.Valle4, TrackChoice.RallyAsfalto, TrackChoice.RallyTierra, TrackChoice.RallyNieve, TrackChoice.Ocho, TrackChoice.Rizo };
 
         public static TrackLayout Get(TrackChoice c) => c switch
         {
@@ -345,6 +393,7 @@ namespace RailRush.Track
             TrackChoice.Valle4 => CircuitoDelValle(4),
             TrackChoice.Pinar => CircuitoDelPinar(),
             TrackChoice.Rizo => CircuitoDelRizo(),
+            TrackChoice.Ocho => CircuitoDelOcho(),
             TrackChoice.RallyAsfalto => RallyDeLaSierra(TrackSurface.Asfalto),
             TrackChoice.RallyTierra => RallyDeLaSierra(TrackSurface.Tierra),
             TrackChoice.RallyNieve => RallyDeLaSierra(TrackSurface.Nieve),
@@ -372,6 +421,7 @@ namespace RailRush.Track
             TrackChoice.Valle4 => "Valle (4 carriles)",
             TrackChoice.Pinar => "Del Pinar",
             TrackChoice.Rizo => "Rizo (pruebas)",
+            TrackChoice.Ocho => "Del Ocho",
             TrackChoice.RallyAsfalto => "Rally Sierra (asfalto)",
             TrackChoice.RallyTierra => "Rally Sierra (tierra)",
             TrackChoice.RallyNieve => "Rally Sierra (nieve)",

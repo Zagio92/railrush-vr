@@ -55,6 +55,10 @@ namespace RailRush.Race
         float greenDelay;
         int lastStage = -1;
         float slowMoTimer;
+        /// <summary>Cámara lenta al salirse el jugador (solo modos de un jugador; el multijugador la desactiva).</summary>
+        public bool SlowMotion = true;
+        /// <summary>Jugadores humanos en la carrera (con más de uno no hay cámara lenta).</summary>
+        public int HumanPlayers = 1;
         float baseFixedDelta;
 
         string BestKey => "railrush_mejor_vuelta_" + TrackId;
@@ -191,7 +195,9 @@ namespace RailRush.Race
         void OnPlayerDeslotted(SlotCar car)
         {
             Message?.Invoke("¡Fuera de pista!", 1.2f);
-            // Cámara lenta breve: el momento más divertido de un Scalextric.
+            // Cámara lenta breve: el momento más divertido de un Scalextric. Solo con un único jugador humano
+            // (contrarreloj o contra la IA): con varios jugadores frenaría la carrera de los demás.
+            if (!SlowMotion || HumanPlayers > 1) return;
             slowMoTimer = 0.45f;
             Time.timeScale = 0.35f;
             Time.fixedDeltaTime = baseFixedDelta * Time.timeScale;

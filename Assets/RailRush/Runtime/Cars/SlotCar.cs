@@ -162,7 +162,10 @@ namespace RailRush.Cars
                 {
                     // Polvo del rally bajo las ruedas: cambia el agarre y frena (ver SurfacePowder).
                     float grip = Spec.tireGrip;
-                    Spec.tireGrip = grip * SurfaceGripScale;
+                    // Los tacos apartan el polvo y lo notan menos; la goma blanda, más.
+                    float powder = 1f - (1f - SurfaceGripScale) * Tires.PowderSensitivity(Spec.tires);
+                    float slick = Tires.PieceGrip(Path.Pieces[Path.Evaluate(S).pieceIndex].piece, Spec);
+                    Spec.tireGrip = grip * Mathf.Max(0.1f, powder) * slick;
                     try { UpdateOnTrack(dt); }
                     finally { Spec.tireGrip = grip; }
                     if (!Frozen && SurfaceDrag > 0f) Speed = Mathf.Max(0f, Speed - SurfaceDrag * Speed * dt);

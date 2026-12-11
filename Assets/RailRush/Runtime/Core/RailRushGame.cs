@@ -242,6 +242,7 @@ namespace RailRush.Core
                 // En el rally, con el agarre de la superficie (tierra y nieve son más lentas).
                 var medalSpec = CloneSpec(playerCar);
                 SurfaceGrip.Apply(medalSpec, layout.surface);
+                Tires.Apply(medalSpec, TireCompound.Estandar, layout.surface);
                 Race.MedalTargets = Medals.For(Path, medalSpec);
             }
 
@@ -262,6 +263,8 @@ namespace RailRush.Core
             var playerSpec = CloneSpec(playerCar);
             Progression.ApplyUpgrades(playerSpec, car);
             SurfaceGrip.Apply(playerSpec, layout.surface);
+            // Neumáticos elegidos para este coche (los rivales y las medallas van con los de serie).
+            Tires.Apply(playerSpec, Tires.Chosen(car), layout.surface);
             var playerCarObj = CreateCar("Coche jugador", trackRoot, playerLaneUsed, playerSpec, playerInput);
             playerCarObj.gameObject.AddComponent<CarFeedback>().playerInput = playerInput;
             sessionObjects.Add(playerCarObj.gameObject);

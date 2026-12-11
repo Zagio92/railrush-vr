@@ -113,7 +113,8 @@ namespace RailRush.Input
                 var smp = path.Evaluate(car.S + d);
                 if (path.Pieces[smp.pieceIndex].piece.type == PieceType.Loop) { loopAhead = true; break; }
                 float k = path.LaneK(smp, car.LaneOffset);
-                float vLimit = SlotCarPhysics.CornerSpeedLimit(k, spec, smp.bankDeg);
+                float vLimit = SlotCarPhysics.CornerSpeedLimit(k, spec, smp.bankDeg,
+                    Tires.PieceGrip(path.Pieces[smp.pieceIndex].piece, spec));
                 if (float.IsInfinity(vLimit)) continue;
                 float vCorner = vLimit * MarginFor(smp.pieceIndex);
                 // Con el freno motor la velocidad cae de forma aproximadamente exponencial: v' = -brake·v.

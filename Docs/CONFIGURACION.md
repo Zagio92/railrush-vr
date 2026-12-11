@@ -180,6 +180,7 @@ usen la clasificación de Meta (todos los jugadores del mundo y tus amigos):
    - `rr_circuito_del_sur_v3`
    - `rr_circuito_del_valle_2c_v1` y `rr_circuito_del_valle_4c_v1`
    - `rr_circuito_del_rizo_v2`
+   - `rr_circuito_del_ocho_v1`
    - `rr_rally_sierra_asfalto_v1`, `rr_rally_sierra_tierra_v1` y `rr_rally_sierra_nieve_v1`
 4. Para probar antes de publicar: sube el APK a un canal de pruebas (**Distribution > Release Channels**, por
    ejemplo *Alpha*) e invita a tu cuenta, o añádete en **Members** como desarrollador. Sin tener la app
