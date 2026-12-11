@@ -15,13 +15,13 @@ namespace RailRush.Modes
         public Vector2 SurfaceSize { get; private set; }
         public IReadOnlyList<ViewSpot> ViewSpots => spots;
 
-        const float MinHeight = 0.45f, MaxHeight = 1.15f;
+        const float MinHeight = 0.45f, MaxHeight = 1.3f;
         readonly List<ViewSpot> spots = new List<ViewSpot>();
         Transform tableRoot;
 
         /// <summary>Crea la sala. trackSize = tamaño del circuito en planta (X, Z) en metros.</summary>
         /// <param name="margin">Hueco alrededor del circuito (tribuna, boxes, árboles; más en el diorama del rally).</param>
-        public static VirtualRoom Build(Vector2 trackSize, float tableHeight = 0.78f, float margin = 0.3f)
+        public static VirtualRoom Build(Vector2 trackSize, float tableHeight = 0.92f, float margin = 0.3f)
         {
             var go = new GameObject("Sala virtual");
             var room = go.AddComponent<VirtualRoom>();

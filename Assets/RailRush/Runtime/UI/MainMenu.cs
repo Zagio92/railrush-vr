@@ -622,7 +622,14 @@ namespace RailRush.UI
         {
             ray = default;
             if (hand == null || !hand.gameObject.activeInHierarchy) return false;
-            ray = new Ray(hand.position, hand.forward);
+            // Rayo con la pose de apuntar (no la de agarre, que apunta demasiado arriba), pasada al mundo
+            // con el mismo origen de seguimiento que la mano.
+            if (XRControllers.TryGetAimPose(node, out var p, out var r) && hand.parent != null)
+            {
+                ray = new Ray(hand.parent.TransformPoint(p), hand.parent.rotation * (r * Vector3.forward));
+                return true;
+            }
+            ray = new Ray(hand.position, hand.rotation * Quaternion.Euler(XRControllers.AimPitchFromGrip, 0f, 0f) * Vector3.forward);
             return true;
         }
 

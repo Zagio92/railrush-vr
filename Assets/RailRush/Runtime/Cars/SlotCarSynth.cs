@@ -34,11 +34,15 @@ namespace RailRush.Cars
         int sampleRate;
 
         static AudioClip unityClip;
+        volatile int filterCalls;
+        volatile bool useStream;
+        AudioSource src;
 
         void Awake()
         {
             sampleRate = AudioSettings.outputSampleRate;
-            var src = GetComponent<AudioSource>();
+            if (sampleRate <= 0) sampleRate = 48000;
+            src = GetComponent<AudioSource>();
             src.clip = UnityClip();
             src.loop = true;
             src.spatialBlend = 1f;
@@ -48,6 +52,30 @@ namespace RailRush.Cars
             src.dopplerLevel = 0f;
             src.volume = 1f;
             src.Play();
+            StartCoroutine(CheckFilterRuns());
+        }
+
+        /// <summary>
+        /// Si el filtro de audio no llega a ejecutarse (pasa en algunos dispositivos o configuraciones de Android),
+        /// el sintetizador pasa a generar el sonido en un clip de streaming, que no depende de los filtros.
+        /// </summary>
+        System.Collections.IEnumerator CheckFilterRuns()
+        {
+            yield return new WaitForSecondsRealtime(2f);
+            if (filterCalls > 0 || useStream || src == null) yield break;
+            Debug.LogWarning($"[RailRush] El filtro de audio del motor no se ejecuta (isPlaying={src.isPlaying}, " +
+                             $"frecuencia={AudioSettings.outputSampleRate}). Paso a sonido en streaming.");
+            useStream = true;
+            src.Stop();
+            src.clip = AudioClip.Create("RailRushSynthStream", sampleRate, 1, sampleRate, true, OnPcmRead);
+            src.loop = true;
+            src.Play();
+        }
+
+        void OnPcmRead(float[] data)
+        {
+            for (int i = 0; i < data.Length; i++) data[i] = 1f;
+            Synthesize(data, 1);
         }
 
         /// <summary>Clip constante de valor 1: el sintetizador multiplica la señal por lo que genera.</summary>
@@ -82,6 +110,14 @@ namespace RailRush.Cars
         }
 
         void OnAudioFilterRead(float[] data, int channels)
+        {
+            filterCalls++;
+            if (useStream) return;
+            Synthesize(data, channels);
+        }
+
+        /// <summary>Genera el sonido multiplicando lo que haya en data (el portador vale 1).</summary>
+        void Synthesize(float[] data, int channels)
         {
             if (sampleRate <= 0) return;
             float dt = 1f / sampleRate;

@@ -34,6 +34,8 @@ namespace RailRush.Player
         bool floorOriginSet;
         float floorRetryTimer;
         bool stickNeutral = true;
+        bool heightSet, heightDirty;
+        const string PrefHeight = "railrush_altura_mesa";
         const float DesktopEyeHeight = 1.65f;
 
         public static PlayerRig Build(IPlayArea area, int initialSpot)
@@ -107,10 +109,13 @@ namespace RailRush.Player
                     recenteredOnce = true;
                     ApplySpot();
                 }
+                if (!heightSet && floorOriginSet && XRControllers.TryGetPose(XRNode.CenterEye, out var eye, out _) && eye.y > 0.6f)
+                    ApplyInitialHeight(eye.y);
                 HandleXRControls();
             }
             else
             {
+                if (!heightSet) ApplyInitialHeight(-1f);
                 LeftHand.gameObject.SetActive(false);
                 RightHand.gameObject.SetActive(false);
                 HandleDesktopControls();
@@ -152,7 +157,8 @@ namespace RailRush.Player
 
             // Altura de la mesa con cualquier joystick.
             float y = Mathf.Abs(l.stick.y) > Mathf.Abs(r.stick.y) ? l.stick.y : r.stick.y;
-            if (Mathf.Abs(y) > 0.4f) area.AdjustHeight(y * 0.25f * Time.unscaledDeltaTime);
+            if (Mathf.Abs(y) > 0.4f) AdjustTable(y * 0.25f * Time.unscaledDeltaTime);
+            else SaveHeightIfDirty();
 
             if (r.stickClickDown || l.stickClickDown) ApplySpot();
         }
@@ -227,7 +233,8 @@ namespace RailRush.Player
             if (UnityEngine.Input.GetKey(KeyCode.PageDown)) height = -1f;
 #endif
             if (dir != 0) CycleSpot(dir);
-            if (height != 0f) area.AdjustHeight(height * 0.25f * Time.unscaledDeltaTime);
+            if (height != 0f) AdjustTable(height * 0.25f * Time.unscaledDeltaTime);
+            else SaveHeightIfDirty();
 
             bool wantsFree = look || pan || Mathf.Abs(scroll) > 0.01f;
             if (wantsFree && !freeCam)
@@ -257,6 +264,37 @@ namespace RailRush.Player
             if (Mathf.Abs(scroll) > 0.01f) freePos += rot * Vector3.forward * Mathf.Sign(scroll) * 0.15f * speed;
             freePos += (rot * new Vector3(move.x, 0f, move.z) + Vector3.up * move.y) * speed * dt;
             Head.SetPositionAndRotation(freePos, rot);
+        }
+
+        /// <summary>Altura actual del tablero sobre el suelo (m).</summary>
+        public float TableHeight => area.Surface.position.y - transform.position.y;
+
+        /// <summary>
+        /// Altura de la mesa al empezar: la última que eligió el jugador o, la primera vez, una cómoda para su
+        /// estatura (unos 62 cm por debajo de los ojos: de pie, la pista queda a la altura de la cintura alta).
+        /// </summary>
+        void ApplyInitialHeight(float eyeHeight)
+        {
+            heightSet = true;
+            float target;
+            if (PlayerPrefs.HasKey(PrefHeight)) target = PlayerPrefs.GetFloat(PrefHeight);
+            else if (eyeHeight > 0f) target = Mathf.Clamp(eyeHeight - 0.62f, 0.85f, 1.2f);
+            else return;
+            area.AdjustHeight(target - TableHeight);
+        }
+
+        void AdjustTable(float delta)
+        {
+            area.AdjustHeight(delta);
+            heightDirty = true;
+        }
+
+        void SaveHeightIfDirty()
+        {
+            if (!heightDirty) return;
+            heightDirty = false;
+            PlayerPrefs.SetFloat(PrefHeight, TableHeight);
+            PlayerPrefs.Save();
         }
 
         public void CycleSpot(int dir)

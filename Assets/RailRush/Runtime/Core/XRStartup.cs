@@ -67,6 +67,12 @@ namespace RailRush.Core
 #endif
         }
 
+        // En Quest el sistema puede pausar el audio al perder el foco (menú del sistema, quitarse el visor).
+        void OnApplicationFocus(bool focus)
+        {
+            if (focus) AudioListener.pause = false;
+        }
+
         static string Hint() =>
             "Revisa: 1) Quest Link activo en el visor ANTES de dar a Play. " +
             "2) En la app Meta Quest Link del PC: Ajustes > General > OpenXR Runtime > 'Establecer Meta Quest Link como activo'. " +
@@ -83,6 +89,14 @@ namespace RailRush.Core
 
         static void Report(bool ok, string problem)
         {
+            var ac = AudioSettings.GetConfiguration();
+            int listeners = FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length;
+            Debug.Log($"[RailRush] Audio: {ac.sampleRate} Hz, {ac.speakerMode}, búfer {ac.dspBufferSize}, " +
+                      $"escuchas activas {listeners}, volumen {AudioListener.volume:0.##}, pausa {AudioListener.pause}.");
+            if (listeners == 0) Debug.LogWarning("[RailRush] No hay ningún AudioListener activo: no se oirá nada.");
+            AudioListener.pause = false;
+            if (AudioListener.volume <= 0.01f) AudioListener.volume = 1f;
+
             if (ok)
             {
                 Status = "Visor activo: " + XRSettings.loadedDeviceName;

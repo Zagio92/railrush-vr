@@ -90,6 +90,30 @@ namespace RailRush.Input
             return okPos && okRot;
         }
 
+        static readonly InputFeatureUsage<Vector3> PointerPosition = new InputFeatureUsage<Vector3>("PointerPosition");
+        static readonly InputFeatureUsage<Quaternion> PointerRotation = new InputFeatureUsage<Quaternion>("PointerRotation");
+
+        /// <summary>
+        /// Inclinación entre la pose de agarre (la de la mano) y la de apuntar de los mandos Touch, por si el runtime
+        /// no da la de apuntar: el rayo sale hacia delante y hacia abajo, como se sujeta el mando con naturalidad.
+        /// </summary>
+        public const float AimPitchFromGrip = 38f;
+
+        /// <summary>
+        /// Pose de apuntar del mando (la que usan los menús de Quest), en el espacio de seguimiento. OpenXR la da como
+        /// "PointerPosition/PointerRotation"; si no está, se calcula girando la de agarre hacia abajo.
+        /// </summary>
+        public static bool TryGetAimPose(XRNode node, out Vector3 position, out Quaternion rotation)
+        {
+            var dev = InputDevices.GetDeviceAtXRNode(node);
+            if (dev.isValid && dev.TryGetFeatureValue(PointerPosition, out position) && dev.TryGetFeatureValue(PointerRotation, out rotation)
+                && rotation != new Quaternion(0f, 0f, 0f, 0f))
+                return true;
+            if (!TryGetPose(node, out position, out rotation)) return false;
+            rotation *= Quaternion.Euler(AimPitchFromGrip, 0f, 0f);
+            return true;
+        }
+
         /// <summary>Vibración breve en un mando. Amplitud 0..1, duración en segundos.</summary>
         public static void Haptic(XRNode node, float amplitude, float duration)
         {

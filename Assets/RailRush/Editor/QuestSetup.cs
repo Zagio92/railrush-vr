@@ -63,6 +63,7 @@ namespace RailRush.EditorTools
             ApplyOpenXR(sb, BuildTargetGroup.Android, AndroidFeatures);
             ApplyOpenXR(sb, BuildTargetGroup.Standalone, WindowsFeatures);
             CheckWindowsRuntime(sb);
+            CheckAudio(sb);
             AssetDatabase.SaveAssets();
             return sb.ToString().TrimEnd();
         }
@@ -149,6 +150,21 @@ namespace RailRush.EditorTools
                 sb.AppendLine("✗ El runtime de OpenXR del PC no es Meta Quest Link (" + System.IO.Path.GetFileName(runtime) + "). " +
                               "Con él, Play se queda en el monitor. En la app Meta Quest Link: Ajustes > General > OpenXR Runtime > " +
                               "«Establecer Meta Quest Link como activo».");
+        }
+
+        /// <summary>El audio de Unity tiene que estar activado (si "Disable Unity Audio" está marcado, no suena nada).</summary>
+        static void CheckAudio(StringBuilder sb)
+        {
+            var assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/AudioManager.asset");
+            if (assets == null || assets.Length == 0) { sb.AppendLine("? No he podido leer los ajustes de audio."); return; }
+            var so = new SerializedObject(assets[0]);
+            var disable = so.FindProperty("m_DisableAudio");
+            bool wasDisabled = disable != null && disable.boolValue;
+            if (wasDisabled) { disable.boolValue = false; so.ApplyModifiedPropertiesWithoutUndo(); }
+            var spat = so.FindProperty("m_SpatializerPlugin");
+            string plugin = spat != null && !string.IsNullOrEmpty(spat.stringValue) ? spat.stringValue : "ninguno";
+            sb.AppendLine((wasDisabled ? "✓ Audio: estaba desactivado (Disable Unity Audio) y lo he activado." : "✓ Audio de Unity activado.") +
+                          " Espacializador: " + plugin + ".");
         }
 
         static void ApplyOpenXR(StringBuilder sb, BuildTargetGroup group, string[] wanted)

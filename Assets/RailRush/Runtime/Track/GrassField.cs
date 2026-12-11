@@ -17,7 +17,8 @@ namespace RailRush.Track
         const string Folder = "RailRush/Grass/";
         static readonly string[] Models = { "grass1", "grass2" };
         /// <summary>Distancias (en alturas de mata) a las que se pasa al LOD1 y se deja de dibujar.</summary>
-        public const float Lod1Distance = 30f, CullDistance = 85f;
+        // Con histéresis y desvanecido (encogiendo) cerca del límite: así nada salta al mover la cabeza en VR.
+        public const float Lod1Distance = 40f, CullDistance = 110f, FadeStart = 0.75f;
         const int Tones = 3;
 
         static Mesh[,] meshes;          // [modelo, lod]
@@ -136,6 +137,8 @@ namespace RailRush.Track
             bounds.Expand(0.1f);
         }
 
+        byte[] lodOf;
+
         void LateUpdate()
         {
             if (tufts.Count == 0 || !Available) return;
@@ -145,12 +148,25 @@ namespace RailRush.Track
             if (cam == null) return;
             Vector3 eye = cam.transform.position;
             foreach (var b in buckets) b.Clear();
+            if (lodOf == null || lodOf.Length != world.Length) lodOf = new byte[world.Length];
             for (int i = 0; i < world.Length; i++)
             {
                 float d = (eye - worldPos[i]).magnitude / Mathf.Max(1e-4f, worldHeight[i]);
                 if (d > CullDistance) continue;
                 var t = tufts[i];
-                buckets[t.model, d < Lod1Distance ? 0 : 1, t.tone].Add(world[i]);
+                int lod = lodOf[i] == 0 ? (d > Lod1Distance * (1f + TreeField.Hysteresis) ? 1 : 0)
+                                        : (d < Lod1Distance * (1f - TreeField.Hysteresis) ? 0 : 1);
+                lodOf[i] = (byte)lod;
+                var m = world[i];
+                float fade = Mathf.InverseLerp(CullDistance, CullDistance * FadeStart, d);
+                if (fade < 1f)
+                {
+                    // Encoger hacia el suelo en vez de desaparecer de golpe.
+                    m.m00 *= fade; m.m10 *= fade; m.m20 *= fade;
+                    m.m01 *= fade; m.m11 *= fade; m.m21 *= fade;
+                    m.m02 *= fade; m.m12 *= fade; m.m22 *= fade;
+                }
+                buckets[t.model, lod, t.tone].Add(m);
             }
             for (int m = 0; m < Models.Length; m++)
             for (int lod = 0; lod < 2; lod++)

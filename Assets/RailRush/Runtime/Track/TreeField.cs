@@ -17,7 +17,10 @@ namespace RailRush.Track
     {
         const string Folder = "RailRush/Trees/";
         /// <summary>Distancias (en alturas de árbol) a las que se pasa al LOD1 y al impostor.</summary>
-        public const float Lod1Distance = 4f, Lod2Distance = 11f;
+        // En VR la mesa está a 1-3 m: con los umbrales cortos de antes, los pinos cambiaban de nivel (y las tarjetas
+        // del nivel 2 se veían planas) con solo mover la cabeza. Ahora la tarjeta solo se usa muy lejos y cada pino
+        // cambia de nivel con histéresis (no vuelve atrás por unos centímetros de movimiento).
+        public const float Lod1Distance = 7f, Lod2Distance = 40f, Hysteresis = 0.15f;
 
         static Mesh[] lodMeshes;
         static string[][] lodSubmeshes;
@@ -120,10 +123,13 @@ namespace RailRush.Track
             var cam = Camera.main;
             Vector3 eye = cam != null ? cam.transform.position : bounds.center + Vector3.up * 2f;
             foreach (var b in buckets) b.Clear();
+            if (lodOf == null || lodOf.Length != world.Length) lodOf = new byte[world.Length];
             for (int i = 0; i < world.Length; i++)
             {
                 float d = Vector3.Distance(eye, worldPos[i] + Vector3.up * worldHeight[i] * 0.5f) / Mathf.Max(1e-4f, worldHeight[i]);
-                buckets[d < Lod1Distance ? 0 : d < Lod2Distance ? 1 : 2].Add(world[i]);
+                int lod = StickyLod(lodOf[i], d, Lod1Distance, Lod2Distance);
+                lodOf[i] = (byte)lod;
+                buckets[lod].Add(world[i]);
             }
             for (int lod = 0; lod < 3; lod++)
             {
@@ -150,6 +156,19 @@ namespace RailRush.Track
                     }
                 }
             }
+        }
+
+        byte[] lodOf;
+
+        /// <summary>Nivel de detalle con histéresis: para cambiar hay que pasar el umbral un 15 % de largo.</summary>
+        public static int StickyLod(int current, float d, float t1, float t2)
+        {
+            float up = 1f + Hysteresis, down = 1f - Hysteresis;
+            int target = d < t1 ? 0 : d < t2 ? 1 : 2;
+            if (target == current) return current;
+            if (target > current)
+                return d > (current == 0 ? t1 : t2) * up ? target : current;
+            return d < (current == 2 ? t2 : t1) * down ? target : current;
         }
 
         Material MaterialFor(string name) => name switch
