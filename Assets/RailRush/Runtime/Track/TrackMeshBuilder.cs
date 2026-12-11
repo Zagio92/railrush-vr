@@ -207,15 +207,21 @@ namespace RailRush.Track
                 var s0 = path.Samples[k];
                 var s1 = path.Samples[k + 1];
                 // Hasta 3 cm de altura la rampa es maciza; por encima, tablero con pilares.
-                bool deck = s0.position.y - TrackPath.SurfaceHeight > 0.03f && s1.position.y - TrackPath.SurfaceHeight > 0.03f;
-                float bottom0 = deck ? s0.position.y - BridgeDeck : 0f;
-                float bottom1 = deck ? s1.position.y - BridgeDeck : 0f;
+                // En los rizos la pista es siempre un tablero, con su grosor hacia "abajo" de la propia pista.
+                bool loop = path.Pieces[s0.pieceIndex].piece.type == PieceType.Loop
+                            || path.Pieces[s1.pieceIndex].piece.type == PieceType.Loop;
+                bool deck = loop || (s0.position.y - TrackPath.SurfaceHeight > 0.03f && s1.position.y - TrackPath.SurfaceHeight > 0.03f);
+                Vector3 Bottom(TrackPath.Sample smp, Vector3 top)
+                {
+                    if (loop) return top - smp.up * BridgeDeck;
+                    return new Vector3(top.x, deck ? smp.position.y - BridgeDeck : 0f, top.z);
+                }
                 foreach (float side in new[] { -1f, 1f })
                 {
                     Vector3 top0 = s0.position + s0.right * side * half;
                     Vector3 top1 = s1.position + s1.right * side * half;
-                    Vector3 bot0 = new Vector3(top0.x, bottom0, top0.z);
-                    Vector3 bot1 = new Vector3(top1.x, bottom1, top1.z);
+                    Vector3 bot0 = Bottom(s0, top0);
+                    Vector3 bot1 = Bottom(s1, top1);
                     Vector3 n = s0.right * side;
                     if (side > 0) b.Quad(Sub.Side, top0, bot0, bot1, top1, n);
                     else b.Quad(Sub.Side, bot0, top0, top1, bot1, n);
@@ -223,10 +229,9 @@ namespace RailRush.Track
                 if (deck)
                 {
                     // Cara inferior del tablero.
-                    Vector3 l0 = s0.position + s0.right * -half, r0 = s0.position + s0.right * half;
-                    Vector3 l1 = s1.position + s1.right * -half, r1 = s1.position + s1.right * half;
-                    l0.y = r0.y = bottom0; l1.y = r1.y = bottom1;
-                    b.Quad(Sub.Side, l0, l1, r1, r0, Vector3.down);
+                    Vector3 l0 = Bottom(s0, s0.position + s0.right * -half), r0 = Bottom(s0, s0.position + s0.right * half);
+                    Vector3 l1 = Bottom(s1, s1.position + s1.right * -half), r1 = Bottom(s1, s1.position + s1.right * half);
+                    b.Quad(Sub.Side, l0, l1, r1, r0, loop ? -s0.up : Vector3.down);
                 }
             }
 
@@ -273,7 +278,9 @@ namespace RailRush.Track
             mesh.SetNormals(b.normals);
             // UV planas (vista cenital): la textura de asfalto se repite cada AsphaltTile metros sin costuras.
             var uv = new List<Vector2>(b.verts.Count);
-            foreach (var v in b.verts) uv.Add(new Vector2(v.x, v.z) / TrackTextures.AsphaltTile);
+            // La altura también desplaza la UV para que en las paredes verticales de un rizo la textura no se estire
+            // (en la mesa y las rampas no se nota: la altura cambia poco y de forma continua, sin costuras).
+            foreach (var v in b.verts) uv.Add(new Vector2(v.x + 0.83f * v.y, v.z + 0.56f * v.y) / TrackTextures.AsphaltTile);
             mesh.SetUVs(0, uv);
             mesh.subMeshCount = (int)Sub.Count;
             for (int i = 0; i < (int)Sub.Count; i++) mesh.SetTriangles(b.tris[i], i);
@@ -296,6 +303,8 @@ namespace RailRush.Track
             {
                 var smp = path.Samples[k];
                 float h = smp.position.y - TrackPath.SurfaceHeight - BridgeDeck;
+                // Los rizos se sostienen solos (y llevan sus propios soportes, ver BuildLoopSupports).
+                if (path.Pieces[smp.pieceIndex].piece.type == PieceType.Loop) { lastS = -1f; continue; }
                 if (h < 0.03f) { lastS = -1f; continue; }
                 if (lastS >= 0f && smp.s - lastS < spacing) continue;
                 lastS = smp.s;

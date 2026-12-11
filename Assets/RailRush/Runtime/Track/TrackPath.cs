@@ -22,6 +22,8 @@ namespace RailRush.Track
             /// <summary>Curvatura con signo de la línea central (1/radio). Positiva = gira a la izquierda.</summary>
             public float curvature;
             public float bankDeg;
+            /// <summary>Curvatura vertical (1/m): positiva si la pista se curva hacia su "arriba" (rizo, fondo de un valle).</summary>
+            public float verticalCurvature;
             public int pieceIndex;
         }
 
@@ -123,6 +125,19 @@ namespace RailRush.Track
             {
                 case PieceType.Curve:
                     return Layout.RadiusOf(piece) * Mathf.Abs(piece.angleDeg) * Mathf.Deg2Rad;
+                case PieceType.Loop:
+                {
+                    // Longitud de la hélice (vuelta completa más el desplazamiento lateral suave).
+                    float len = 0f;
+                    Vector3 prev = LoopOffset(piece, 0f);
+                    for (int k = 1; k <= 128; k++)
+                    {
+                        var p = LoopOffset(piece, k / 128f);
+                        len += Vector3.Distance(prev, p);
+                        prev = p;
+                    }
+                    return len;
+                }
                 default:
                     return Mathf.Max(0.001f, piece.length);
             }
@@ -130,6 +145,17 @@ namespace RailRush.Track
 
         static Vector3 Forward(float yawDeg) => Quaternion.Euler(0f, yawDeg, 0f) * Vector3.forward;
         static Vector3 Right(float yawDeg) => Quaternion.Euler(0f, yawDeg, 0f) * Vector3.right;
+
+        /// <summary>
+        /// Posición dentro de un rizo en u = 0..1, en ejes de la pieza: x = derecha, y = arriba, z = delante.
+        /// Da una vuelta vertical completa mientras se desplaza de lado (con entrada y salida suaves).
+        /// </summary>
+        public static Vector3 LoopOffset(TrackPiece piece, float u)
+        {
+            float r = Mathf.Max(0.05f, piece.radius);
+            float th = u * 2f * Mathf.PI;
+            return new Vector3(piece.shift * Smooth(u), r * (1f - Mathf.Cos(th)), r * Mathf.Sin(th));
+        }
 
         /// <summary>Posición plana (XZ) y rumbo tras recorrer t metros de la pieza i.</summary>
         void EvaluatePiece(int i, float t, out Vector3 pos, out float yaw)
@@ -145,6 +171,13 @@ namespace RailRush.Track
                 Vector3 center = p0 - side * r * Right(yaw0);
                 yaw = yaw0 - side * thetaDeg;
                 pos = center + side * r * Right(yaw);
+            }
+            else if (piece.type == PieceType.Loop)
+            {
+                // En planta, el rizo solo avanza y vuelve (y se desplaza de lado); la altura va en ComputeSample.
+                var o = LoopOffset(piece, pieces[i].Length > 0f ? Mathf.Clamp01(t / pieces[i].Length) : 0f);
+                yaw = yaw0;
+                pos = p0 + Right(yaw0) * o.x + Forward(yaw0) * o.z;
             }
             else
             {
@@ -195,6 +228,9 @@ namespace RailRush.Track
 
             HeightAt(i, u, out float h, out float slope);
 
+            if (piece.type == PieceType.Loop)
+                return LoopSample(s, i, piece, u, flat, yaw, h);
+
             Vector3 fwdFlat = Forward(yaw);
             Vector3 fwd = (fwdFlat + Vector3.up * slope).normalized;
             Vector3 rightFlat = Right(yaw);
@@ -226,6 +262,34 @@ namespace RailRush.Track
                 right = right,
                 curvature = curvature,
                 bankDeg = bank,
+                pieceIndex = i,
+            };
+        }
+
+        Sample LoopSample(float s, int i, TrackPiece piece, float u, Vector3 flat, float yaw, float h)
+        {
+            // Dirección: derivada numérica de la hélice, pasada a ejes del mundo de la pista.
+            const float du = 1e-3f;
+            var a = LoopOffset(piece, Mathf.Clamp01(u - du));
+            var c = LoopOffset(piece, Mathf.Clamp01(u + du));
+            var o = LoopOffset(piece, u);
+            Vector3 F = Forward(yaw), R = Right(yaw);
+            Vector3 d = c - a;
+            Vector3 fwd = (R * d.x + Vector3.up * d.y + F * d.z).normalized;
+            // La derecha es siempre la del rizo (sin girar sobre sí misma); arriba apunta al centro del rizo.
+            Vector3 right = (R - fwd * Vector3.Dot(fwd, R)).normalized;
+            Vector3 up = Vector3.Cross(fwd, right).normalized;
+            right = Vector3.Cross(up, fwd).normalized;
+            return new Sample
+            {
+                s = s,
+                position = new Vector3(flat.x, SurfaceHeight + h + o.y, flat.z),
+                forward = fwd,
+                up = up,
+                right = right,
+                curvature = 0f,
+                bankDeg = 0f,
+                verticalCurvature = 1f / Mathf.Max(0.05f, piece.radius),
                 pieceIndex = i,
             };
         }
@@ -269,6 +333,7 @@ namespace RailRush.Track
                 right = Vector3.Slerp(a.right, b.right, t).normalized,
                 curvature = t < 0.5f ? a.curvature : b.curvature,
                 bankDeg = Mathf.Lerp(a.bankDeg, b.bankDeg, t),
+                verticalCurvature = t < 0.5f ? a.verticalCurvature : b.verticalCurvature,
                 pieceIndex = t < 0.5f ? a.pieceIndex : b.pieceIndex,
             };
         }

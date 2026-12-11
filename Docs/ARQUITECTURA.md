@@ -65,6 +65,11 @@ Tools/
   abre más cuanto más rápido se va, derrapa al pasar del límite, colea al salir y hace trompo si gira más de
   `spinOutAngle`. Prueba de signos en `TrackAndPhysicsTests.Derrape_LaColaSaleHaciaFuera`. La carrocería cabecea y
   se balancea (`CarVisual`) y lleva faros y pilotos que se apagan al salirse (sin corriente) y se avivan al frenar.
+- **Gravedad y rizos.** La pendiente frena al subir y empuja al bajar (`SlotCarPhysics.SlopeAccel`). Cada muestra
+  de `TrackPath` lleva su eje "arriba" y su curvatura vertical; en un rizo (`PieceType.Loop`) el coche se cae si la
+  carga normal N = v²/r + imán + g·arriba.y se hace negativa (`SlotCarPhysics.NormalLoad`; el imán tira con
+  `MagnetPullFactor` × agarre magnético × g) o si se para en una subida empinada. Al caerse vuelve a la pieza
+  anterior al rizo, para coger carrerilla. La IA entra a fondo. Pruebas en `LoopTests`.
 - **Cada carril tiene su radio.** El carril exterior de una curva es más largo pero permite ir más rápido,
   como en la realidad. Por eso el cambio de carril tiene valor táctico.
 - **Todo en el espacio local de la pista.** Los coches se mueven relativos a la pista, así que da igual si la

@@ -74,6 +74,7 @@ namespace RailRush.Race
             float ds = path.Length / n;
             var limit = new float[n];
             var dl = new float[n];
+            var slope = new float[n];
             for (int i = 0; i < n; i++)
             {
                 var smp = path.Evaluate(i * ds);
@@ -81,6 +82,7 @@ namespace RailRush.Race
                 limit[i] = Mathf.Min(spec.maxSpeed, SlotCarPhysics.CornerSpeedLimit(k, spec, smp.bankDeg));
                 // Metros recorridos por el carril en este tramo de línea central.
                 dl[i] = ds * Mathf.Max(0.05f, 1f + laneOffset * smp.curvature);
+                slope[i] = SlotCarPhysics.SlopeAccel(smp.forward);
             }
 
             var v = new float[n];
@@ -100,8 +102,9 @@ namespace RailRush.Race
                 for (int i = 0; i < n; i++)
                 {
                     float cur = Mathf.Max(0.05f, v[i]);
-                    float a = SlotCarPhysics.LongitudinalAccel(cur, 1f, spec);
-                    float reach = cur + Mathf.Max(0f, a) * dl[i] / cur;
+                    // Con la gravedad: las subidas (rizos, puentes) frenan y las bajadas empujan.
+                    float a = Mathf.Max(0f, SlotCarPhysics.LongitudinalAccel(cur, 1f, spec)) + slope[i];
+                    float reach = Mathf.Max(0.05f, cur + a * dl[i] / cur);
                     int j = (i + 1) % n;
                     v[j] = Mathf.Min(v[j], reach);
                 }

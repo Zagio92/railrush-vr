@@ -521,7 +521,7 @@ namespace RailRush.Track
 
             foreach (var span in path.Pieces)
             {
-                if (span.piece.type == PieceType.Curve || span.Length < 0.5f) continue;
+                if (span.piece.type == PieceType.Curve || span.piece.type == PieceType.Loop || span.Length < 0.5f) continue;
                 if (span.piece.label == "Recta de meta") continue; // ahí van tribuna y boxes
                 for (float side = -1f; side <= 1f; side += 2f)
                 {

@@ -166,6 +166,32 @@ namespace RailRush.Cars
             psiDeg = psi * Mathf.Rad2Deg;
         }
 
+        /// <summary>
+        /// Fuerza del imán hacia la pista, en fracción de <see cref="CarSpec.magnetGrip"/> × g. El imán sujeta
+        /// el coche contra las pletinas; en un rizo es lo único que ayuda a la velocidad a no caerse arriba.
+        /// </summary>
+        public const float MagnetPullFactor = 0.5f;
+
+        /// <summary>Aceleración por la pendiente (m/s²): frena al subir y empuja al bajar.</summary>
+        public static float SlopeAccel(Vector3 trackForward) => -Gravity * trackForward.y;
+
+        /// <summary>
+        /// Carga normal sobre la pista por unidad de masa (m/s²), con el eje "arriba" de la pista:
+        /// N = v²·kv + imán + g·arriba.y. Si es negativa, nada sujeta el coche y se cae (rizo demasiado lento).
+        /// </summary>
+        public static float NormalLoad(float speed, float verticalCurvature, float upY, CarSpec spec) =>
+            speed * speed * verticalCurvature + MagnetPullFactor * spec.magnetGrip * Gravity + Gravity * upY;
+
+        /// <summary>
+        /// Velocidad mínima a la entrada de un rizo de radio r para no caerse arriba, sin contar el motor
+        /// (conservación de energía: v0² = v_arriba² + 4·g·r, con v_arriba² = r·(g − imán)).
+        /// </summary>
+        public static float MinLoopEntrySpeed(float radius, CarSpec spec)
+        {
+            float topSq = Mathf.Max(0f, radius * (Gravity - MagnetPullFactor * spec.magnetGrip * Gravity));
+            return Mathf.Sqrt(topSq + 4f * Gravity * radius);
+        }
+
         /// <summary>Aceleración lateral máxima que aguanta el coche (m/s²), con peralte.</summary>
         public static float LateralLimit(CarSpec spec, float bankDeg)
         {

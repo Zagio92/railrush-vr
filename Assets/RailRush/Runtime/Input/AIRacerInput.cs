@@ -105,9 +105,13 @@ namespace RailRush.Input
             // Velocidad que podemos llevar ahora para llegar a cada punto por debajo de su límite.
             float allowed = spec.maxSpeed;
             float brake = spec.brakeRate;
-            for (float d = 0f; d <= lookAhead; d += 0.05f)
+            // Un rizo hay que atacarlo a fondo: se mira solo hasta su entrada y dentro se va con todo.
+            bool inLoop = path.Pieces[piece].piece.type == PieceType.Loop;
+            bool loopAhead = false;
+            for (float d = 0f; d <= lookAhead && !inLoop; d += 0.05f)
             {
                 var smp = path.Evaluate(car.S + d);
+                if (path.Pieces[smp.pieceIndex].piece.type == PieceType.Loop) { loopAhead = true; break; }
                 float k = TrackPath.LaneCurvature(smp.curvature, car.LaneOffset);
                 float vLimit = SlotCarPhysics.CornerSpeedLimit(k, spec, smp.bankDeg);
                 if (float.IsInfinity(vLimit)) continue;
@@ -118,6 +122,7 @@ namespace RailRush.Input
 
             float throttle = allowed / spec.maxSpeed;
             if (car.Speed > allowed) throttle = 0f;
+            if (inLoop || (loopAhead && car.Speed <= allowed)) throttle = 1f;
             Throttle = Mathf.Clamp01(throttle);
 
             DecideLaneChange(path);

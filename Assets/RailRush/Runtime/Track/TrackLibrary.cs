@@ -12,6 +12,7 @@ namespace RailRush.Track
         [InspectorName("Circuito del Valle (2 carriles)")] Valle = 1,
         [InspectorName("Circuito del Valle (4 carriles)")] Valle4 = 2,
         [InspectorName("Circuito del Pinar")] Pinar = 3,
+        [InspectorName("Circuito del Rizo (pruebas)")] Rizo = 4,
     }
 
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
@@ -247,14 +248,45 @@ namespace RailRush.Track
             return t;
         }
 
+        /// <summary>
+        /// "Circuito del Rizo": óvalo de pruebas (unos 1,05 × 2,55 m, 6,54 m por vuelta) con un rizo vertical de
+        /// 26 cm de alto en la recta de atrás, para probar la física: la velocidad a la entrada y el imán deciden
+        /// si el coche da la vuelta o se cae arriba (hacen falta unos 2 m/s a fondo, ~2,4 m/s sin acelerar).
+        /// El rizo sale 19 cm desplazado hacia fuera para no chocar consigo mismo; por eso la segunda horquilla
+        /// es algo más abierta (R + 9,5 cm). Sentido antihorario visto desde arriba.
+        /// </summary>
+        public static TrackLayout CircuitoDelRizo()
+        {
+            var t = ScriptableObject.CreateInstance<TrackLayout>();
+            t.name = "CircuitoDelRizo";
+            t.trackId = "circuito-del-rizo-v1";
+            t.displayName = "Circuito del Rizo";
+
+            const float R1 = 0.35f;            // primera horquilla
+            const float LoopR = 0.13f;         // radio del rizo (26 cm de alto)
+            const float Shift = 0.19f;         // desplazamiento lateral del rizo, hacia fuera
+            const float R2 = R1 + Shift * 0.5f; // la segunda horquilla compensa el desplazamiento
+            var p = t.pieces;
+            p.Add(TrackPiece.Straight(0.5f, "Recta de meta"));
+            p.Add(TrackPiece.LaneChange(0.35f, "Cambio de carril"));
+            p.Add(TrackPiece.Straight(0.75f, "Recta de meta"));
+            for (int i = 0; i < 4; i++) p.Add(TrackPiece.Arc(R1, 45f, "Horquilla norte"));
+            p.Add(TrackPiece.Straight(0.5f, "Recta del rizo"));
+            p.Add(TrackPiece.Loop(LoopR, Shift, "El rizo"));
+            p.Add(TrackPiece.Straight(1.1f, "Recta del rizo"));
+            for (int i = 0; i < 4; i++) p.Add(TrackPiece.Arc(R2, 45f, "Horquilla sur"));
+            return t;
+        }
+
         /// <summary>Circuitos que se pueden elegir en el menú, en orden (de más corto y fácil a más largo).</summary>
-        public static readonly TrackChoice[] All = { TrackChoice.Pinar, TrackChoice.Sur, TrackChoice.Valle, TrackChoice.Valle4 };
+        public static readonly TrackChoice[] All = { TrackChoice.Pinar, TrackChoice.Sur, TrackChoice.Valle, TrackChoice.Valle4, TrackChoice.Rizo };
 
         public static TrackLayout Get(TrackChoice c) => c switch
         {
             TrackChoice.Valle => CircuitoDelValle(2),
             TrackChoice.Valle4 => CircuitoDelValle(4),
             TrackChoice.Pinar => CircuitoDelPinar(),
+            TrackChoice.Rizo => CircuitoDelRizo(),
             _ => CircuitoDelSur(),
         };
 
@@ -278,6 +310,7 @@ namespace RailRush.Track
             TrackChoice.Valle => "Valle (2 carriles)",
             TrackChoice.Valle4 => "Valle (4 carriles)",
             TrackChoice.Pinar => "Del Pinar",
+            TrackChoice.Rizo => "Rizo (pruebas)",
             _ => "Del Sur",
         };
 }

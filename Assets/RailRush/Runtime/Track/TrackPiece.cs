@@ -9,6 +9,8 @@ namespace RailRush.Track
         Straight,
         Curve,
         LaneChange,
+        /// <summary>Rizo vertical de 360°: sale en la misma dirección, desplazado de lado para no chocar consigo mismo.</summary>
+        Loop,
     }
 
     /// <summary>
@@ -40,6 +42,9 @@ namespace RailRush.Track
         [Tooltip("Cambio de altura en metros a lo largo de la pieza (rampas).")]
         public float rise;
 
+        [Tooltip("Rizo: desplazamiento lateral a la salida en metros (positivo = derecha).")]
+        public float shift;
+
         [Tooltip("Nombre del tramo, para depurar y para el HUD.")]
         public string label;
 
@@ -55,6 +60,10 @@ namespace RailRush.Track
 
         public static TrackPiece LaneChange(float length, string label = null) =>
             new TrackPiece { type = PieceType.LaneChange, length = length, label = label };
+
+        /// <summary>Rizo vertical de radio <paramref name="radius"/> (línea central) que sale desplazado <paramref name="shift"/> metros a la derecha.</summary>
+        public static TrackPiece Loop(float radius, float shift, string label = null) =>
+            new TrackPiece { type = PieceType.Loop, radius = radius, shift = shift, label = label };
 
         public bool IsCurve => type == PieceType.Curve;
     }

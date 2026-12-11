@@ -165,6 +165,11 @@ namespace RailRush.Cars
             visual?.Animate(this, dt);
         }
 
+        /// <summary>Carga normal contra la pista (m/s²). Por debajo de 0 el coche se cae (p. ej. arriba de un rizo).</summary>
+        public float NormalLoad { get; private set; }
+        /// <summary>La última salida fue por caerse de la pista (rizo), no por pasarse en una curva.</summary>
+        public bool FellFromTrack { get; private set; }
+
         void UpdateOnTrack(float dt)
         {
             bool control = !Frozen && InputEnabled && Driver != null;
@@ -187,7 +192,18 @@ namespace RailRush.Cars
             }
             else
                 Speed = Mathf.Max(0f, Speed + SlotCarPhysics.LongitudinalAccel(Speed, Throttle, Spec) * dt);
+            // La gravedad frena en las subidas y empuja en las bajadas (rizos, puentes).
+            if (!Frozen) Speed = Mathf.Max(0f, Speed + SlotCarPhysics.SlopeAccel(smp.forward) * dt);
             if (Frozen) Speed = 0f;
+
+            // ¿Lo sujeta la pista? En un rizo, la velocidad (centrífuga) y el imán tienen que ganar a la gravedad.
+            NormalLoad = SlotCarPhysics.NormalLoad(Speed, smp.verticalCurvature, smp.up.y, Spec);
+            bool stalled = !Frozen && Speed < 0.12f && smp.forward.y > 0.35f;
+            if (!Frozen && (NormalLoad < 0f || stalled))
+            {
+                Deslot(smp, 0f, true);
+                return;
+            }
 
             GripRatio = SlotCarPhysics.GripRatio(Speed, k, Spec, smp.bankDeg);
             if (GripRatio > 1f)
@@ -302,16 +318,21 @@ namespace RailRush.Cars
             transform.localRotation = rot;
         }
 
-        void Deslot(TrackPath.Sample smp, float laneCurvature)
+        void Deslot(TrackPath.Sample smp, float laneCurvature, bool fell = false)
         {
+            FellFromTrack = fell;
             State = CarState.Off;
             offTimer = 0f;
             changingLane = false;
             LaneChangeArmed = false;
-            recoverS = Path.Pieces[smp.pieceIndex].start;
+            // Se vuelve al principio de la pieza; si es un rizo, a la pieza anterior para poder coger carrerilla.
+            int recoverPiece = smp.pieceIndex;
+            for (int guard = 0; guard < 3 && Path.Pieces[recoverPiece].piece.type == PieceType.Loop; guard++)
+                recoverPiece = (recoverPiece - 1 + Path.Pieces.Count) % Path.Pieces.Count;
+            recoverS = Path.Pieces[recoverPiece].start;
 
             // Velocidad en el mundo: hacia delante y un empujón hacia el exterior de la curva.
-            float side = Mathf.Sign(laneCurvature);
+            float side = fell ? 0f : Mathf.Sign(laneCurvature);
             Vector3 localVel = smp.forward * Speed + smp.right * side * Speed * 0.35f + smp.up * Speed * 0.25f;
             Vector3 worldVel = trackRoot.TransformVector(localVel);
 
@@ -411,6 +432,7 @@ namespace RailRush.Cars
 
             // Volver al principio de la pieza donde se salió, en su carril.
             float back = S - recoverS;
+            if (back < 0f) back += Path.Length; // volver atrás cruzando la meta
             if (back > 0f) TotalDistance -= back;
             S = recoverS;
             LaneOffset = Path.Layout.LaneOffset(Lane);
