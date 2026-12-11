@@ -1,0 +1,465 @@
+using RailRush.Cars;
+using RailRush.Input;
+using RailRush.Modes;
+using RailRush.Player;
+using RailRush.Progress;
+using RailRush.Race;
+using RailRush.Track;
+using RailRush.UI;
+using System.Collections.Generic;
+using UnityEngine;
+using static RailRush.Util.Loc;
+
+namespace RailRush.Core
+{
+    /// <summary>
+    /// Punto de entrada del prototipo. Un único componente en la escena construye todo por código:
+    /// sala o mesa, pista, coches, jugador, semáforo y marcador.
+    /// Los ajustes de este componente se pueden cambiar en el Inspector sin tocar código.
+    /// </summary>
+    [DefaultExecutionOrder(-100)]
+    public class RailRushGame : MonoBehaviour
+    {
+        [Header("Modo")]
+        [Tooltip("Inmersivo funciona ya. Realidad mixta es el siguiente paso (de momento usa el inmersivo).")]
+        public GameMode mode = GameMode.Inmersivo;
+
+        [Header("Circuito")]
+        [Tooltip("Circuito al empezar (el menú recuerda el último elegido).")]
+        public TrackChoice track = TrackChoice.Sur;
+        [Tooltip("Circuito propio (asset). Si se asigna, se usa en lugar del de arriba.")]
+        public TrackLayout trackOverride;
+        [Range(1, 50)] public int laps = 10;
+
+        [Header("Coche del jugador")]
+        public ThrottleCurve throttleCurve = ThrottleCurve.Lineal;
+        [Tooltip("Coche del jugador (modelo, colores y medidas). La física se ajusta en Player Car.")]
+        public CarModelChoice playerModel = CarModelChoice.BestiaV8;
+        public CarSpec playerCar = new CarSpec();
+        [Tooltip("Carril de salida del jugador: 0 = izquierdo, 1 = derecho.")]
+        [Range(0, 1)] public int playerLane = 1;
+
+        [Tooltip("Árboles, grava, tribuna, boxes y vallas alrededor del circuito.")]
+        public bool scenery = true;
+
+        [Tooltip("Comisario de pista: un dron recoge los coches que se salen y los devuelve a la ranura.")]
+        public bool trackMarshal = true;
+
+        [Tooltip("Mostrar el menú principal al empezar. Si se desactiva, arranca directamente una carrera con los valores de abajo.")]
+        public bool showMenu = true;
+
+        [Header("Contrarreloj")]
+        [Tooltip("Fantasma translúcido con tu mejor vuelta en el circuito.")]
+        public bool ghost = true;
+        [Tooltip("Margen sobre la vuelta ideal (la de un piloto perfecto) para cada medalla. 1,08 = un 8 % más lenta.")]
+        [Range(1f, 1.5f)] public float goldFactor = 1.08f;
+        [Range(1f, 1.7f)] public float silverFactor = 1.18f;
+        [Range(1f, 2f)] public float bronzeFactor = 1.32f;
+
+        [Header("Rivales IA")]
+        [Tooltip("Sin menú: carrera contra la IA en lugar de contrarreloj.")]
+        public bool aiRival = false;
+        [Tooltip("Sin menú: perfiles de los rivales (el menú recuerda el último elegido).")]
+        public RivalMix aiRivals = RivalMix.Variados;
+        [Tooltip("Sin menú: dificultad de los rivales (el menú recuerda la última elegida).")]
+        public AIDifficulty aiDifficulty = AIDifficulty.Normal;
+        public CarModelChoice rivalModel = CarModelChoice.Saeta;
+        public CarSpec rivalCar = new CarSpec
+        {
+            displayName = "Rival",
+            bodyColor = new Color(0.1f, 0.35f, 0.95f),
+            accentColor = new Color(1f, 0.75f, 0.1f),
+        };
+
+        public TrackPath Path { get; private set; }
+        public RaceController Race { get; private set; }
+        public PlayerRig Rig { get; private set; }
+        public IPlayArea Area { get; private set; }
+
+        const string PrefTrack = "railrush_circuito";
+        readonly List<GameObject> worldObjects = new List<GameObject>();
+
+        void Start()
+        {
+            Time.fixedDeltaTime = 1f / 72f;
+            XRStartup.Ensure(gameObject);
+            Leaderboards.Init(gameObject);
+            if (showMenu && PlayerPrefs.HasKey(PrefTrack))
+            {
+                var saved = (TrackChoice)PlayerPrefs.GetInt(PrefTrack);
+                if (System.Array.IndexOf(TrackLibrary.All, saved) >= 0) track = saved;
+            }
+            BuildWorld();
+        }
+
+        /// <summary>Cambia de circuito: quita la sala, la pista y el menú y lo monta todo de nuevo.</summary>
+        public void ChangeTrack(TrackChoice choice)
+        {
+            EndSession();
+            track = choice;
+            PlayerPrefs.SetInt(PrefTrack, (int)choice);
+            PlayerPrefs.Save();
+            foreach (var go in worldObjects)
+                if (go != null) Destroy(go);
+            worldObjects.Clear();
+            Menu = null;
+            Board = null;
+            Records = null;
+            BuildWorld();
+        }
+
+        void BuildWorld()
+        {
+            var layout = trackOverride != null ? trackOverride : TrackLibrary.Get(track);
+            Path = new TrackPath(layout);
+            if (Path.ClosureError > 0.01f || Mathf.Abs(Path.ClosureHeadingDeg) > 0.5f)
+                Debug.LogWarning($"[RailRush] El circuito '{layout.displayName}' no cierra bien: hueco {Path.ClosureError * 100f:0.0} cm, ángulo {Path.ClosureHeadingDeg:0.0}°.");
+
+            // 1) Dónde se juega.
+            if (mode == GameMode.RealidadMixta)
+                Debug.LogWarning("[RailRush] La realidad mixta todavía no está implementada en este prototipo; se usa el modo inmersivo.");
+            var bounds = Path.LocalBounds;
+            var room = VirtualRoom.Build(new Vector2(bounds.size.x, bounds.size.z), margin: layout.rally ? 0.45f : 0.3f);
+            Area = room;
+            worldObjects.Add(room.gameObject);
+
+            // 2) La pista, centrada sobre la superficie y escalada si no cabe.
+            var trackRoot = new GameObject("Pista - " + layout.displayName).transform;
+            trackRoot.SetParent(Area.Surface, false);
+            float scale = Mathf.Min(1f, Area.SurfaceSize.x / bounds.size.x, Area.SurfaceSize.y / bounds.size.z);
+            trackRoot.localScale = Vector3.one * scale;
+            trackRoot.localPosition = new Vector3(-bounds.center.x * scale, 0f, -bounds.center.z * scale);
+
+            var meshGo = new GameObject("Malla pista");
+            meshGo.transform.SetParent(trackRoot, false);
+            meshGo.AddComponent<MeshFilter>().sharedMesh = TrackMeshBuilder.Build(Path);
+            var mr = meshGo.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = TrackMeshBuilder.Materials(layout);
+            // Colisión de la pista: los coches que se salen o se caen de un rizo rebotan en ella, nunca la atraviesan.
+            var colGo = new GameObject("Colision pista");
+            colGo.transform.SetParent(trackRoot, false);
+            var trackCol = colGo.AddComponent<MeshCollider>();
+            trackCol.sharedMesh = TrackMeshBuilder.BuildCollider(Path);
+            trackCol.sharedMaterial = new PhysicsMaterial("PistaPlastico") { dynamicFriction = 0.45f, staticFriction = 0.55f, bounciness = 0.25f };
+            var lights = StartLights.Build(trackRoot, Path);
+            // Rally de tierra o nieve: capa de Colacao o harina que los coches van apartando.
+            Powder = layout.surface != TrackSurface.Asfalto ? SurfacePowder.Build(trackRoot, Path, layout.surface) : null;
+
+            // Decorado de maqueta (césped, grava, guardarraíles, tribuna, boxes, vallas y árboles).
+            var free = Area.SurfaceSize / scale;
+            var areaRect = new Rect(bounds.center.x - free.x * 0.5f, bounds.center.z - free.y * 0.5f, free.x, free.y);
+            if (scenery)
+            {
+                TrackScenery.Build(trackRoot, Path, areaRect);
+                helipad = TrackScenery.Helipad;
+            }
+            else
+            {
+                helipad = TrackScenery.FindHelipad(Path, areaRect);
+            }
+
+            this.trackRoot = trackRoot;
+            this.lights = lights;
+            trackId = layout.trackId;
+
+            // 3) Jugador en el lado de la mesa más cercano a la línea de meta.
+            Rig = PlayerRig.Build(Area, NearestSpot(trackRoot.TransformPoint(Path.Evaluate(0f).position)));
+            worldObjects.Add(Rig.gameObject);
+
+            // Tablón de tiempos en el suelo, al otro lado de la mesa, mirando al jugador.
+            {
+                int start = NearestSpot(trackRoot.TransformPoint(Path.Evaluate(0f).position));
+                var spots = Area.ViewSpots;
+                var root = Area.Surface.root;
+                var far = root.TransformPoint(spots[(start + 2) % spots.Count].floorPosition);
+                var near = root.TransformPoint(spots[start].floorPosition);
+                var toPlayer = near - far;
+                toPlayer.y = 0f;
+                Board = TimingBoard.Build(far - toPlayer.normalized * 0.15f, toPlayer, Area.Surface.position.y + 1.2f, layout.trackId);
+                worldObjects.Add(Board.gameObject);
+
+                // Tablón de récords en el lateral izquierdo del jugador, mirando hacia donde está él.
+                var side = root.TransformPoint(spots[(start + 3) % spots.Count].floorPosition);
+                var center = Area.Surface.position;
+                center.y = side.y;
+                var outward = side - center;
+                outward.y = 0f;
+                var boardPos = side + outward.normalized * 0.25f + toPlayer.normalized * 0.35f;
+                Records = RecordsBoard.Build(boardPos, near - boardPos, Area.Surface.position.y + 0.6f, layout.trackId, layout.displayName, Rig);
+                Records.CanInteract = () => Race == null || Race.Phase == RacePhase.Finished || (Menu != null && Menu.IsOpen);
+                worldObjects.Add(Records.gameObject);
+            }
+
+            // 4) Menú principal (o carrera directa si se desactiva en el Inspector).
+            if (showMenu)
+            {
+                Menu = MainMenu.Build(Rig, track, Path.Layout.LaneCount);
+                worldObjects.Add(Menu.gameObject);
+                Menu.Play += sel => StartSession(sel.mode == RaceMode.ContraIA, sel.car, sel.laps, sel.rivals, sel.difficulty, sel.lane);
+                Menu.LaneFinder = FindLane;
+                Menu.TrackChanged += ChangeTrack;
+                Menu.LanguageChanged += () => ChangeTrack(track);
+                Rig.SpotApplied += () => { if (Menu.IsOpen) Menu.Reposition(); };
+                Menu.Open();
+            }
+            else
+            {
+                StartSession(aiRival, playerModel, laps, aiRivals, aiDifficulty);
+            }
+        }
+
+        Transform trackRoot;
+        Vector2? helipad;
+        StartLights lights;
+        string trackId;
+        readonly List<GameObject> sessionObjects = new List<GameObject>();
+
+        public MainMenu Menu { get; private set; }
+        /// <summary>Polvo del rally (null en asfalto).</summary>
+        public SurfacePowder Powder { get; private set; }
+        public TimingBoard Board { get; private set; }
+        public RecordsBoard Records { get; private set; }
+
+        /// <summary>Monta una carrera: coches, marcador y semáforo. Se llama desde el menú.</summary>
+        /// <param name="chosenLane">Carril del jugador elegido en el menú (dejando el coche en la pista); -1 = el de siempre.</param>
+        public void StartSession(bool withAI, CarModelChoice car, int lapCount, RivalMix rivals = RivalMix.Variados, AIDifficulty difficulty = AIDifficulty.Normal, int chosenLane = -1)
+        {
+            EndSession();
+            if (Menu != null) Menu.Close();
+            // El rally se gana contra el crono (decidido por Sergio): siempre contrarreloj, sin rivales.
+            var layout = Path.Layout;
+            if (layout.rally) withAI = false;
+
+            Race = new GameObject("Carrera").AddComponent<RaceController>();
+            Race.TrackId = trackId;
+            // La contrarreloj no tiene límite de vueltas: se sale con el botón Menú.
+            Race.Setup(lights, withAI ? lapCount : 0);
+            sessionObjects.Add(Race.gameObject);
+
+            // Contrarreloj: medallas a partir de la vuelta ideal con la física del coche del jugador.
+            Race.TimeTrial = !withAI;
+            if (Race.TimeTrial)
+            {
+                Medals.GoldFactor = goldFactor;
+                Medals.SilverFactor = Mathf.Max(goldFactor, silverFactor);
+                Medals.BronzeFactor = Mathf.Max(Medals.SilverFactor, bronzeFactor);
+                // En el rally, con el agarre de la superficie (tierra y nieve son más lentas).
+                var medalSpec = CloneSpec(playerCar);
+                SurfaceGrip.Apply(medalSpec, layout.surface);
+                Tires.Apply(medalSpec, TireCompound.Estandar, layout.surface);
+                Race.MedalTargets = Medals.For(Path, medalSpec);
+            }
+
+            var playerInput = new PlayerRacerInput(throttleCurve);
+            car = CarCatalog.Valid(car, CarModelChoice.BestiaV8);
+            CarCatalog.Apply(playerCar, car);
+            // El rival lleva otro coche distinto al del jugador.
+            var rivalChoice = CarCatalog.Valid(rivalModel, CarModelChoice.Saeta);
+            // Coches de los rivales: todos menos el del jugador, empezando por el rival elegido.
+            var rivalCars = new List<CarModelChoice>();
+            foreach (var c in CarCatalog.All) if (c != car) rivalCars.Add(c);
+            if (rivalCars.Count == 0) rivalCars.Add(car);
+            int firstRival = Mathf.Max(0, rivalCars.IndexOf(rivalChoice));
+            rivalChoice = rivalCars[firstRival];
+            CarCatalog.Apply(rivalCar, rivalChoice);
+            int playerLaneUsed = Mathf.Clamp(chosenLane >= 0 ? chosenLane : Path.Layout.LaneCount > 2 ? playerLane + 1 : playerLane, 0, Path.Layout.LaneCount - 1);
+            // Mejoras del garaje, sobre una copia (el coche del Inspector y las medallas usan la física de serie).
+            var playerSpec = CloneSpec(playerCar);
+            Progression.ApplyUpgrades(playerSpec, car);
+            SurfaceGrip.Apply(playerSpec, layout.surface);
+            // Neumáticos elegidos para este coche (los rivales y las medallas van con los de serie).
+            Tires.Apply(playerSpec, Tires.Chosen(car), layout.surface);
+            // Color del taller de pintura (solo el coche del jugador).
+            CarPaint.Apply(playerSpec, car);
+            var playerCarObj = CreateCar("Coche jugador", trackRoot, playerLaneUsed, playerSpec, playerInput);
+            playerCarObj.gameObject.AddComponent<CarFeedback>().playerInput = playerInput;
+            sessionObjects.Add(playerCarObj.gameObject);
+            Race.AddRacer(T("Tú"), playerCarObj, playerInput, true, playerLaneUsed);
+
+            // Fantasma: se graba siempre la vuelta del jugador; en contrarreloj se ve la mejor.
+            var bestGhost = GhostLap.Load(trackId);
+            var recorder = Race.gameObject.AddComponent<GhostRecorder>();
+            recorder.Init(Race, trackRoot, car, bestGhost);
+            if (Race.TimeTrial && ghost)
+            {
+                var ghostCar = GhostCar.Build(trackRoot, Race, bestGhost);
+                recorder.NewBest += ghostCar.SetLap;
+                sessionObjects.Add(ghostCar.gameObject);
+            }
+
+            if (withAI)
+            {
+                // Un rival en cada carril libre (1 en pistas de 2 carriles, 3 en las de 4).
+                int lanes = Path.Layout.LaneCount;
+                int rivalCount = lanes - 1;
+                int n = 0;
+                var names = new List<string>();
+                for (int lane = 0; lane < lanes; lane++)
+                {
+                    if (lane == playerLaneUsed) continue;
+                    var spec = n == 0 ? rivalCar : CloneSpec(rivalCar);
+                    var choice = rivalCars[(firstRival + n) % rivalCars.Count];
+                    CarCatalog.Apply(spec, choice);
+                    int repeat = n / rivalCars.Count; // segundo coche igual: otra decoración
+                    if (repeat > 0) CarCatalog.Livery(spec, choice, repeat);
+                    var aiCar = CreateCar("Coche IA " + (n + 1), trackRoot, lane, spec, null);
+                    var ai = new AIRacerInput(aiCar) { opponent = playerCarObj };
+                    var profile = AIProfiles.ProfileFor(rivals, n, rivalCount);
+                    ai.Apply(profile, difficulty);
+                    aiCar.Driver = ai;
+                    aiCar.gameObject.AddComponent<CarFeedback>();
+                    sessionObjects.Add(aiCar.gameObject);
+                    string name = lanes > 2 ? $"{spec.displayName} {n + 1}" : spec.displayName;
+                    Race.AddRacer(name, aiCar, ai, false, lane);
+                    names.Add(AIProfiles.Name(profile).ToLowerInvariant());
+                    n++;
+                }
+                startMessage = (names.Count == 1 ? T("Rival ") : T("Rivales: ")) + string.Join(", ", names) + " · " + AIProfiles.Name(difficulty);
+            }
+            else
+            {
+                var m = Race.MedalTargets;
+                startMessage = (layout.rally ? F("Rally sobre {0} · contra el crono", SurfaceGrip.Name(layout.surface)) + "\n" : "") + F("Oro {0}  ·  Plata {1}  ·  Bronce {2}", RaceController.FormatTime(m.gold), RaceController.FormatTime(m.silver), RaceController.FormatTime(m.bronze));
+            }
+
+            // Choques entre coches y comisario de pista.
+            var collisions = Race.gameObject.AddComponent<CarCollisions>();
+            TrackMarshal marshal = null;
+            if (trackMarshal && helipad.HasValue)
+            {
+                marshal = TrackMarshal.Build(trackRoot, helipad.Value);
+                sessionObjects.Add(marshal.gameObject);
+            }
+            if (Powder != null) { Powder.ClearCars(); Powder.ResetPowder(); }
+            foreach (var go in sessionObjects.ToArray())
+            {
+                if (go == null || !go.TryGetComponent<SlotCar>(out var sc)) continue;
+                collisions.Add(sc);
+                if (Powder != null) Powder.Track(sc);
+                if (marshal != null) marshal.Watch(sc);
+            }
+
+            // Coger el coche con la mano y dejarlo en cualquier punto de la pista: sigue desde ahí.
+            if (Rig != null) sessionObjects.Add(CarGrab.Build(Rig, playerCarObj, FindLane).gameObject);
+
+            ProgressTracker.Attach(Race, Race.TimeTrial, difficulty, layout.rally);
+            sessionObjects.Add(RaceHud.Build(Race, Rig, Area).gameObject);
+            if (Board != null) Board.SetRace(Race);
+            // Cada vuelta del jugador va a la clasificación (se queda la mejor por piloto y coche).
+            string recordTrack = trackId;
+            Race.LapCompleted += r =>
+            {
+                if (r.IsPlayer && r.LastLapTime > 0f) Leaderboards.Service.Submit(recordTrack, r.LastLapTime, r.Car.Spec.displayName);
+            };
+            Race.StartRace();
+            Race.Announce(startMessage, 3f);
+        }
+
+        /// <summary>Quita la carrera en curso (coches, marcador) y deja la pista vacía.</summary>
+        public void EndSession()
+        {
+            foreach (var go in sessionObjects)
+                if (go != null) Destroy(go);
+            sessionObjects.Clear();
+            Race = null;
+            if (Board != null) Board.SetRace(null);
+            Time.timeScale = 1f;
+            Time.fixedDeltaTime = 1f / 72f;
+        }
+
+        void Update()
+        {
+            if (Menu == null || Menu.IsOpen) return;
+            if (MenuPressed())
+            {
+                EndSession();
+                Menu.Open();
+            }
+        }
+
+        /// <summary>Botón Menú del mando izquierdo, Esc en el teclado o Select en el mando de consola.</summary>
+        static bool MenuPressed()
+        {
+            XRControllers.Update();
+            bool pressed = XRControllers.Left.menuDown || XRControllers.Right.menuDown;
+#if ENABLE_INPUT_SYSTEM
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb != null) pressed |= kb.escapeKey.wasPressedThisFrame;
+            var gp = UnityEngine.InputSystem.Gamepad.current;
+            if (gp != null) pressed |= gp.selectButton.wasPressedThisFrame;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            pressed |= UnityEngine.Input.GetKeyDown(KeyCode.Escape);
+#endif
+            return pressed;
+        }
+
+        string startMessage;
+
+        static CarSpec CloneSpec(CarSpec src) => JsonUtility.FromJson<CarSpec>(JsonUtility.ToJson(src));
+
+        /// <summary>
+        /// Carril más cercano a un punto del mundo, si está sobre la pista (hasta 3 cm fuera del borde y 8 cm por encima):
+        /// para dejar el coche del menú en el carril con el que se quiere correr.
+        /// </summary>
+        LaneHit? FindLane(Vector3 world)
+        {
+            if (trackRoot == null || Path == null) return null;
+            var p = trackRoot.InverseTransformPoint(world);
+            var samples = Path.Samples;
+            int best = -1;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < samples.Count; i++)
+            {
+                float d = (samples[i].position - p).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            if (best < 0) return null;
+            var smp = samples[best];
+            var rel = p - smp.position;
+            float lateral = Vector3.Dot(rel, smp.right);
+            float height = Vector3.Dot(rel, smp.up);
+            if (Mathf.Abs(lateral) > Path.HalfWidth(smp) + 0.03f || height < -0.02f || height > 0.08f) return null;
+            var layout = Path.Layout;
+            int lane = 0;
+            float laneLat = 0f, laneErr = float.MaxValue;
+            for (int l = 0; l < layout.LaneCount; l++)
+            {
+                float x = Path.LaneLateral(smp, layout.LaneOffset(l));
+                if (Mathf.Abs(x - lateral) < laneErr) { laneErr = Mathf.Abs(x - lateral); lane = l; laneLat = x; }
+            }
+            var pos = smp.position + smp.right * laneLat;
+            return new LaneHit
+            {
+                lane = lane,
+                s = smp.s,
+                position = trackRoot.TransformPoint(pos),
+                rotation = Quaternion.LookRotation(trackRoot.TransformDirection(smp.forward), trackRoot.TransformDirection(smp.up)),
+                scale = trackRoot.lossyScale.x,
+            };
+        }
+
+        SlotCar CreateCar(string name, Transform trackRoot, int lane, CarSpec spec, IRacerInput driver)
+        {
+            var car = new GameObject(name).AddComponent<SlotCar>();
+            car.Init(Path, trackRoot, lane, 0f, spec, driver);
+            return car;
+        }
+
+        int NearestSpot(Vector3 worldPoint)
+        {
+            int best = 0;
+            float bestD = float.MaxValue;
+            var root = Area.Surface.root;
+            for (int i = 0; i < Area.ViewSpots.Count; i++)
+            {
+                float d = (root.TransformPoint(Area.ViewSpots[i].floorPosition) - worldPoint).sqrMagnitude;
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = i;
+                }
+            }
+            return best;
+        }
+    }
+}
