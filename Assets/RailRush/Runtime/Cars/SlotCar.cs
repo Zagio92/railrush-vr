@@ -133,6 +133,7 @@ namespace RailRush.Cars
             transform.SetParent(trackRoot, true);
             State = CarState.OnTrack;
             carried = false;
+            handHeld = false;
             Speed = 0f;
             SlipAngle = 0f;
             GripRatio = 0f;
@@ -493,6 +494,82 @@ namespace RailRush.Cars
             FinishRecover();
         }
 
+        // ------------------------------------------------------------------ cogido con la mano
+
+        bool handHeld;
+        float pickupS;
+
+        /// <summary>El jugador lo lleva en la mano (lo mueve él con <see cref="SetHeldPose"/>).</summary>
+        public bool IsHandHeld => State == CarState.Recovering && handHeld;
+
+        /// <summary>
+        /// El jugador coge el coche con la mano (en la pista o tras salirse). Deja la física hasta que lo suelte.
+        /// No se puede mientras lo lleva el dron.
+        /// </summary>
+        public bool HandPickUp()
+        {
+            if (IsCarried || IsHandHeld) return false;
+            if (State == CarState.Recovering) return false; // volviendo solo a la pista: que termine
+            DestroyBody();
+            transform.SetParent(trackRoot, true);
+            pickupS = State == CarState.Off ? recoverS : S;
+            State = CarState.Recovering;
+            carried = false;
+            handHeld = true;
+            Speed = 0f;
+            yawRate = 0f;
+            SlipAngle = 0f;
+            changingLane = false;
+            LaneChangeArmed = false;
+            return true;
+        }
+
+        /// <summary>Pose del coche en la mano (mundo).</summary>
+        public void SetHeldPose(Vector3 position, Quaternion rotation)
+        {
+            if (!IsHandHeld) return;
+            transform.SetPositionAndRotation(position, rotation);
+        }
+
+        /// <summary>
+        /// Lo suelta sobre la pista en <paramref name="s"/>, carril <paramref name="lane"/>: sigue desde ahí, parado.
+        /// Hacia atrás se descuenta lo retrocedido; hacia delante no se suma (las vueltas no se adelantan con la mano).
+        /// </summary>
+        public void HandRelease(float s, int lane)
+        {
+            if (!IsHandHeld) return;
+            handHeld = false;
+            float delta = Path.Wrap(s - pickupS + Path.Length * 0.5f) - Path.Length * 0.5f; // (-L/2, L/2]
+            if (delta < 0f) TotalDistance += delta;
+            Lane = Mathf.Clamp(lane, 0, Path.Layout.LaneCount - 1);
+            LaneOffset = Path.Layout.LaneOffset(Lane);
+            // Si se deja dentro de un rizo, desde parado no lo subiría: atrás, antes del rizo.
+            float safe = RecoverBeforeLoop(Path, Spec, LaneOffset, Path.Wrap(s));
+            if (safe != Path.Wrap(s))
+            {
+                float back = Path.Wrap(s - safe);
+                TotalDistance -= Mathf.Min(back, Path.Length * 0.5f);
+            }
+            S = safe;
+            recoverS = S;
+            FinishRecover();
+        }
+
+        /// <summary>Suelto fuera de la pista: vuelve solo a donde se cogió.</summary>
+        public void HandDrop()
+        {
+            if (!IsHandHeld) return;
+            handHeld = false;
+            recoverT = 0f;
+            recoverFromPos = transform.localPosition;
+            recoverFromRot = transform.localRotation;
+            S = pickupS;
+            LaneOffset = Path.Layout.LaneOffset(Lane);
+            var smp = Path.Evaluate(S);
+            recoverToPos = smp.position + smp.right * Path.LaneLateral(smp, LaneOffset);
+            recoverToRot = Quaternion.LookRotation(smp.forward, smp.up);
+        }
+
         void UpdateOff(float dt)
         {
             offTimer += dt;
@@ -525,7 +602,7 @@ namespace RailRush.Cars
 
         void UpdateRecovering(float dt)
         {
-            if (carried) return; // lo mueve el comisario
+            if (carried || handHeld) return; // lo mueve el comisario o la mano del jugador
             recoverT += dt / Mathf.Max(0.05f, recoverDuration);
             float u = Mathf.Clamp01(recoverT);
             float e = u * u * (3f - 2f * u);

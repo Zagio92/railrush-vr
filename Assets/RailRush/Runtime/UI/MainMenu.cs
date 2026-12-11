@@ -40,6 +40,8 @@ namespace RailRush.UI
     public struct LaneHit
     {
         public int lane;
+        /// <summary>Distancia a lo largo de la pista (m, línea central).</summary>
+        public float s;
         public Vector3 position;
         public Quaternion rotation;
         public float scale;

@@ -339,6 +339,9 @@ namespace RailRush.Core
                 if (marshal != null) marshal.Watch(sc);
             }
 
+            // Coger el coche con la mano y dejarlo en cualquier punto de la pista: sigue desde ahí.
+            if (Rig != null) sessionObjects.Add(CarGrab.Build(Rig, playerCarObj, FindLane).gameObject);
+
             ProgressTracker.Attach(Race, Race.TimeTrial, difficulty, layout.rally);
             sessionObjects.Add(RaceHud.Build(Race, Rig, Area).gameObject);
             if (Board != null) Board.SetRace(Race);
@@ -428,6 +431,7 @@ namespace RailRush.Core
             return new LaneHit
             {
                 lane = lane,
+                s = smp.s,
                 position = trackRoot.TransformPoint(pos),
                 rotation = Quaternion.LookRotation(trackRoot.TransformDirection(smp.forward), trackRoot.TransformDirection(smp.up)),
                 scale = trackRoot.lossyScale.x,
