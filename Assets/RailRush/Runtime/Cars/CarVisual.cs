@@ -10,6 +10,7 @@ namespace RailRush.Cars
     public class CarVisual : MonoBehaviour
     {
         Transform[] wheels;
+        public System.Collections.Generic.IReadOnlyList<Transform> Wheels => wheels;
         Renderer laneIndicator;
         // Carrocería que se inclina sobre las ruedas (cabeceo al acelerar/frenar y balanceo en curva).
         Transform bodyShell;

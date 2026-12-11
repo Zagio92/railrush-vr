@@ -66,6 +66,18 @@ namespace RailRush.Tests
         }
 
         [Test]
+        public void Polvo_MasEnElExteriorDeLasCurvas()
+        {
+            // Curva a izquierdas de radio 0,40 (curvatura +2,5): el exterior es el lateral positivo.
+            float hw = 0.078f;
+            float fuera = SurfacePowder.InitialAmount(2.5f, 0.07f, hw, 1f, 0.5f);
+            float dentro = SurfacePowder.InitialAmount(2.5f, -0.07f, hw, 1f, 0.5f);
+            float recta = SurfacePowder.InitialAmount(0f, 0.07f, hw, 1f, 0.5f);
+            Assert.Greater(fuera, dentro * 1.5f, "Se acumula fuera de la curva");
+            Assert.Greater(fuera, recta, "Más que en una recta");
+        }
+
+        [Test]
         public void Desbloqueo_RallyDeAsfaltoConTresRetos()
         {
             string folder = Path.Combine(Path.GetTempPath(), "railrush_rally_" + System.Guid.NewGuid().ToString("N"));

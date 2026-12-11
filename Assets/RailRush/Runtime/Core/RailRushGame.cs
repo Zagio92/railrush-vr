@@ -138,6 +138,8 @@ namespace RailRush.Core
             trackCol.sharedMesh = TrackMeshBuilder.BuildCollider(Path);
             trackCol.sharedMaterial = new PhysicsMaterial("PistaPlastico") { dynamicFriction = 0.45f, staticFriction = 0.55f, bounciness = 0.25f };
             var lights = StartLights.Build(trackRoot, Path);
+            // Rally de tierra o nieve: capa de Colacao o harina que los coches van apartando.
+            Powder = layout.surface != TrackSurface.Asfalto ? SurfacePowder.Build(trackRoot, Path, layout.surface) : null;
 
             // Decorado de maqueta (césped, grava, guardarraíles, tribuna, boxes, vallas y árboles).
             var free = Area.SurfaceSize / scale;
@@ -196,6 +198,8 @@ namespace RailRush.Core
         readonly List<GameObject> sessionObjects = new List<GameObject>();
 
         public MainMenu Menu { get; private set; }
+        /// <summary>Polvo del rally (null en asfalto).</summary>
+        public SurfacePowder Powder { get; private set; }
         public TimingBoard Board { get; private set; }
 
         /// <summary>Monta una carrera: coches, marcador y semáforo. Se llama desde el menú.</summary>
@@ -302,10 +306,12 @@ namespace RailRush.Core
                 marshal = TrackMarshal.Build(trackRoot, helipad.Value);
                 sessionObjects.Add(marshal.gameObject);
             }
+            if (Powder != null) { Powder.ClearCars(); Powder.ResetPowder(); }
             foreach (var go in sessionObjects.ToArray())
             {
                 if (go == null || !go.TryGetComponent<SlotCar>(out var sc)) continue;
                 collisions.Add(sc);
+                if (Powder != null) Powder.Track(sc);
                 if (marshal != null) marshal.Watch(sc);
             }
 

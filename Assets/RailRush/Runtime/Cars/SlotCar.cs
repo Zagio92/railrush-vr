@@ -158,12 +158,28 @@ namespace RailRush.Cars
             float dt = Time.deltaTime;
             switch (State)
             {
-                case CarState.OnTrack: UpdateOnTrack(dt); break;
+                case CarState.OnTrack:
+                {
+                    // Polvo del rally bajo las ruedas: cambia el agarre y frena (ver SurfacePowder).
+                    float grip = Spec.tireGrip;
+                    Spec.tireGrip = grip * SurfaceGripScale;
+                    try { UpdateOnTrack(dt); }
+                    finally { Spec.tireGrip = grip; }
+                    if (!Frozen && SurfaceDrag > 0f) Speed = Mathf.Max(0f, Speed - SurfaceDrag * Speed * dt);
+                    break;
+                }
                 case CarState.Off: UpdateOff(dt); break;
                 case CarState.Recovering: UpdateRecovering(dt); break;
             }
             visual?.Animate(this, dt);
         }
+
+        /// <summary>Multiplica el agarre de los neumáticos según el polvo que pisan (1 = pista limpia).</summary>
+        [System.NonSerialized] public float SurfaceGripScale = 1f;
+        /// <summary>Frenado extra por arrastrar polvo (1/s, proporcional a la velocidad).</summary>
+        [System.NonSerialized] public float SurfaceDrag;
+        /// <summary>Ruedas del modelo (centros), para los surcos del rally.</summary>
+        public System.Collections.Generic.IReadOnlyList<Transform> Wheels => visual != null ? visual.Wheels : null;
 
         /// <summary>Carga normal contra la pista (m/s²). Por debajo de 0 el coche se cae (p. ej. arriba de un rizo).</summary>
         public float NormalLoad { get; private set; }

@@ -14,13 +14,13 @@ namespace RailRush.Track
     {
         enum Sub { Road, Groove, Line, CurbRed, CurbWhite, Side, Checker, Rail, Count }
 
-        const float GrooveHalfWidth = 0.0025f;
+        public const float GrooveHalfWidth = 0.0025f;
         const float LineHalfWidth = 0.002f;
         const float LineInset = 0.008f;
         const float CurbWidth = 0.022f;
         const float CurbStripe = 0.03f;
         const float Lift = 0.0006f; // separa capas para evitar z-fighting
-        const float RailWidth = 0.0030f;  // pletina metálica a cada lado de la ranura
+        public const float RailWidth = 0.0030f;  // pletina metálica a cada lado de la ranura
         const float SlotDepth = 0.0060f;  // profundidad de la ranura
 
         class Builder
@@ -410,7 +410,7 @@ namespace RailRush.Track
             return (c + a, c + bOff);
         }
 
-        static (float, float) CrossOffsets(TrackPath.Sample smp, TrackPath.PieceSpan span, float from, float to)
+        public static (float, float) CrossOffsets(TrackPath.Sample smp, TrackPath.PieceSpan span, float from, float to)
         {
             float u = Mathf.Clamp01((smp.s - span.start) / span.Length);
             float o = Mathf.Lerp(from, to, u * u * (3f - 2f * u));

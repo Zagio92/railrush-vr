@@ -15,14 +15,14 @@ namespace RailRush.Cars
             switch (surface)
             {
                 case TrackSurface.Tierra:
-                    spec.tireGrip *= 0.72f;
+                    spec.tireGrip *= 0.85f; // el resto lo pone el polvo que pisa (SurfacePowder)
                     spec.slideMargin *= 1.6f;
                     spec.rearPeakSlip *= 1.35f;
                     spec.rearSlidingGrip = Mathf.Min(spec.rearSlidingGrip, 0.85f);
                     spec.slideDecel *= 0.8f;
                     break;
                 case TrackSurface.Nieve:
-                    spec.tireGrip *= 0.5f;
+                    spec.tireGrip *= 0.68f;
                     spec.slideMargin *= 1.9f;
                     spec.rearPeakSlip *= 1.6f;
                     spec.rearSlidingGrip = Mathf.Min(spec.rearSlidingGrip, 0.8f);
