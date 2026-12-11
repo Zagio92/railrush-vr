@@ -67,9 +67,13 @@ namespace RailRush.UI
 
         PlayerRig rig;
         Font font;
-        Transform pageMain, pageCar;
+        enum Page { Main, Car, Race }
+
+        Transform pageMain, pageCar, pageRace;
         readonly List<MenuButton> mainButtons = new List<MenuButton>();
         readonly List<MenuButton> carButtons = new List<MenuButton>();
+        readonly List<MenuButton> raceButtons = new List<MenuButton>();
+        Text rivalsDesc;
         List<MenuButton> active;
         MenuButton carButton, lapsButton, trackButton, rivalsButton, difficultyButton;
         Text carName, carDesc, hint;
@@ -128,17 +132,29 @@ namespace RailRush.UI
                 var logo = NewRect("Logo", pageMain, new Vector2(0f, 325f), new Vector2(460f, 211f));
                 logo.gameObject.AddComponent<RawImage>().texture = logoTex;
             }
-            float y = 190f;
+            float y = 160f;
             const float dy = 68f;
             AddButton(mainButtons, pageMain, "Contrarreloj", y, () => StartRace(RaceMode.Contrarreloj)); y -= dy;
-            AddButton(mainButtons, pageMain, "Carrera contra la IA", y, () => StartRace(RaceMode.ContraIA)); y -= dy;
+            AddButton(mainButtons, pageMain, "Carrera contra la IA  ›", y, () => ShowPage(Page.Race)); y -= dy;
             var mr = AddButton(mainButtons, pageMain, "Realidad mixta  (próximamente)", y, null); mr.enabled = false; y -= dy;
             trackButton = AddButton(mainButtons, pageMain, "", y, CycleTrack); y -= dy;
-            carButton = AddButton(mainButtons, pageMain, "", y, () => ShowPage(false)); y -= dy;
-            lapsButton = AddButton(mainButtons, pageMain, "", y, CycleLaps); y -= dy;
-            rivalsButton = AddButton(mainButtons, pageMain, "", y, CycleRivals); y -= dy;
-            difficultyButton = AddButton(mainButtons, pageMain, "", y, CycleDifficulty); y -= dy;
+            carButton = AddButton(mainButtons, pageMain, "", y, () => ShowPage(Page.Car)); y -= dy;
             AddButton(mainButtons, pageMain, "Salir", y, Quit);
+
+            // Página de la carrera contra la IA: todos sus ajustes y la salida.
+            pageRace = NewRect("CarreraIA", transform, Vector2.zero, new Vector2(Width, Height));
+            var raceTitle = Label(pageRace, "Carrera contra la IA", 58, new Vector2(0f, 330f), new Vector2(800f, 80f), Amber);
+            raceTitle.fontStyle = FontStyle.Bold;
+            raceTitle.alignment = TextAnchor.MiddleCenter;
+            y = 210f;
+            lapsButton = AddButton(raceButtons, pageRace, "", y, CycleLaps); y -= dy;
+            rivalsButton = AddButton(raceButtons, pageRace, "", y, CycleRivals); y -= dy;
+            difficultyButton = AddButton(raceButtons, pageRace, "", y, CycleDifficulty); y -= dy;
+            rivalsDesc = Label(pageRace, "", 28, new Vector2(0f, y - 20f), new Vector2(760f, 100f), new Color(0.8f, 0.85f, 0.95f));
+            rivalsDesc.alignment = TextAnchor.MiddleCenter;
+            y -= 150f;
+            AddButton(raceButtons, pageRace, "¡A correr!", y, () => StartRace(RaceMode.ContraIA)); y -= dy;
+            AddButton(raceButtons, pageRace, "‹  Volver", y, () => ShowPage(Page.Main));
 
             // Página de coche.
             pageCar = NewRect("Coche", transform, Vector2.zero, new Vector2(Width, Height));
@@ -149,7 +165,7 @@ namespace RailRush.UI
             carDesc = Label(pageCar, "", 32, new Vector2(-250f, 70f), new Vector2(560f, 120f), new Color(0.8f, 0.85f, 0.95f));
             AddButton(carButtons, pageCar, "‹  Anterior", -60f, () => ChangeCar(-1), -380f, 260f);
             AddButton(carButtons, pageCar, "Siguiente  ›", -60f, () => ChangeCar(1), -110f, 260f);
-            AddButton(carButtons, pageCar, "Elegir este coche", -160f, () => ShowPage(true), -250f, 540f);
+            AddButton(carButtons, pageCar, "Elegir este coche", -160f, () => ShowPage(Page.Main), -250f, 540f);
             // Peana para el coche, delante de la mitad derecha del panel.
             var pedestalMat = MaterialLibrary.Lit(new Color(0.12f, 0.14f, 0.2f), 0.6f, 0.3f);
             var ringMat = MaterialLibrary.Unlit(Blue);
@@ -174,7 +190,7 @@ namespace RailRush.UI
             laser.enabled = false;
 
             RefreshLabels();
-            ShowPage(true);
+            ShowPage(Page.Main);
         }
 
         MenuButton AddButton(List<MenuButton> list, Transform page, string text, float y, Action onClick, float x = 0f, float width = 640f)
@@ -222,23 +238,35 @@ namespace RailRush.UI
         void RefreshLabels()
         {
             carButton.label.text = "Coche:  " + CarCatalog.Name(SelectedCar);
-            lapsButton.label.text = "Vueltas (contra la IA):  " + LapOptions[lapIndex];
+            lapsButton.label.text = "Vueltas:  " + LapOptions[lapIndex];
             var medal = Medals.Earned(TrackLibrary.Id(track));
             trackButton.label.text = "Circuito:  " + TrackLibrary.Name(track) + (medal != Medal.Ninguna ? "   ·   " + MedalTag(medal) : "");
-            rivalsButton.label.text = "Rivales IA:  " + AIProfiles.Name(AIProfiles.Mixes[rivalsIndex]);
-            difficultyButton.label.text = "Dificultad IA:  " + AIProfiles.Name(AIProfiles.Levels[difficultyIndex]);
+            rivalsButton.label.text = "Rivales:  " + AIProfiles.Name(AIProfiles.Mixes[rivalsIndex]);
+            difficultyButton.label.text = "Dificultad:  " + AIProfiles.Name(AIProfiles.Levels[difficultyIndex]);
+            rivalsDesc.text = RivalsDescription(AIProfiles.Mixes[rivalsIndex]);
             carName.text = CarCatalog.Name(SelectedCar);
             carDesc.text = CarCatalog.Description(SelectedCar);
         }
 
-        void ShowPage(bool main)
+        static string RivalsDescription(RivalMix mix) => mix switch
         {
-            pageMain.gameObject.SetActive(main);
-            pageCar.gameObject.SetActive(!main);
-            turntable.gameObject.SetActive(!main);
-            active = main ? mainButtons : carButtons;
-            focus = main ? 0 : carButtons.Count - 1;
-            if (!main) BuildPreview();
+            RivalMix.Prudentes => "Frenan antes, casi no se salen y solo cambian de carril con hueco de sobra.",
+            RivalMix.Agresivos => "Apuran las curvas, adelantan siempre que pueden y te cierran en el cambio de carril. Se salen más.",
+            RivalMix.Inconsistentes => "Unas vueltas van rapidísimo y otras se duermen. Fallan sin avisar.",
+            _ => "Uno de cada: prudente, agresivo e inconsistente (con un solo rival, uno al azar).",
+        };
+
+        void ShowPage(Page page)
+        {
+            bool car = page == Page.Car;
+            pageMain.gameObject.SetActive(page == Page.Main);
+            pageCar.gameObject.SetActive(car);
+            pageRace.gameObject.SetActive(page == Page.Race);
+            turntable.gameObject.SetActive(car);
+            active = page == Page.Car ? carButtons : page == Page.Race ? raceButtons : mainButtons;
+            // En la página de carrera, el foco empieza en "¡A correr!".
+            focus = page == Page.Car ? carButtons.Count - 1 : page == Page.Race ? raceButtons.Count - 2 : 0;
+            if (car) BuildPreview();
             hint.text = XRControllers.XRActive
                 ? "Apunta con el mando y aprieta el gatillo  ·  Joystick y A también valen"
                 : "Ratón: clic  ·  Flechas e Intro  ·  Esc: volver";
@@ -333,7 +361,7 @@ namespace RailRush.UI
         public void Open()
         {
             gameObject.SetActive(true);
-            ShowPage(true);
+            ShowPage(Page.Main);
             Reposition();
         }
 
@@ -410,7 +438,7 @@ namespace RailRush.UI
                 if (Mathf.Abs(sy) > 0.6f && stickTimer <= 0f) { MoveFocus(sy > 0 ? -1 : 1); stickTimer = 0.3f; }
                 if (Mathf.Abs(sy) < 0.3f) stickTimer = 0f;
                 if (l.primaryDown || r.primaryDown) ActivateFocus();
-                if ((l.secondaryDown || r.secondaryDown) && active == carButtons) ShowPage(true);
+                if ((l.secondaryDown || r.secondaryDown) && active != mainButtons) ShowPage(Page.Main);
             }
             else
             {
@@ -431,7 +459,7 @@ namespace RailRush.UI
                     if (kb.leftArrowKey.wasPressedThisFrame && active == carButtons) ChangeCar(-1);
                     if (kb.rightArrowKey.wasPressedThisFrame && active == carButtons) ChangeCar(1);
                     if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) ActivateFocus();
-                    if (kb.escapeKey.wasPressedThisFrame && active == carButtons) ShowPage(true);
+                    if (kb.escapeKey.wasPressedThisFrame && active != mainButtons) ShowPage(Page.Main);
                 }
 #elif ENABLE_LEGACY_INPUT_MANAGER
                 if (rig.Camera != null)
@@ -443,7 +471,7 @@ namespace RailRush.UI
                 if (UnityEngine.Input.GetKeyDown(KeyCode.UpArrow)) MoveFocus(-1);
                 if (UnityEngine.Input.GetKeyDown(KeyCode.DownArrow)) MoveFocus(1);
                 if (UnityEngine.Input.GetKeyDown(KeyCode.Return)) ActivateFocus();
-                if (UnityEngine.Input.GetKeyDown(KeyCode.Escape) && active == carButtons) ShowPage(true);
+                if (UnityEngine.Input.GetKeyDown(KeyCode.Escape) && active != mainButtons) ShowPage(Page.Main);
 #endif
             }
 
