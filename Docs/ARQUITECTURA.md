@@ -82,6 +82,17 @@ Tools/
 - **Sin TextMeshPro ni assets externos.** El marcador usa uGUI con la fuente integrada, y los sonidos
   se sintetizan por código. Todo se puede sustituir por arte definitivo más adelante.
 
+## Rally de la Sierra
+
+- **Trazado** (`TrackLibrary.RallyDeLaSierra`): 26 piezas y 12,9 m. Tiene subida, bajada y un puente sobre la recta de salida. En las horquillas los carriles se separan (`TrackPiece.laneSplit`): el de dentro es más corto y cerrado, el de fuera más largo y rápido, así que el cambio de carril es táctico.
+- **Modo**: solo contra el crono. `RailRushGame` fuerza la contrarreloj y el menú no deja correr contra la IA.
+- **Desbloqueo** (`Progress/Unlocks.cs`): asfalto con 3 retos cumplidos, tierra con una medalla en asfalto y nieve con una medalla en tierra.
+- **Polvo** (`Track/SurfacePowder.cs`): capa de Colacao (tierra) o harina (nieve) sobre la pista, en una rejilla de 2×3 mm con texturas por tramos.
+  - De salida hay más polvo en el exterior de las curvas.
+  - Las ruedas lo apartan, abren surcos y lo amontonan hacia fuera, más cuanto más derrapan.
+  - El polvo bajo las ruedas traseras cambia el agarre y frena (`SlotCar.SurfaceGripScale`, `SurfaceDrag`). Al derrapar se levanta una nube de partículas.
+- **Diorama** (`Track/TrackSceneryRally.cs`): terreno con terraplenes y desmontes que nunca tapa la pista, con colisión. Lleva rocas, bosque, balas de paja, cinta de balizamiento, arco de salida, cantos con capas de tierra y marco. Cada superficie tiene su paleta, y en nieve hay nieve en las cunetas, las rocas y los árboles.
+
 ## Siguientes pasos propuestos
 
 1. **Realidad mixta:** passthrough + MR Utility Kit para encontrar la mesa más grande de la habitación y
