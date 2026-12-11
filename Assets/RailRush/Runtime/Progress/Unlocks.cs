@@ -12,7 +12,7 @@ namespace RailRush.Progress
     {
         public const int RetosParaRally = 3;
 
-        public static bool IsUnlocked(TrackChoice c) => c switch
+        public static bool IsUnlocked(TrackChoice c) => DevFlags.UnlockAll || c switch
         {
             TrackChoice.RallyAsfalto => Progression.Data.challenges.Count >= RetosParaRally,
             TrackChoice.RallyTierra => Medals.Earned(TrackLibrary.Id(TrackChoice.RallyAsfalto)) != Medal.Ninguna,

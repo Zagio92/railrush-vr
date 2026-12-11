@@ -11,6 +11,7 @@ namespace RailRush.Tests
     public class ProgressionTests
     {
         string folder;
+        bool devFlag;
 
         [SetUp]
         public void SetUp()
@@ -19,11 +20,15 @@ namespace RailRush.Tests
             Directory.CreateDirectory(folder);
             Progression.Folder = folder;
             Progression.Reset();
+            // Las pruebas miden el juego normal, sin el interruptor de desarrollo.
+            devFlag = DevFlags.UnlockAll;
+            DevFlags.UnlockAll = false;
         }
 
         [TearDown]
         public void TearDown()
         {
+            DevFlags.UnlockAll = devFlag;
             Progression.Folder = null;
             Progression.Load();
             Directory.Delete(folder, true);

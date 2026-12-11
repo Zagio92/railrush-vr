@@ -229,8 +229,13 @@ namespace RailRush.Progress
             var up = Data.For(car);
             int level = up.Level(u);
             int price = Price(u, level);
-            if (price < 0 || Data.coins < price) return false;
-            Data.coins -= price;
+            if (price < 0) return false;
+            if (!DevFlags.UnlockAll)
+            {
+                // Con el interruptor de desarrollo las mejoras salen gratis.
+                if (Data.coins < price) return false;
+                Data.coins -= price;
+            }
             up.Set(u, level + 1);
             Save();
             return true;

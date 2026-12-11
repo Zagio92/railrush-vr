@@ -117,6 +117,8 @@ namespace RailRush.Tests
             Directory.CreateDirectory(folder);
             Progression.Folder = folder;
             Progression.Reset();
+            bool dev = DevFlags.UnlockAll;
+            DevFlags.UnlockAll = false;
             try
             {
                 Assert.IsFalse(Unlocks.IsUnlocked(TrackChoice.RallyAsfalto));
@@ -131,6 +133,7 @@ namespace RailRush.Tests
             }
             finally
             {
+                DevFlags.UnlockAll = dev;
                 Progression.Folder = null;
                 Progression.Load();
                 Directory.Delete(folder, true);

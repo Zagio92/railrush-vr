@@ -34,3 +34,5 @@ En el juego se llama "Chispa" y no se usa el nombre de ninguna marca ni juego de
 - **Dron del comisario de pista:** su licencia es solo para uso personal o educativo. Sustituirlo por un modelo con
   licencia comercial (o uno propio) antes de publicar. Se importa con `Tools/drone_model/import_obj_drone.py`;
   un modelo nuevo necesitará ajustar las listas de piezas del principio del script.
+- **Interruptor de desarrollo:** `Progress/DevFlags.UnlockAll` está a `true` para probar (todo desbloqueado y
+  mejoras gratis). Ponerlo a `false` o borrarlo antes de publicar.
