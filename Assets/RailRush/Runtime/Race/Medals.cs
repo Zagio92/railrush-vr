@@ -93,7 +93,7 @@ namespace RailRush.Race
                 for (int i = n - 1; i >= 0; i--)
                 {
                     float next = v[(i + 1) % n];
-                    float allowed = next + (spec.brakeRate + spec.drag * next) * dl[i];
+                    float allowed = next + (spec.BrakeRateEff + spec.drag * next) * dl[i];
                     v[i] = Mathf.Min(v[i], allowed);
                 }
 

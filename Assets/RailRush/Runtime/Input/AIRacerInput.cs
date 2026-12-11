@@ -104,7 +104,7 @@ namespace RailRush.Input
 
             // Velocidad que podemos llevar ahora para llegar a cada punto por debajo de su límite.
             float allowed = spec.maxSpeed;
-            float brake = spec.brakeRate;
+            float brake = spec.BrakeRateEff;
             // Un rizo hay que atacarlo a fondo: se mira solo hasta su entrada y dentro se va con todo.
             bool inLoop = path.Pieces[piece].piece.type == PieceType.Loop;
             bool loopAhead = false;

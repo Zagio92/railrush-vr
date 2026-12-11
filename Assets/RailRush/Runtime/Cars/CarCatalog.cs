@@ -33,11 +33,23 @@ namespace RailRush.Cars
             _ => "Bestia V8",
         };
 
+        /// <summary>Peso de la carrocería de cada coche (g). El chasis es común: 55 g.</summary>
+        public static float BodyGrams(CarModelChoice c) => c switch
+        {
+            CarModelChoice.Saeta => 22f,  // carrocería fina de competición
+            CarModelChoice.Chispa => 26f, // kart: poca carrocería, pero motor y escapes a la vista
+            _ => 33f,                     // muscle car de colección, carrocería gruesa
+        };
+
+        /// <summary>Línea de peso para el menú y el garaje: "Carrocería 22 g · total 77 g".</summary>
+        public static string WeightLine(CarSpec spec) =>
+            $"Carrocería {spec.bodyGrams:0.#} g · total {spec.TotalGrams:0.#} g";
+
         public static string Description(CarModelChoice c) => c switch
         {
-            CarModelChoice.Saeta => "Barchetta de carreras de los 50 con alerón.\nBlanca con franjas azules, ligera y nerviosa.",
-            CarModelChoice.Chispa => "Kart hot rod con el motor al aire y escapes cromados.\nCorto y ágil, con ruedas traseras gordas.",
-            _ => "Muscle car con compresor sobre el capó.\nPotente y con mucho carácter.",
+            CarModelChoice.Saeta => "Barchetta de carreras de los 50 con alerón.\nBlanca con franjas azules. Carrocería de competición:\nligera, acelera y frena fuerte, pero colea rápido.",
+            CarModelChoice.Chispa => "Kart hot rod con el motor al aire y escapes cromados.\nCorto y ágil, con ruedas traseras gordas.\nPeso medio: el más equilibrado.",
+            _ => "Muscle car con compresor sobre el capó.\nCarrocería gruesa de colección: pesada, tarda en\narrancar, pero derrapa suave y avisa antes de salirse.",
         };
 
         /// <summary>Decoraciones alternativas para rivales repetidos (solo coches pintables).</summary>
@@ -62,6 +74,7 @@ namespace RailRush.Cars
                 case CarModelChoice.Saeta:
                     // Importado del .glb de Pixabay con Tools/car_model/import_glb_scene.py (60 mm de ancho, 126 mm de largo).
                     spec.displayName = "Saeta 57";
+                    spec.bodyGrams = BodyGrams(CarModelChoice.Saeta);
                     spec.model = "roadster";
                     spec.bodyColor = new Color(0.93f, 0.93f, 0.9f);
                     spec.accentColor = new Color(0.08f, 0.2f, 0.78f);
@@ -72,6 +85,7 @@ namespace RailRush.Cars
                     // Kart de Sloyd (CC BY 4.0, ver CREDITOS.md) importado con Tools/car_model/import_glb_kart.py
                     // (60 mm de ancho, 94 mm de largo, ruedas traseras más grandes que las delanteras).
                     spec.displayName = "Chispa";
+                    spec.bodyGrams = BodyGrams(CarModelChoice.Chispa);
                     spec.model = "kart";
                     spec.size = new Vector3(0.060f, 0.036f, 0.094f);
                     spec.scale = 1f;
@@ -79,6 +93,7 @@ namespace RailRush.Cars
                 default:
                     // Importado del .glb de Sergio con Tools/car_model/import_glb.py (60 mm de ancho, 125 mm de largo).
                     spec.displayName = "Bestia V8";
+                    spec.bodyGrams = BodyGrams(CarModelChoice.BestiaV8);
                     spec.model = "muscle";
                     spec.size = new Vector3(0.060f, 0.043f, 0.125f);
                     spec.scale = 1f;

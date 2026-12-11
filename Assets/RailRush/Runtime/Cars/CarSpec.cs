@@ -66,13 +66,35 @@ namespace RailRush.Cars
         public float spinOutAngle = 70f;
 
         [Header("Cuerpo")]
-        public float mass = 0.09f;
+        [Tooltip("Peso de la carrocería (g), sin motor, ruedas, imán ni chasis. Real: 20-25 g las de competición, 30-35 g las de colección.")]
+        [Range(MinBodyGrams, MaxBodyGrams)] public float bodyGrams = 28f;
         public Vector3 size = new Vector3(0.064f, 0.034f, 0.146f);
         [Tooltip("Escala del coche respecto a 'size' (modelo y colisionador). 0,85 deja sitio para dos coches en las horquillas.")]
         [Range(0.5f, 1.2f)] public float scale = 0.85f;
 
         /// <summary>Medidas reales del coche (size × scale).</summary>
         public Vector3 Size => size * scale;
+
+        // ---- Peso ----
+        // Todos los coches llevan el mismo chasis (motor, ruedas, imán, guía): lo que cambia es la
+        // carrocería. El motor y el imán son iguales, así que un coche más ligero acelera y frena más,
+        // y el imán lo sujeta con más g; uno pesado tiene más inercia y derrapa más progresivo.
+        public const float ChassisGrams = 55f;
+        public const float MinBodyGrams = 15f, MaxBodyGrams = 35f;
+        /// <summary>Peso con el que están ajustados accelRate, brakeRate y magnetGrip (carrocería de 28 g).</summary>
+        public const float ReferenceGrams = 83f;
+
+        public float TotalGrams => ChassisGrams + Mathf.Clamp(bodyGrams, MinBodyGrams, MaxBodyGrams);
+        /// <summary>Masa total (kg).</summary>
+        public float Mass => TotalGrams / 1000f;
+        /// <summary>Referencia / peso: &gt; 1 en coches ligeros.</summary>
+        public float LightnessFactor => ReferenceGrams / TotalGrams;
+        /// <summary>Aceleración del motor según el peso (1/s).</summary>
+        public float AccelRateEff => accelRate * LightnessFactor;
+        /// <summary>Freno motor según el peso (1/s).</summary>
+        public float BrakeRateEff => brakeRate * LightnessFactor;
+        /// <summary>Agarre del imán según el peso, en g (la fuerza del imán es la misma para todos).</summary>
+        public float MagnetGripEff => magnetGrip * LightnessFactor;
     }
 
     /// <summary>
@@ -102,7 +124,7 @@ namespace RailRush.Cars
         {
             float target = throttle * spec.maxSpeed;
             float diff = target - speed;
-            float rate = diff >= 0f ? spec.accelRate : spec.brakeRate;
+            float rate = diff >= 0f ? spec.AccelRateEff : spec.BrakeRateEff;
             return diff * rate - spec.drag * speed * speed;
         }
 
@@ -117,7 +139,8 @@ namespace RailRush.Cars
             float L = Mathf.Max(0.02f, len * spec.rearAxleFraction);
             float d = Mathf.Clamp(len * spec.cogFraction, 0.01f, L);
             float rg = len * spec.gyrationFraction;
-            float inertia = rg * rg + d * d;
+            // Una carrocería pesada (que va arriba, lejos del chasis) cuesta más de girar: colea más despacio.
+            float inertia = (rg * rg + d * d) / spec.LightnessFactor;
             float peak = Mathf.Max(1f, spec.rearPeakSlip) * Mathf.Deg2Rad;
 
             float aMax = LateralLimit(spec, bankDeg);
@@ -180,7 +203,7 @@ namespace RailRush.Cars
         /// N = v²·kv + imán + g·arriba.y. Si es negativa, nada sujeta el coche y se cae (rizo demasiado lento).
         /// </summary>
         public static float NormalLoad(float speed, float verticalCurvature, float upY, CarSpec spec) =>
-            speed * speed * verticalCurvature + MagnetPullFactor * spec.magnetGrip * Gravity + Gravity * upY;
+            speed * speed * verticalCurvature + MagnetPullFactor * spec.MagnetGripEff * Gravity + Gravity * upY;
 
         /// <summary>
         /// Velocidad mínima a la entrada de un rizo de radio r para no caerse arriba, sin contar el motor
@@ -188,7 +211,7 @@ namespace RailRush.Cars
         /// </summary>
         public static float MinLoopEntrySpeed(float radius, CarSpec spec)
         {
-            float topSq = Mathf.Max(0f, radius * (Gravity - MagnetPullFactor * spec.magnetGrip * Gravity));
+            float topSq = Mathf.Max(0f, radius * (Gravity - MagnetPullFactor * spec.MagnetGripEff * Gravity));
             return Mathf.Sqrt(topSq + 4f * Gravity * radius);
         }
 
@@ -196,7 +219,7 @@ namespace RailRush.Cars
         public static float LateralLimit(CarSpec spec, float bankDeg)
         {
             float bank = Mathf.Tan(Mathf.Abs(bankDeg) * Mathf.Deg2Rad);
-            return Gravity * (spec.tireGrip + spec.magnetGrip + bank);
+            return Gravity * (spec.tireGrip + spec.MagnetGripEff + bank);
         }
 
         /// <summary>Fuerza lateral pedida / límite. Por encima de 1 el coche derrapa.</summary>

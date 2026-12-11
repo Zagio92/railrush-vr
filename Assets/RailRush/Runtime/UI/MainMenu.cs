@@ -200,7 +200,7 @@ namespace RailRush.UI
             title.fontStyle = FontStyle.Bold;
             carName = Label(pageCar, "", 64, new Vector2(-250f, 180f), new Vector2(560f, 90f), Color.white);
             carName.fontStyle = FontStyle.Bold;
-            carDesc = Label(pageCar, "", 32, new Vector2(-250f, 70f), new Vector2(560f, 120f), new Color(0.8f, 0.85f, 0.95f));
+            carDesc = Label(pageCar, "", 28, new Vector2(-250f, 55f), new Vector2(560f, 160f), new Color(0.8f, 0.85f, 0.95f));
             AddButton(carButtons, pageCar, "‹  Anterior", -60f, () => ChangeCar(-1), -380f, 260f);
             AddButton(carButtons, pageCar, "Siguiente  ›", -60f, () => ChangeCar(1), -110f, 260f);
             AddButton(carButtons, pageCar, "Elegir este coche", -160f, () => ShowPage(Page.Main), -250f, 540f);
@@ -284,7 +284,9 @@ namespace RailRush.UI
             difficultyButton.label.text = "Dificultad:  " + AIProfiles.Name(AIProfiles.Levels[difficultyIndex]);
             rivalsDesc.text = RivalsDescription(AIProfiles.Mixes[rivalsIndex]);
             carName.text = CarCatalog.Name(SelectedCar);
-            carDesc.text = CarCatalog.Description(SelectedCar);
+            var weighed = new CarSpec();
+            CarCatalog.Apply(weighed, SelectedCar);
+            carDesc.text = CarCatalog.Description(SelectedCar) + "\n" + CarCatalog.WeightLine(weighed);
         }
 
         static string RivalsDescription(RivalMix mix) => mix switch
@@ -356,8 +358,11 @@ namespace RailRush.UI
         void RefreshGarage()
         {
             var car = SelectedCar;
-            garageCar.text = CarCatalog.Name(car);
             var up = Progression.Data.For(car);
+            var weighed = new CarSpec();
+            CarCatalog.Apply(weighed, car);
+            Progression.ApplyUpgrades(weighed, up);
+            garageCar.text = $"{CarCatalog.Name(car)}  ·  {weighed.TotalGrams:0.#} g";
             for (int i = 0; i < Progression.Upgrades.Length; i++)
             {
                 var u = Progression.Upgrades[i];

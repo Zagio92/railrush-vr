@@ -366,7 +366,7 @@ namespace RailRush.Cars
             transform.SetParent(null, true);
             if (trackCollider != null) trackCollider.enabled = false;
             body = gameObject.AddComponent<Rigidbody>();
-            body.mass = Spec.mass;
+            body.mass = Spec.Mass;
             body.linearDamping = 0.05f;
             body.angularDamping = 0.2f;
             body.interpolation = RigidbodyInterpolation.Interpolate;

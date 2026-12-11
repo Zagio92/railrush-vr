@@ -212,7 +212,7 @@ namespace RailRush.Progress
         {
             Upgrade.Motor => "Más velocidad punta y aceleración",
             Upgrade.Agarre => "Más velocidad en curva antes de derrapar",
-            _ => "Acelera y frena antes",
+            _ => "Carrocería 2,5 g más ligera: acelera, frena y agarra más",
         };
 
         /// <summary>Precio del siguiente nivel (nivel actual 0, 1 o 2), o -1 si ya está al máximo.</summary>
@@ -244,15 +244,18 @@ namespace RailRush.Progress
         /// <summary>Aplica las mejoras compradas a la física del coche (sobre una copia: no tocar el del Inspector).</summary>
         public static void ApplyUpgrades(CarSpec spec, CarModelChoice car) => ApplyUpgrades(spec, Data.For(car));
 
+        /// <summary>Gramos que quita a la carrocería cada nivel de la mejora de peso.</summary>
+        public const float WeightPerLevelGrams = 2.5f;
+
         public static void ApplyUpgrades(CarSpec spec, CarUpgrades up)
         {
-            // Cada nivel: motor +4 % de punta y +6 % de aceleración; agarre +6 % de imán; peso +5 % de aceleración y freno.
+            // Cada nivel: motor +4 % de punta y +6 % de aceleración; agarre +6 % de imán; peso: carrocería 2,5 g
+            // más ligera (aligerada por dentro), que con la física del peso da más aceleración, freno e imán.
             int m = Mathf.Clamp(up.motor, 0, MaxLevel), g = Mathf.Clamp(up.grip, 0, MaxLevel), w = Mathf.Clamp(up.weight, 0, MaxLevel);
             spec.maxSpeed *= 1f + 0.04f * m;
-            spec.accelRate *= (1f + 0.06f * m) * (1f + 0.05f * w);
-            spec.brakeRate *= 1f + 0.05f * w;
+            spec.accelRate *= 1f + 0.06f * m;
             spec.magnetGrip *= 1f + 0.06f * g;
-            spec.mass *= 1f - 0.05f * w;
+            spec.bodyGrams = Mathf.Max(CarSpec.MinBodyGrams, spec.bodyGrams - WeightPerLevelGrams * w);
         }
     }
 }

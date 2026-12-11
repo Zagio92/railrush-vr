@@ -111,7 +111,7 @@ namespace RailRush.Tests
                     var a = path.Evaluate(s + d);
                     float kl = TrackPath.LaneCurvature(a.curvature, offset);
                     float vc = SlotCarPhysics.CornerSpeedLimit(kl, spec, a.bankDeg) * 0.9f;
-                    if (!float.IsInfinity(vc)) allowed = Mathf.Min(allowed, vc + spec.brakeRate * d);
+                    if (!float.IsInfinity(vc)) allowed = Mathf.Min(allowed, vc + spec.BrakeRateEff * d);
                 }
                 float throttle = v > allowed ? 0f : Mathf.Clamp01(allowed / spec.maxSpeed);
 

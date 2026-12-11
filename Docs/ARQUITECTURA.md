@@ -93,6 +93,15 @@ Tools/
   - El polvo bajo las ruedas traseras cambia el agarre y frena (`SlotCar.SurfaceGripScale`, `SurfaceDrag`). Al derrapar se levanta una nube de partículas.
 - **Diorama** (`Track/TrackSceneryRally.cs`): terreno con terraplenes y desmontes que nunca tapa la pista, con colisión. Lleva rocas, bosque, balas de paja, cinta de balizamiento, arco de salida, cantos con capas de tierra y marco. Cada superficie tiene su paleta, y en nieve hay nieve en las cunetas, las rocas y los árboles.
 
+## Peso de los coches
+
+Todos los coches comparten chasis (motor, ruedas, imán y guía: `CarSpec.ChassisGrams` = 55 g); cambia la
+carrocería (`CarSpec.bodyGrams`, 20-35 g, valor por coche en `CarCatalog.BodyGrams`). `accelRate`, `brakeRate`
+y `magnetGrip` están ajustados para 83 g; la física usa `AccelRateEff`, `BrakeRateEff` y `MagnetGripEff`, que
+escalan con 83 / peso total, y la inercia de giro de la carrocería crece con el peso. Resultado: Saeta 57 (22 g)
+acelera, frena y agarra más pero colea rápido; Bestia V8 (33 g) es más lenta y progresiva; Chispa (26 g) en
+medio. La mejora de Peso del garaje quita 2,5 g de carrocería por nivel.
+
 ## Siguientes pasos propuestos
 
 1. **Realidad mixta:** passthrough + MR Utility Kit para encontrar la mesa más grande de la habitación y

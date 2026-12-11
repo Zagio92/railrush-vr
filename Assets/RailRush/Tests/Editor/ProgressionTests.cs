@@ -68,9 +68,10 @@ namespace RailRush.Tests
             var spec = new CarSpec();
             Progression.ApplyUpgrades(spec, new CarUpgrades { motor = 3, grip = 3, weight = 3 });
             Assert.Greater(spec.maxSpeed, baseSpec.maxSpeed);
-            Assert.Greater(spec.accelRate, baseSpec.accelRate);
-            Assert.Greater(spec.magnetGrip, baseSpec.magnetGrip);
-            Assert.Greater(spec.brakeRate, baseSpec.brakeRate);
+            Assert.Greater(spec.AccelRateEff, baseSpec.AccelRateEff);
+            Assert.Greater(spec.MagnetGripEff, baseSpec.MagnetGripEff);
+            Assert.Greater(spec.BrakeRateEff, baseSpec.BrakeRateEff);
+            Assert.Less(spec.Mass, baseSpec.Mass, "La mejora de peso aligera la carrocería");
             Assert.Less(spec.maxSpeed, baseSpec.maxSpeed * 1.2f, "Mejora notable pero no desmedida");
             Assert.AreEqual(-1, Progression.Price(Upgrade.Peso, Progression.MaxLevel));
         }
