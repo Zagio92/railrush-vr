@@ -219,7 +219,12 @@ namespace RailRush.Core
             CarCatalog.Apply(playerCar, car);
             // El rival lleva otro coche distinto al del jugador.
             var rivalChoice = CarCatalog.Valid(rivalModel, CarModelChoice.Saeta);
-            if (rivalChoice == car) rivalChoice = car == CarModelChoice.Saeta ? CarModelChoice.BestiaV8 : CarModelChoice.Saeta;
+            // Coches de los rivales: todos menos el del jugador, empezando por el rival elegido.
+            var rivalCars = new List<CarModelChoice>();
+            foreach (var c in CarCatalog.All) if (c != car) rivalCars.Add(c);
+            if (rivalCars.Count == 0) rivalCars.Add(car);
+            int firstRival = Mathf.Max(0, rivalCars.IndexOf(rivalChoice));
+            rivalChoice = rivalCars[firstRival];
             CarCatalog.Apply(rivalCar, rivalChoice);
             int playerLaneUsed = Mathf.Clamp(Path.Layout.LaneCount > 2 ? playerLane + 1 : playerLane, 0, Path.Layout.LaneCount - 1);
             // Mejoras del garaje, sobre una copia (el coche del Inspector y las medallas usan la física de serie).
@@ -252,9 +257,10 @@ namespace RailRush.Core
                 {
                     if (lane == playerLaneUsed) continue;
                     var spec = n == 0 ? rivalCar : CloneSpec(rivalCar);
-                    var choice = n % 2 == 0 ? rivalChoice : (rivalChoice == CarModelChoice.Saeta ? CarModelChoice.BestiaV8 : CarModelChoice.Saeta);
+                    var choice = rivalCars[(firstRival + n) % rivalCars.Count];
                     CarCatalog.Apply(spec, choice);
-                    if (n > 0) CarCatalog.Livery(spec, choice, n);
+                    int repeat = n / rivalCars.Count; // segundo coche igual: otra decoración
+                    if (repeat > 0) CarCatalog.Livery(spec, choice, repeat);
                     var aiCar = CreateCar("Coche IA " + (n + 1), trackRoot, lane, spec, null);
                     var ai = new AIRacerInput(aiCar) { opponent = playerCarObj };
                     var profile = AIProfiles.ProfileFor(rivals, n, rivalCount);

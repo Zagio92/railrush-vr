@@ -24,6 +24,8 @@ namespace RailRush.Cars
         {
             public float x, y, z, width;
             public string mesh;
+            /// <summary>Radio de esta rueda (0 = el general del modelo). Para coches con ruedas de distinto tamaño.</summary>
+            public float radius;
         }
 
         [Serializable]
@@ -36,6 +38,11 @@ namespace RailRush.Cars
             public SubmeshData[] submeshes;
             /// <summary>Textura (PNG en la misma carpeta) para el material "texture".</summary>
             public string texture;
+            /// <summary>
+            /// Opcional: mapa de metal y brillo de la textura (PNG; R = metálico codificado en sRGB, A = suavidad),
+            /// para que el cromo brille y la goma no.
+            /// </summary>
+            public string metallicMap;
             /// <summary>Las ruedas ya vienen orientadas (modelos importados): no se giran las del lado izquierdo.</summary>
             public bool wheelsOriented;
             public WheelData[] wheels;
@@ -57,14 +64,26 @@ namespace RailRush.Cars
         static readonly Dictionary<string, Material> textured = new Dictionary<string, Material>();
 
         /// <summary>Material con la textura de un modelo importado (Resources/RailRush/Cars/&lt;nombre&gt;.png).</summary>
-        public static Material TexturedMaterial(string texture)
+        /// <param name="metallicMap">Mapa opcional de metal (R) y suavidad (A) en la misma carpeta.</param>
+        public static Material TexturedMaterial(string texture, string metallicMap = null)
         {
             if (string.IsNullOrEmpty(texture)) return null;
-            if (textured.TryGetValue(texture, out var mat) && mat != null) return mat;
+            string key = texture + "|" + metallicMap;
+            if (textured.TryGetValue(key, out var mat) && mat != null) return mat;
             var tex = Resources.Load<Texture2D>(Folder + texture);
             if (tex == null) return null;
             mat = RailRush.Util.MaterialLibrary.LitTextured(tex, 0.45f);
-            textured[texture] = mat;
+            var metal = string.IsNullOrEmpty(metallicMap) ? null : Resources.Load<Texture2D>(Folder + metallicMap);
+            if (metal != null && mat.HasProperty("_MetallicGlossMap"))
+            {
+                // URP Lit: metálico = R del mapa, suavidad = A del mapa × _Smoothness.
+                mat.SetTexture("_MetallicGlossMap", metal);
+                mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+                if (mat.HasProperty("_SmoothnessTextureChannel")) mat.SetFloat("_SmoothnessTextureChannel", 0f);
+                mat.SetFloat("_Smoothness", 1f);
+                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 1f);
+            }
+            textured[key] = mat;
             return mat;
         }
 

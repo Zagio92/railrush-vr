@@ -11,7 +11,6 @@ namespace RailRush.Cars
     {
         Transform[] wheels;
         Renderer laneIndicator;
-        float wheelAngle;
         // Carrocería que se inclina sobre las ruedas (cabeceo al acelerar/frenar y balanceo en curva).
         Transform bodyShell;
         float pitch, roll;
@@ -33,6 +32,8 @@ namespace RailRush.Cars
         }
 
         float wheelRadius;
+        float[] wheelSpin;
+        float[] wheelAngles;
 
         static Material MaterialFor(string name, CarSpec spec)
         {
@@ -64,8 +65,8 @@ namespace RailRush.Cars
             go.AddComponent<MeshFilter>().sharedMesh = model.mesh;
             var mats = new Material[model.materialNames.Length];
             for (int i = 0; i < mats.Length; i++)
-                mats[i] = model.materialNames[i] == "texture" && CarModelLibrary.TexturedMaterial(model.data.texture) != null
-                    ? CarModelLibrary.TexturedMaterial(model.data.texture)
+                mats[i] = model.materialNames[i] == "texture" && CarModelLibrary.TexturedMaterial(model.data.texture, model.data.metallicMap) != null
+                    ? CarModelLibrary.TexturedMaterial(model.data.texture, model.data.metallicMap)
                     : MaterialFor(model.materialNames[i], spec);
             go.AddComponent<MeshRenderer>().sharedMaterials = mats;
             return go;
@@ -88,6 +89,7 @@ namespace RailRush.Cars
 
             wheelRadius = data.wheelRadius > 0f ? data.wheelRadius * k : wheelRadius;
             var list = new System.Collections.Generic.List<Transform>();
+            var spin = new System.Collections.Generic.List<float>();
             if (data.wheels != null)
             {
                 foreach (var w in data.wheels)
@@ -101,9 +103,11 @@ namespace RailRush.Cars
                     // La cara con radios mira hacia +X: las ruedas izquierdas se giran.
                     if (w.x < 0f && !data.wheelsOriented) wheel.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
                     list.Add(pivot);
+                    spin.Add(w.radius > 0f && data.wheelRadius > 0f ? data.wheelRadius / w.radius : 1f);
                 }
             }
             wheels = list.ToArray();
+            wheelSpin = spin.ToArray();
 
             // Si el modelo trae sus propios faros y pilotos (submallas lightFront / lightRear), se usan ésos;
             // si no, se añaden unos pegados al morro y a la cola.
@@ -301,9 +305,15 @@ namespace RailRush.Cars
 
             UpdateLights(car);
 
-            wheelAngle += car.Speed / Mathf.Max(0.001f, wheelRadius) * Mathf.Rad2Deg * dt;
-            wheelAngle %= 360f;
-            foreach (var wh in wheels) wh.localRotation = Quaternion.Euler(wheelAngle, 0f, 0f);
+            float turn = car.Speed / Mathf.Max(0.001f, wheelRadius) * Mathf.Rad2Deg * dt;
+            if (wheelAngles == null || wheelAngles.Length != wheels.Length) wheelAngles = new float[wheels.Length];
+            for (int i = 0; i < wheels.Length; i++)
+            {
+                // Las ruedas pequeñas giran más deprisa (karts y coches con ruedas de distinto tamaño).
+                float f = wheelSpin != null && i < wheelSpin.Length ? wheelSpin[i] : 1f;
+                wheelAngles[i] = (wheelAngles[i] + turn * f) % 360f;
+                wheels[i].localRotation = Quaternion.Euler(wheelAngles[i], 0f, 0f);
+            }
 
             bool showIndicator = car.LaneChangeArmed && car.State == CarState.OnTrack;
             if (showIndicator)

@@ -131,6 +131,14 @@ namespace RailRush.EditorTools
                 bump.EnableKeyword("_NORMALMAP");
                 EditorUtility.SetDirty(bump);
             }
+            // Variante con mapa de metal y brillo (cromados del Chispa); también para que la build no la quite.
+            CreateMaterialIfMissing(ResourcesFolder + "/RR_LitMetal.mat", "Universal Render Pipeline/Lit");
+            var metalMat = AssetDatabase.LoadAssetAtPath<Material>(ResourcesFolder + "/RR_LitMetal.mat");
+            if (metalMat != null && !metalMat.IsKeywordEnabled("_METALLICSPECGLOSSMAP"))
+            {
+                metalMat.EnableKeyword("_METALLICSPECGLOSSMAP");
+                EditorUtility.SetDirty(metalMat);
+            }
             // Variante transparente para el coche fantasma de la contrarreloj.
             CreateMaterialIfMissing(ResourcesFolder + "/RR_Ghost.mat", "Universal Render Pipeline/Lit");
             var ghost = AssetDatabase.LoadAssetAtPath<Material>(ResourcesFolder + "/RR_Ghost.mat");

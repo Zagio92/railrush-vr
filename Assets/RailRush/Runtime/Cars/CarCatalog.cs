@@ -2,13 +2,14 @@ using UnityEngine;
 
 namespace RailRush.Cars
 {
-    /// <summary>Coches disponibles. Todos inventados, sin licencias.</summary>
+    /// <summary>Coches disponibles. Diseños propios o modelos con licencia libre (ver Docs/CREDITOS.md), con nombre propio.</summary>
     public enum CarModelChoice
     {
         // Valores fijos: la escena guarda el número, así que no se deben reordenar ni reutilizar
         // (0 y 1 eran el Turismo 25 y el Prototipo GT, ya retirados).
         [InspectorName("Bestia V8")] BestiaV8 = 2,
         [InspectorName("Saeta 57")] Saeta = 3,
+        [InspectorName("Chispa")] Chispa = 4,
     }
 
     /// <summary>
@@ -19,7 +20,7 @@ namespace RailRush.Cars
     public static class CarCatalog
     {
         /// <summary>Orden en el que aparecen en el menú.</summary>
-        public static readonly CarModelChoice[] All = { CarModelChoice.BestiaV8, CarModelChoice.Saeta };
+        public static readonly CarModelChoice[] All = { CarModelChoice.BestiaV8, CarModelChoice.Saeta, CarModelChoice.Chispa };
 
         /// <summary>Devuelve un coche válido (un valor guardado de un coche retirado pasa al indicado).</summary>
         public static CarModelChoice Valid(CarModelChoice c, CarModelChoice fallback) =>
@@ -28,12 +29,14 @@ namespace RailRush.Cars
         public static string Name(CarModelChoice c) => c switch
         {
             CarModelChoice.Saeta => "Saeta 57",
+            CarModelChoice.Chispa => "Chispa",
             _ => "Bestia V8",
         };
 
         public static string Description(CarModelChoice c) => c switch
         {
             CarModelChoice.Saeta => "Barchetta de carreras de los 50 con alerón.\nBlanca con franjas azules, ligera y nerviosa.",
+            CarModelChoice.Chispa => "Kart hot rod con el motor al aire y escapes cromados.\nCorto y ágil, con ruedas traseras gordas.",
             _ => "Muscle car con compresor sobre el capó.\nPotente y con mucho carácter.",
         };
 
@@ -63,6 +66,14 @@ namespace RailRush.Cars
                     spec.bodyColor = new Color(0.93f, 0.93f, 0.9f);
                     spec.accentColor = new Color(0.08f, 0.2f, 0.78f);
                     spec.size = new Vector3(0.060f, 0.036f, 0.126f);
+                    spec.scale = 1f;
+                    break;
+                case CarModelChoice.Chispa:
+                    // Kart de Sloyd (CC BY 4.0, ver CREDITOS.md) importado con Tools/car_model/import_glb_kart.py
+                    // (60 mm de ancho, 94 mm de largo, ruedas traseras más grandes que las delanteras).
+                    spec.displayName = "Chispa";
+                    spec.model = "kart";
+                    spec.size = new Vector3(0.060f, 0.036f, 0.094f);
                     spec.scale = 1f;
                     break;
                 default:
