@@ -40,6 +40,9 @@ namespace RailRush.Core
         [Tooltip("Árboles, grava, tribuna, boxes y vallas alrededor del circuito.")]
         public bool scenery = true;
 
+        [Tooltip("Comisario de pista: un dron recoge los coches que se salen y los devuelve a la ranura.")]
+        public bool trackMarshal = true;
+
         [Tooltip("Mostrar el menú principal al empezar. Si se desactiva, arranca directamente una carrera con los valores de abajo.")]
         public bool showMenu = true;
 
@@ -130,11 +133,16 @@ namespace RailRush.Core
             var lights = StartLights.Build(trackRoot, Path);
 
             // Decorado de maqueta (césped, grava, guardarraíles, tribuna, boxes, vallas y árboles).
+            var free = Area.SurfaceSize / scale;
+            var areaRect = new Rect(bounds.center.x - free.x * 0.5f, bounds.center.z - free.y * 0.5f, free.x, free.y);
             if (scenery)
             {
-                var free = Area.SurfaceSize / scale;
-                var areaRect = new Rect(bounds.center.x - free.x * 0.5f, bounds.center.z - free.y * 0.5f, free.x, free.y);
                 TrackScenery.Build(trackRoot, Path, areaRect);
+                helipad = TrackScenery.Helipad;
+            }
+            else
+            {
+                helipad = TrackScenery.FindHelipad(Path, areaRect);
             }
 
             this.trackRoot = trackRoot;
@@ -175,6 +183,7 @@ namespace RailRush.Core
         }
 
         Transform trackRoot;
+        Vector2? helipad;
         StartLights lights;
         string trackId;
         readonly List<GameObject> sessionObjects = new List<GameObject>();
@@ -262,10 +271,20 @@ namespace RailRush.Core
                 startMessage = $"Oro {RaceController.FormatTime(m.gold)}  ·  Plata {RaceController.FormatTime(m.silver)}  ·  Bronce {RaceController.FormatTime(m.bronze)}";
             }
 
-            // Choques entre coches.
+            // Choques entre coches y comisario de pista.
             var collisions = Race.gameObject.AddComponent<CarCollisions>();
-            foreach (var go in sessionObjects)
-                if (go != null && go.TryGetComponent<SlotCar>(out var sc)) collisions.Add(sc);
+            TrackMarshal marshal = null;
+            if (trackMarshal && helipad.HasValue)
+            {
+                marshal = TrackMarshal.Build(trackRoot, helipad.Value);
+                sessionObjects.Add(marshal.gameObject);
+            }
+            foreach (var go in sessionObjects.ToArray())
+            {
+                if (go == null || !go.TryGetComponent<SlotCar>(out var sc)) continue;
+                collisions.Add(sc);
+                if (marshal != null) marshal.Watch(sc);
+            }
 
             sessionObjects.Add(RaceHud.Build(Race, Rig, Area).gameObject);
             if (Board != null) Board.SetRace(Race);

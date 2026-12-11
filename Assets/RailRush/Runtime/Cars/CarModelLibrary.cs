@@ -68,10 +68,11 @@ namespace RailRush.Cars
             return mat;
         }
 
-        public static Model Load(string name)
+        /// <param name="folder">Carpeta dentro de Resources (por defecto la de los coches).</param>
+        public static Model Load(string name, string folder = Folder)
         {
-            if (cache.TryGetValue(name, out var m) && m != null && m.mesh != null) return m;
-            var text = Resources.Load<TextAsset>(Folder + name);
+            if (cache.TryGetValue(folder + name, out var m) && m != null && m.mesh != null) return m;
+            var text = Resources.Load<TextAsset>(folder + name);
             if (text == null) return null;
             ModelData data;
             try
@@ -113,7 +114,7 @@ namespace RailRush.Cars
             }
             mesh.RecalculateBounds();
             m = new Model { mesh = mesh, materialNames = names, data = data };
-            cache[name] = m;
+            cache[folder + name] = m;
             return m;
         }
     }

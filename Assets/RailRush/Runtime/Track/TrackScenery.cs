@@ -31,10 +31,51 @@ namespace RailRush.Track
             BuildGravelAndBarriers(ctx);
             BuildMainStraight(ctx);
             BuildAdBoards(ctx);
+            Helipad = FindHelipad(ctx);
+            if (Helipad.HasValue) ctx.Occupy(Helipad.Value, HelipadRadius + 0.03f);
             BuildTrees(ctx);
 
             ctx.Mesh.CreateObjects(go.transform);
             return go;
+        }
+
+        /// <summary>Radio del helipuerto del comisario de pista (dron).</summary>
+        public const float HelipadRadius = 0.11f;
+
+        /// <summary>Sitio libre del helipuerto que dejó la última ambientación (x, z locales de la pista), o null.</summary>
+        public static Vector2? Helipad { get; private set; }
+
+        /// <summary>Busca sitio para el helipuerto sin ambientación (solo evita la pista).</summary>
+        public static Vector2? FindHelipad(TrackPath path, Rect area)
+        {
+            EdgeHalf = path.Layout.trackWidth * 0.5f + 0.022f;
+            return FindHelipad(new Context(path, area, 1));
+        }
+
+        /// <summary>
+        /// El sitio libre más cercano a la línea de meta, fuera de la pista (con margen para la grava y los
+        /// guardarraíles), dentro del tablero y lejos de la tribuna, los boxes y las pancartas.
+        /// </summary>
+        static Vector2? FindHelipad(Context ctx)
+        {
+            var start = ctx.Path.Evaluate(0f).position;
+            var origin = new Vector2(start.x, start.z);
+            Vector2? best = null;
+            float bestD = float.MaxValue;
+            const float step = 0.04f;
+            for (float x = ctx.Area.xMin; x <= ctx.Area.xMax; x += step)
+            for (float z = ctx.Area.yMin; z <= ctx.Area.yMax; z += step)
+            {
+                var p = new Vector2(x, z);
+                float d = (p - origin).sqrMagnitude;
+                if (d >= bestD) continue;
+                if (!ctx.InArea(p, HelipadRadius + 0.03f)) continue;
+                if (ctx.Clearance(p, 0.6f) < EdgeHalf + 0.06f + HelipadRadius) continue;
+                if (!ctx.FreeOfDecor(p, HelipadRadius)) continue;
+                best = p;
+                bestD = d;
+            }
+            return best;
         }
 
         /// <summary>Textura de césped con franjas de corte para el tablero.</summary>

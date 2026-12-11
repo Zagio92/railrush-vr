@@ -30,7 +30,8 @@ Assets/RailRush/
 │   │   └── XRControllers.cs    lectura de mandos y vibración vía OpenXR
 │   ├── Race/                   semáforo, vueltas, tiempos, récord guardado, cámara lenta
 │   │   ├── Ghost.cs            graba la mejor vuelta (JSON en persistentDataPath) y la repite como fantasma
-│   │   └── Medals.cs           vuelta ideal del circuito y tiempos de oro, plata y bronce
+│   │   ├── Medals.cs           vuelta ideal del circuito y tiempos de oro, plata y bronce
+│   │   └── TrackMarshal.cs     comisario de pista: dron que recoge los coches salidos y los devuelve a la ranura
 │   ├── Modes/                  dónde se juega (IPlayArea): sala virtual hoy, mesa real mañana
 │   ├── Player/PlayerRig.cs     cámara y manos, puntos de vista alrededor de la mesa
 │   ├── UI/RaceHud.cs           marcador flotante
@@ -40,6 +41,7 @@ Assets/RailRush/
 └── Resources/RailRush/         portada, materiales base y modelos de coche
 
 Tools/
+├── drone_model/                import_obj_drone.py importa el dron del comisario (.obj de Rhino)
 ├── car_model/                  import_glb.py importa un .glb con atlas; import_glb_scene.py importa un .glb de muchas piezas (reduce polígonos, separa ruedas y luces)
 ├── track_trace/trace_track.py  calca un circuito desde una imagen del trazado y escribe las piezas
 └── track_trace/trace_lanes.py  calca un circuito de carriles de colores en perspectiva (quita la perspectiva, puente)

@@ -173,7 +173,7 @@ namespace RailRush.UI
 
             footerText.text = race.Phase == RacePhase.Finished
                 ? "A / X o Intro: correr otra vez\nMenú o Esc: menú principal"
-                : "Gatillo: acelerar   A/X: recolocar   B/Y: cambio de carril\nJoystick: lado de la mesa / altura   Menú: menú principal";
+                : "Gatillo: acelerar   B/Y: cambio de carril   Si te sales, el dron comisario te recoge\nJoystick: lado de la mesa / altura   Menú: menú principal";
         }
 
         bool placed;

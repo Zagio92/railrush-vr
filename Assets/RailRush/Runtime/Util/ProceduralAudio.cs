@@ -11,7 +11,7 @@ namespace RailRush.Util
     public static class ProceduralAudio
     {
         const int Rate = 44100;
-        static AudioClip motor, crash, beepLow, beepHigh;
+        static AudioClip motor, crash, beepLow, beepHigh, droneBuzz;
 
         /// <summary>Zumbido de motor eléctrico en bucle (110 Hz). Se varía con el pitch del AudioSource.</summary>
         public static AudioClip Motor
@@ -33,6 +33,49 @@ namespace RailRush.Util
                 motor = AudioClip.Create("Motor", n, 1, Rate, false);
                 motor.SetData(data, 0);
                 return motor;
+            }
+        }
+
+        /// <summary>
+        /// Zumbido de dron en bucle: paso de palas a 200 Hz con armónicos y soplido de aire filtrado.
+        /// Se varía con el pitch del AudioSource según las vueltas de los rotores.
+        /// </summary>
+        public static AudioClip DroneBuzz
+        {
+            get
+            {
+                if (droneBuzz != null) return droneBuzz;
+                int n = Rate / 2; // 0,5 s = 100 periodos exactos de 200 Hz
+                var data = new float[n];
+                var rng = new System.Random(11);
+                float lp = 0f, lp2 = 0f;
+                const float f = 200f;
+                for (int i = 0; i < n; i++)
+                {
+                    float t = i / (float)Rate;
+                    float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                    lp += (noise - lp) * 0.08f;
+                    lp2 += (lp - lp2) * 0.08f;
+                    // Tres rotores ligeramente desafinados entre sí (múltiplos exactos de 2 Hz para que el bucle cierre).
+                    float blades = 0f;
+                    foreach (float k in new[] { 1f, 1.03f, 0.97f })
+                    {
+                        float fk = Mathf.Round(f * k / 2f) * 2f;
+                        blades += Mathf.Sin(2f * Mathf.PI * fk * t) * 0.5f + Mathf.Sin(4f * Mathf.PI * fk * t) * 0.25f
+                                  + Mathf.Sin(6f * Mathf.PI * fk * t) * 0.12f;
+                    }
+                    data[i] = blades * 0.18f + lp2 * 1.6f;
+                }
+                // Une el final con el principio (el ruido no es periódico).
+                int fade = Rate / 50;
+                for (int i = 0; i < fade; i++)
+                {
+                    float w = i / (float)fade;
+                    data[n - fade + i] = Mathf.Lerp(data[n - fade + i], data[i], w);
+                }
+                droneBuzz = AudioClip.Create("Dron", n, 1, Rate, false);
+                droneBuzz.SetData(data, 0);
+                return droneBuzz;
             }
         }
 

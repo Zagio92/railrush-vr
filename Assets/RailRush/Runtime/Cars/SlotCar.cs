@@ -132,6 +132,7 @@ namespace RailRush.Cars
             DestroyBody();
             transform.SetParent(trackRoot, true);
             State = CarState.OnTrack;
+            carried = false;
             Speed = 0f;
             SlipAngle = 0f;
             GripRatio = 0f;
@@ -345,11 +346,56 @@ namespace RailRush.Cars
             Deslotted?.Invoke(this);
         }
 
+        // ------------------------------------------------------------------ comisario de pista
+
+        /// <summary>
+        /// Hay un comisario (el dron) que recoge el coche: al salirse, el coche espera a que lo recoja en vez de
+        /// volver solo a la pista. Si el comisario tarda más de <see cref="marshalTimeout"/> s, vuelve solo.
+        /// </summary>
+        public bool MarshalRecovery { get; set; }
+        [Tooltip("Segundos máximos fuera de pista esperando al comisario antes de volver solo.")]
+        public float marshalTimeout = 7f;
+        /// <summary>El comisario lo lleva colgado (lo mueve él).</summary>
+        public bool IsCarried => State == CarState.Recovering && carried;
+        /// <summary>Punto de la pista donde se va a dejar el coche (ejes locales de la pista).</summary>
+        public Vector3 RecoverPosition => recoverToPos;
+        public Quaternion RecoverRotation => recoverToRot;
+        /// <summary>Centro de la carrocería respecto al origen del coche (la guía, en el morro).</summary>
+        public Vector3 BodyCenter => new Vector3(0f, Spec.Size.y * 0.5f, -Spec.Size.z * 0.42f);
+
+        bool carried;
+
+        /// <summary>El comisario engancha el coche: deja de tener física y lo mueve él con <see cref="SetCarriedPose"/>.</summary>
+        public bool MarshalPickUp()
+        {
+            if (State != CarState.Off) return false;
+            BeginRecover();
+            carried = true;
+            return true;
+        }
+
+        /// <summary>Pose del coche colgado del dron, en ejes locales de la pista.</summary>
+        public void SetCarriedPose(Vector3 localPos, Quaternion localRot)
+        {
+            if (!IsCarried) return;
+            transform.localPosition = localPos;
+            transform.localRotation = localRot;
+        }
+
+        /// <summary>El comisario suelta el coche en su ranura.</summary>
+        public void MarshalRelease()
+        {
+            if (!IsCarried) return;
+            carried = false;
+            FinishRecover();
+        }
+
         void UpdateOff(float dt)
         {
             offTimer += dt;
             bool fellAway = transform.position.y < -5f;
-            if (offTimer >= autoResetDelay || fellAway || (Driver != null && InputEnabled && Driver.ResetPressed && offTimer > 0.2f))
+            bool waitMarshal = MarshalRecovery && offTimer < marshalTimeout;
+            if (fellAway || (!waitMarshal && (offTimer >= autoResetDelay || (Driver != null && InputEnabled && Driver.ResetPressed && offTimer > 0.2f))))
                 BeginRecover();
         }
 
@@ -358,6 +404,7 @@ namespace RailRush.Cars
             DestroyBody();
             transform.SetParent(trackRoot, true);
             State = CarState.Recovering;
+            carried = false;
             recoverT = 0f;
             recoverFromPos = transform.localPosition;
             recoverFromRot = transform.localRotation;
@@ -374,6 +421,7 @@ namespace RailRush.Cars
 
         void UpdateRecovering(float dt)
         {
+            if (carried) return; // lo mueve el comisario
             recoverT += dt / Mathf.Max(0.05f, recoverDuration);
             float u = Mathf.Clamp01(recoverT);
             float e = u * u * (3f - 2f * u);
@@ -382,14 +430,16 @@ namespace RailRush.Cars
             p.y += Mathf.Sin(u * Mathf.PI) * 0.12f;
             transform.localPosition = p;
             transform.localRotation = Quaternion.Slerp(recoverFromRot, recoverToRot, e);
-            if (u >= 1f)
-            {
-                State = CarState.OnTrack;
-                Speed = 0f;
-                lastPieceIndex = -1;
-                ApplyPose(0f);
-                Recovered?.Invoke(this);
-            }
+            if (u >= 1f) FinishRecover();
+        }
+
+        void FinishRecover()
+        {
+            State = CarState.OnTrack;
+            Speed = 0f;
+            lastPieceIndex = -1;
+            ApplyPose(0f);
+            Recovered?.Invoke(this);
         }
 
         void DestroyBody()
