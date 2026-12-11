@@ -19,9 +19,11 @@ namespace RailRush.Player
         public const float CableRadius = 0.0022f;
         const int CableSegments = 40, CableSides = 6;
 
-        // Empuñadura en ejes de la mano (igual que el mando provisional de PlayerRig): inclinada hacia atrás.
-        static readonly Quaternion HandleTilt = Quaternion.Euler(-35f, 0f, 0f);
-        static readonly Vector3 HandleCenter = new Vector3(0f, -0.03f, -0.03f);
+        // Empuñadura en ejes de la pose de agarre de OpenXR: el eje Z atraviesa el puño (de meñique a pulgar,
+        // hacia delante y arriba) y los dedos cierran por el lado -Y. Así la empuñadura va a lo largo de Z, con la
+        // cabeza arriba (+Z) y el gatillo por delante (-Y), mirando a la pista; el cable sale por abajo (-Z).
+        static readonly Quaternion HandleTilt = Quaternion.Euler(90f, 0f, 0f);
+        static readonly Vector3 HandleCenter = new Vector3(0f, 0f, -0.012f);
         const float HandleHalf = 0.055f;
         static Vector3 HandleAxis => HandleTilt * Vector3.up;
 
