@@ -222,7 +222,7 @@ namespace RailRush.UI
         void RefreshLabels()
         {
             carButton.label.text = "Coche:  " + CarCatalog.Name(SelectedCar);
-            lapsButton.label.text = "Vueltas:  " + LapOptions[lapIndex];
+            lapsButton.label.text = "Vueltas (contra la IA):  " + LapOptions[lapIndex];
             var medal = Medals.Earned(TrackLibrary.Id(track));
             trackButton.label.text = "Circuito:  " + TrackLibrary.Name(track) + (medal != Medal.Ninguna ? "   ·   " + MedalTag(medal) : "");
             rivalsButton.label.text = "Rivales IA:  " + AIProfiles.Name(AIProfiles.Mixes[rivalsIndex]);

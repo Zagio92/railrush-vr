@@ -11,6 +11,7 @@ namespace RailRush.Track
         [InspectorName("Circuito del Sur")] Sur = 0,
         [InspectorName("Circuito del Valle (2 carriles)")] Valle = 1,
         [InspectorName("Circuito del Valle (4 carriles)")] Valle4 = 2,
+        [InspectorName("Circuito del Pinar")] Pinar = 3,
     }
 
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
@@ -205,13 +206,55 @@ namespace RailRush.Track
             return t;
         }
 
-        /// <summary>Circuitos que se pueden elegir en el menú, en orden.</summary>
-        public static readonly TrackChoice[] All = { TrackChoice.Sur, TrackChoice.Valle, TrackChoice.Valle4 };
+        /// <summary>
+        /// "Circuito del Pinar": circuito corto y técnico de mesa (unos 2,75 × 1,0 m, 6,4 m por vuelta), a partir
+        /// de la ampliación de catálogo que pasó Sergio: dos horquillas de 180° con una recta en diagonal, la
+        /// recta larga de atrás y una ese en la recta de meta. Dos cambios de carril: al empezar la recta de
+        /// atrás y en la subida de la ese. Todas las curvas son de 45° y 30 cm de radio (como la curva estándar).
+        /// Sentido antihorario visto desde arriba; la salida está en la recta de meta, tras la ese.
+        /// </summary>
+        public static TrackLayout CircuitoDelPinar()
+        {
+            var t = ScriptableObject.CreateInstance<TrackLayout>();
+            t.name = "CircuitoDelPinar";
+            t.trackId = "circuito-del-pinar-v1";
+            t.displayName = "Circuito del Pinar";
+
+            const float R = 0.30f;    // radio de la línea central
+            const float L = 0.35f;    // recta estándar
+            var p = t.pieces;
+            p.Add(TrackPiece.Straight(L, "Recta de meta"));
+            // Horquilla de la derecha: 45°, recta en diagonal y 135°.
+            p.Add(TrackPiece.Arc(R, 45f, "Horquilla del lago"));
+            p.Add(TrackPiece.Straight(L, "Horquilla del lago"));
+            for (int i = 0; i < 3; i++) p.Add(TrackPiece.Arc(R, 45f, "Horquilla del lago"));
+            // Recta de atrás, con el primer cambio de carril.
+            p.Add(TrackPiece.LaneChange(L, "Cambio de carril"));
+            for (int i = 0; i < 4; i++) p.Add(TrackPiece.Straight(L, "Recta de los pinos"));
+            // Horquilla de la izquierda (igual que la otra).
+            p.Add(TrackPiece.Arc(R, 45f, "Horquilla del refugio"));
+            p.Add(TrackPiece.Straight(L, "Horquilla del refugio"));
+            for (int i = 0; i < 3; i++) p.Add(TrackPiece.Arc(R, 45f, "Horquilla del refugio"));
+            // La ese: sube a la izquierda (segundo cambio de carril), cresta a la derecha y baja a la meta.
+            p.Add(TrackPiece.Arc(R, 45f, "La ese"));
+            p.Add(TrackPiece.LaneChange(L, "Cambio de carril"));
+            p.Add(TrackPiece.Arc(R, -45f, "La ese"));
+            p.Add(TrackPiece.Arc(R, -45f, "La ese"));
+            p.Add(TrackPiece.Straight(L, "La ese"));
+            p.Add(TrackPiece.Arc(R, 45f, "La ese"));
+            // Recta corta que cierra la vuelta (calculada para que cierre exacto).
+            p.Add(TrackPiece.Straight(0.0565f, "Recta de meta"));
+            return t;
+        }
+
+        /// <summary>Circuitos que se pueden elegir en el menú, en orden (de más corto y fácil a más largo).</summary>
+        public static readonly TrackChoice[] All = { TrackChoice.Pinar, TrackChoice.Sur, TrackChoice.Valle, TrackChoice.Valle4 };
 
         public static TrackLayout Get(TrackChoice c) => c switch
         {
             TrackChoice.Valle => CircuitoDelValle(2),
             TrackChoice.Valle4 => CircuitoDelValle(4),
+            TrackChoice.Pinar => CircuitoDelPinar(),
             _ => CircuitoDelSur(),
         };
 
@@ -234,6 +277,7 @@ namespace RailRush.Track
         {
             TrackChoice.Valle => "Valle (2 carriles)",
             TrackChoice.Valle4 => "Valle (4 carriles)",
+            TrackChoice.Pinar => "Del Pinar",
             _ => "Del Sur",
         };
 }

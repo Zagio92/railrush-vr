@@ -23,6 +23,7 @@ namespace RailRush.Race
     [DefaultExecutionOrder(-50)]
     public class RaceController : MonoBehaviour
     {
+        /// <summary>Vueltas de la carrera; 0 = sin límite (contrarreloj).</summary>
         public int totalLaps = 10;
         public float lightInterval = 0.8f;
 

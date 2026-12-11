@@ -208,5 +208,20 @@ namespace RailRush.Tests
                 Assert.Greater(minGap, 0.08f, $"{lanes} carriles: el puente no deja hueco suficiente");
             }
         }
+    
+        [Test]
+        public void CircuitoDelPinar_CierraYCabeEnLaMesa()
+        {
+            var p = new TrackPath(TrackLibrary.CircuitoDelPinar());
+            Assert.Less(p.ClosureError, 0.002f, "Hueco de cierre (metros)");
+            Assert.Less(Mathf.Abs(p.ClosureHeadingDeg), 0.1f, "Ángulo de cierre (grados)");
+            Assert.That(p.Length, Is.EqualTo(6.38f).Within(0.05f));
+            Assert.Less(p.LocalBounds.size.x, 3.0f);
+            Assert.Less(Mathf.Min(p.LocalBounds.size.x, p.LocalBounds.size.z), 1.1f);
+            int changes = 0;
+            foreach (var span in p.Pieces) if (span.piece.type == PieceType.LaneChange) changes++;
+            Assert.AreEqual(2, changes, "Dos cambios de carril");
+        }
     }
+
 }

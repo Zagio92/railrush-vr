@@ -159,8 +159,10 @@ namespace RailRush.UI
 
             if (race != null)
             {
-                int lead = order.Count > 0 ? Mathf.Min(order[0].LapsCompleted + 1, race.totalLaps) : 0;
-                lapInfo.text = race.Phase == RacePhase.Finished ? "FINAL" : $"VUELTA {lead}/{race.totalLaps}";
+                int lead = order.Count > 0 ? order[0].LapsCompleted + 1 : 0;
+                if (race.totalLaps > 0) lead = Mathf.Min(lead, race.totalLaps);
+                lapInfo.text = race.Phase == RacePhase.Finished ? "FINAL"
+                    : race.totalLaps > 0 ? $"VUELTA {lead}/{race.totalLaps}" : $"VUELTA {lead}";
             }
             else
             {

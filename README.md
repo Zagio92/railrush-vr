@@ -10,6 +10,8 @@ RailRush VR es un juego de coches de ranura (slot cars) para Meta Quest 3 donde 
   vuelta), con rampa en la recta de atrás.
 - El **Circuito del Valle**, en versión de 2 y de 4 carriles (20,4 m por vuelta), calcado de un plano en perspectiva, con un
   puente de 9 cm donde el trazado se cruza consigo mismo. En la de 4 carriles corren tres rivales de la IA. Se elige en el menú.
+- El **Circuito del Pinar**, corto y técnico (6,4 m por vuelta, 2,75 × 1,0 m): dos horquillas, recta larga y una ese,
+  con dos cambios de carril.
 - **Ambientación de maqueta**: césped, escapatorias de grava, guardarraíles, tribuna, boxes, vallas
   publicitarias y bosquecillos de coníferas, generados alrededor del trazado.
 - **Gatillo analógico** como acelerador; soltarlo frena, como el mando de un Scalextric.
@@ -21,7 +23,7 @@ RailRush VR es un juego de coches de ranura (slot cars) para Meta Quest 3 donde 
 - Semáforo de salida, vueltas, tiempos, vuelta rápida guardada y vibración.
 - **Sonido sintetizado en tiempo real**: zumbido del motor eléctrico, engranajes, rodadura, chirrido al derrapar,
   "clac" en las uniones de la pista y golpes de plástico al salirse.
-- **Contrarreloj con fantasma**: tu mejor vuelta en cada circuito se repite como un coche translúcido, y hay
+- **Contrarreloj con fantasma** (sin límite de vueltas): tu mejor vuelta en cada circuito se repite como un coche translúcido, y hay
   medallas de bronce, plata y oro calculadas a partir de la vuelta ideal del circuito.
 - **IA con perfiles**: rivales prudentes, agresivos (te cierran en los cambios de carril) o inconsistentes,
   con cuatro niveles de dificultad.

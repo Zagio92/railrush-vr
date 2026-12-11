@@ -190,7 +190,8 @@ namespace RailRush.Core
 
             Race = new GameObject("Carrera").AddComponent<RaceController>();
             Race.TrackId = trackId;
-            Race.Setup(lights, lapCount);
+            // La contrarreloj no tiene límite de vueltas: se sale con el botón Menú.
+            Race.Setup(lights, withAI ? lapCount : 0);
             sessionObjects.Add(Race.gameObject);
 
             // Contrarreloj: medallas a partir de la vuelta ideal con la física del coche del jugador.
