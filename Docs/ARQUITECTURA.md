@@ -123,6 +123,19 @@ medio. La mejora de Peso del garaje quita 2,5 g de carrocería por nivel.
 - Circuito del Ocho (`TrackChoice.Ocho`): ocho con cruce, lazo peraltado de 270°, rizo y curva superdeslizante.
 - Cámara lenta al salirse: solo con un jugador humano (`RaceController.HumanPlayers`).
 
+## Menú (RailRush VR Look) y taller de pintura
+
+- `UI/MainMenu.cs`: panel flotante con migas de pan, título grande (Rajdhani) y monedas; carril de iconos a la izquierda
+  (Coche, Garaje, Circuitos, Récords, Multijugador próximamente, Ajustes) y pestañas PREPARAR / CORRER abajo.
+  Páginas: Coche (ventana con el coche girando, flechas, INFO, neumáticos y taller de pintura), Garaje, Carrera (plano del
+  circuito, modo, vueltas, rivales, dificultad, ¡A CORRER!), Circuitos (rejilla con planos), Récords y Ajustes (altura de mesa).
+  Seleccionado = relleno azul; foco = marco ámbar. Al cambiar de circuito el mundo se reconstruye y el menú se reabre en Carrera.
+- `UI/UiKit.cs`: paleta, fuentes (Resources/RailRush/Fonts, OFL en Docs/Licencias) y sprites redondeados generados al vuelo.
+- `UI/TrackMaps.cs`: planos de los circuitos dibujados desde el trazado.
+- `Cars/CarPaint.cs`: color por coche (PlayerPrefs `railrush_pintura_<coche>`). Los coches con textura usan la máscara
+  `<modelo>_paint.png` (`Tools/car_model/make_paint_masks.py`) y se repinta la chapa conservando el sombreado; el Saeta 57 cambia
+  `bodyColor`. Solo el coche del jugador lleva la pintura; las ruedas quedan de serie.
+
 ## Siguientes pasos propuestos
 
 1. **Realidad mixta:** passthrough + MR Utility Kit para encontrar la mesa más grande de la habitación y

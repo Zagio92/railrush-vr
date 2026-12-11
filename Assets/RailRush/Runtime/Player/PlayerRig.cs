@@ -290,6 +290,13 @@ namespace RailRush.Player
             heightDirty = true;
         }
 
+        /// <summary>Sube o baja la mesa <paramref name="delta"/> metros y lo guarda (página Ajustes del menú).</summary>
+        public void AdjustTableAndSave(float delta)
+        {
+            AdjustTable(delta);
+            SaveHeightIfDirty();
+        }
+
         void SaveHeightIfDirty()
         {
             if (!heightDirty) return;

@@ -16,6 +16,9 @@ Todo lo demás (código, pista, ambientación, sonidos) está generado por el pr
 | Textura de suelo "Sparse Grass" (hierba del diorama de rally; color retocado, 1k) | `Assets/RailRush/Resources/RailRush/Ground/hierba*` | Poly Haven (https://polyhaven.com/a/sparse_grass), autor Amal Kumar | **CC0** (dominio público) |
 | Textura de suelo "Forest Ground 05" (tierra del diorama de rally, 1k) | `Assets/RailRush/Resources/RailRush/Ground/tierra*` | Poly Haven (https://polyhaven.com/a/forest_ground_05), autora Charlotte Baglioni | **CC0** (dominio público) |
 | Textura de suelo "Grass Ground" (hierba seca del rally de tierra, 1k) | `Assets/RailRush/Resources/RailRush/Ground/seca*` | Poly Haven (https://polyhaven.com/a/grass_ground), autora Charlotte Baglioni | **CC0** (dominio público) |
+| Fuente "Rajdhani" (Bold y SemiBold; títulos del menú) | `Assets/RailRush/Resources/RailRush/Fonts/Rajdhani-*` | Indian Type Foundry, Google Fonts (https://fonts.google.com/specimen/Rajdhani) | **SIL Open Font License 1.1** (texto en `Docs/Licencias/Rajdhani-OFL.txt`): uso comercial permitido, hay que distribuir la licencia con la fuente |
+| Fuente "Inter" (Regular y SemiBold, instancias fijas de la variable; textos del menú) | `Assets/RailRush/Resources/RailRush/Fonts/Inter-*` | The Inter Project Authors (https://github.com/rsms/inter) | **SIL Open Font License 1.1** (texto en `Docs/Licencias/Inter-OFL.txt`) |
+| Iconos del menú (coche, garaje, circuitos, récords, multijugador, ajustes, pintura, flechas, bandera, llave) | `Assets/RailRush/Resources/RailRush/UI/icon_*` | Dibujados por el proyecto con `Tools/ui_icons/make_icons.py` | Propios |
 
 ## Notas sobre la licencia de Pixabay
 

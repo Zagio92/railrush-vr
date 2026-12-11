@@ -265,6 +265,8 @@ namespace RailRush.Core
             SurfaceGrip.Apply(playerSpec, layout.surface);
             // Neumáticos elegidos para este coche (los rivales y las medallas van con los de serie).
             Tires.Apply(playerSpec, Tires.Chosen(car), layout.surface);
+            // Color del taller de pintura (solo el coche del jugador).
+            CarPaint.Apply(playerSpec, car);
             var playerCarObj = CreateCar("Coche jugador", trackRoot, playerLaneUsed, playerSpec, playerInput);
             playerCarObj.gameObject.AddComponent<CarFeedback>().playerInput = playerInput;
             sessionObjects.Add(playerCarObj.gameObject);

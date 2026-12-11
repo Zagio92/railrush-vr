@@ -34,6 +34,19 @@ namespace RailRush.Cars
 
         float wheelRadius;
         float[] wheelSpin;
+        Material paintedBase, paintSlotMat;
+        CarModelLibrary.ModelData paintData;
+
+        /// <summary>
+        /// Cambia el color de la chapa en vivo (taller de pintura del menú). Solo vale para coches construidos con
+        /// spec.customPaint; devuelve false si no.
+        /// </summary>
+        public bool SetPaint(Color color)
+        {
+            if (paintedBase != null) { CarPaint.Material(paintData, color); return true; }
+            if (paintSlotMat != null) { MaterialLibrary.SetColor(paintSlotMat, color); return true; }
+            return false;
+        }
         float[] wheelAngles;
 
         static Material MaterialFor(string name, CarSpec spec)
@@ -59,16 +72,22 @@ namespace RailRush.Cars
             }
         }
 
-        static GameObject MeshObject(string name, Transform parent, CarModelLibrary.Model model, CarSpec spec)
+        static GameObject MeshObject(string name, Transform parent, CarModelLibrary.Model model, CarSpec spec,
+                                     Material paintedTexture = null, Material paintSlot = null)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = model.mesh;
             var mats = new Material[model.materialNames.Length];
             for (int i = 0; i < mats.Length; i++)
-                mats[i] = model.materialNames[i] == "texture" && CarModelLibrary.TexturedMaterial(model.data.texture, model.data.metallicMap, model.data.normalMap) != null
+            {
+                string n = model.materialNames[i];
+                if (n == "texture" && paintedTexture != null) mats[i] = paintedTexture;
+                else if (n == "paint" && paintSlot != null) mats[i] = paintSlot;
+                else mats[i] = n == "texture" && CarModelLibrary.TexturedMaterial(model.data.texture, model.data.metallicMap, model.data.normalMap) != null
                     ? CarModelLibrary.TexturedMaterial(model.data.texture, model.data.metallicMap, model.data.normalMap)
-                    : MaterialFor(model.materialNames[i], spec);
+                    : MaterialFor(n, spec);
+            }
             go.AddComponent<MeshRenderer>().sharedMaterials = mats;
             return go;
         }
@@ -86,7 +105,18 @@ namespace RailRush.Cars
             float k = data.length > 0f ? spec.Size.z / data.length : spec.scale;
             model.localScale = Vector3.one * k;
             model.localPosition = new Vector3(0f, 0f, -data.guideZ * k);
-            bodyShell = MeshObject("Cuerpo", model, body, spec).transform;
+            // Taller de pintura: la chapa con textura se repinta (CarPaint); la de color plano lleva su propio material.
+            if (spec.customPaint)
+            {
+                paintedBase = CarPaint.Material(data, spec.paintColor);
+                paintData = data;
+                if (paintedBase == null)
+                {
+                    paintSlotMat = new Material(MaterialFor("paint", spec)) { name = "RR_Pintura" };
+                    MaterialLibrary.SetColor(paintSlotMat, spec.paintColor);
+                }
+            }
+            bodyShell = MeshObject("Cuerpo", model, body, spec, paintedBase, paintSlotMat).transform;
 
             wheelRadius = data.wheelRadius > 0f ? data.wheelRadius * k : wheelRadius;
             var list = new System.Collections.Generic.List<Transform>();
@@ -229,10 +259,10 @@ namespace RailRush.Cars
             EnsureLightMaterials();
             // Modelos con mapa de emisión (Filigrana GT): los faros son parte de la textura y brillan con ella.
             var baseMat = data != null && !string.IsNullOrEmpty(data.emissionMap)
-                ? CarModelLibrary.TexturedMaterial(data.texture, data.metallicMap, data.normalMap) : null;
-            var hOn = CarModelLibrary.GlowMaterial(data, new Color(1.6f, 1.5f, 1.3f));
-            var tOn = CarModelLibrary.GlowMaterial(data, new Color(1.1f, 1.1f, 1.1f));
-            var tBrake = CarModelLibrary.GlowMaterial(data, new Color(2.6f, 2.4f, 2.4f));
+                ? (paintedBase != null ? paintedBase : CarModelLibrary.TexturedMaterial(data.texture, data.metallicMap, data.normalMap)) : null;
+            var hOn = CarModelLibrary.GlowMaterial(data, new Color(1.6f, 1.5f, 1.3f), paintedBase);
+            var tOn = CarModelLibrary.GlowMaterial(data, new Color(1.1f, 1.1f, 1.1f), paintedBase);
+            var tBrake = CarModelLibrary.GlowMaterial(data, new Color(2.6f, 2.4f, 2.4f), paintedBase);
             if (baseMat != null && hOn != null && tOn != null && tBrake != null)
             {
                 headOn = hOn; headOff = baseMat;

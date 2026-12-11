@@ -22,6 +22,9 @@ namespace RailRush.Cars
         public string model = "muscle";
         public Color bodyColor = new Color(0.9f, 0.15f, 0.1f);
         public Color accentColor = new Color(0.95f, 0.95f, 0.95f);
+        /// <summary>Color del taller de pintura (CarPaint): si customPaint, la chapa se pinta de paintColor.</summary>
+        [NonSerialized] public bool customPaint;
+        [NonSerialized] public Color paintColor;
 
         [Header("Motor")]
         [Tooltip("Velocidad máxima en recta con el gatillo a fondo (m/s).")]

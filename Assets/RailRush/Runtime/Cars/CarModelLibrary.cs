@@ -105,12 +105,13 @@ namespace RailRush.Cars
         /// Material de faros o pilotos encendidos para un modelo con mapa de emisión: la textura del coche con la
         /// emisión multiplicada por <paramref name="tint"/> (null si el modelo no tiene mapa de emisión).
         /// </summary>
-        public static Material GlowMaterial(ModelData data, Color tint)
+        /// <param name="baseOverride">Material base en lugar del de serie (la textura pintada del taller).</param>
+        public static Material GlowMaterial(ModelData data, Color tint, Material baseOverride = null)
         {
             if (data == null || string.IsNullOrEmpty(data.emissionMap)) return null;
-            string key = data.texture + "|" + data.emissionMap + "|" + tint.ToString("F2");
+            string key = data.texture + "|" + data.emissionMap + "|" + tint.ToString("F2") + (baseOverride != null ? "|" + baseOverride.name : "");
             if (glowing.TryGetValue(key, out var mat) && mat != null) return mat;
-            var baseMat = TexturedMaterial(data.texture, data.metallicMap, data.normalMap);
+            var baseMat = baseOverride != null ? baseOverride : TexturedMaterial(data.texture, data.metallicMap, data.normalMap);
             var map = Resources.Load<Texture2D>(Folder + data.emissionMap);
             if (baseMat == null || map == null) return null;
             mat = new Material(baseMat) { name = "RR_" + data.emissionMap };
