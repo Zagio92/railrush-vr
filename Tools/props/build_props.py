@@ -36,13 +36,20 @@ TEX_SIZE = 512
 
 # ------------------------------------------------------------------ materiales
 
+SOFTEN = {"yeso_diff": 0.55}   # texturas con manchas muy marcadas para la escala 1:32: se suavizan hacia su color medio
+
+
 def save_texture(src, name, size=TEX_SIZE):
     """Copia (reducida a PNG) una textura a la carpeta de salida. Devuelve el nombre sin extensión."""
-    from PIL import Image  # noqa: WPS433 (PIL va en el entorno de bpy)
+    from PIL import Image, ImageStat  # noqa: WPS433 (PIL va en el entorno de bpy)
     dst = os.path.join(OUT, name + ".png")
     if not os.path.exists(dst):
         im = Image.open(src)
         im = im.convert("RGB").resize((size, size), Image.LANCZOS)
+        k = SOFTEN.get(name)
+        if k:
+            mean = tuple(int(c) for c in ImageStat.Stat(im).mean)
+            im = Image.blend(im, Image.new("RGB", im.size, mean), k)
         im.save(dst, optimize=True)
     return name
 
@@ -243,7 +250,7 @@ def build_cone():
 
 def build_start_lights():
     """Pórtico de salida: dos postes, viga con pancarta y caja de 5 × 2 luces rojas (luz_roja = submalla que se enciende)."""
-    metal = mat_tex("metal_galv", os.path.join(ARGS.tex, "metal_plate"), rough=0.45, metal=0.8, tint=(0.82, 0.84, 0.88), tex_name="metal")
+    metal = mat_color("metal_galv", (0.62, 0.64, 0.67), 0.42, 0.75)
     black = mat_color("semaforo_caja", (0.025, 0.025, 0.03), 0.5)
     red = mat_color("luz_roja", (0.35, 0.02, 0.02), 0.2, emission=(1.0, 0.05, 0.03), strength=0.0)
     banner = mat_image("pancarta", os.path.join(ARGS.ads, "pancarta.png"), "pancarta")
@@ -273,9 +280,10 @@ def build_start_lights():
         x = (i - 2) * 0.8
         for row in range(2):
             z = h - 0.1 - 0.32 - row * 0.5
-            parts.append(cylinder("luz", 0.17, 0.17, 0.06, (x, -0.21, z), red, seg=20, rot=(math.pi / 2, 0, 0)))
-            # Visera de cada luz.
-            parts.append(box("visera", (0.42, 0.22, 0.03), (x, -0.31, z + 0.2), black))
+            # Luces y viseras en las dos caras (se ven desde cualquier lado de la mesa).
+            for sy in (-1, 1):
+                parts.append(cylinder("luz", 0.17, 0.17, 0.06, (x, sy * 0.21, z), red, seg=20, rot=(math.pi / 2, 0, 0)))
+                parts.append(box("visera", (0.42, 0.22, 0.03), (x, sy * 0.31, z + 0.2), black))
     return [join(parts, "semaforo")]
 
 
@@ -295,10 +303,16 @@ def build_house():
     rise = D / 2 * math.tan(pitch)
     for sx in (-1, 1):
         bm = bmesh.new()
-        x = sx * W / 2
-        vs = [bm.verts.new(v) for v in [(x, -D / 2, H), (x, D / 2, H), (x, 0, H + rise)]]
-        f = bm.faces.new(vs if sx > 0 else vs[::-1])
-        bmesh.ops.solidify(bm, geom=[f], thickness=0.2)
+        xo, xi = sx * W / 2, sx * (W / 2 - 0.2)
+        o = [bm.verts.new(v) for v in [(xo, -D / 2, H), (xo, D / 2, H), (xo, 0, H + rise)]]
+        i = [bm.verts.new(v) for v in [(xi, -D / 2, H), (xi, D / 2, H), (xi, 0, H + rise)]]
+        bm.faces.new(o if sx > 0 else o[::-1])
+        bm.faces.new(i[::-1] if sx > 0 else i)
+        for a in range(3):
+            b = (a + 1) % 3
+            q = [o[a], i[a], i[b], o[b]]
+            bm.faces.new(q if sx > 0 else q[::-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         g = new_obj("hastial", bm, plaster)
         box_uv(g, 2.0)
         parts.append(g)
@@ -411,7 +425,7 @@ def build_sails():
 
 def build_floodlights():
     """Torre de focos: mástil de chapa galvanizada sobre zapata, marco con 6 focos (submalla luz_blanca) y escalera."""
-    metal = mat_tex("metal_galv", os.path.join(ARGS.tex, "metal_plate"), rough=0.45, metal=0.8, tint=(0.82, 0.84, 0.88), tex_name="metal")
+    metal = mat_color("metal_galv", (0.62, 0.64, 0.67), 0.42, 0.75)
     concrete = mat_tex("zocalo_gris", os.path.join(ARGS.tex, "white_rough_plaster"), rough=0.9, tint=(0.62, 0.62, 0.6), tex_name="yeso")
     housing = mat_color("foco_carcasa", (0.06, 0.065, 0.07), 0.45, 0.4)
     lens = mat_color("luz_blanca", (0.85, 0.85, 0.8), 0.1, emission=(1.0, 0.95, 0.82), strength=3.0)
@@ -449,7 +463,7 @@ def build_floodlights():
 
 def build_billboard():
     """Cartel publicitario sobre dos patas. La cara delantera usa el material "anuncio" (el juego cambia de anuncio)."""
-    metal = mat_tex("metal_galv", os.path.join(ARGS.tex, "metal_plate"), rough=0.45, metal=0.8, tint=(0.82, 0.84, 0.88), tex_name="metal")
+    metal = mat_color("metal_galv", (0.62, 0.64, 0.67), 0.42, 0.75)
     back = mat_color("cartel_trasera", (0.2, 0.22, 0.25), 0.6, 0.3)
     ad = mat_image("anuncio", os.path.join(ARGS.ads, "cartel_0.png"), "cartel_0")
     for i in range(1, 5):
@@ -625,9 +639,7 @@ def render_views(objs, name, folder, car_ref=True, dist=1.0, extra=()):
     ground = box("suelo", (60, 60, 0.02), (0, 0, -0.01), grass)
     helpers = [ground]
     if car_ref:
-        car = mat_color("render_coche", (0.9, 0.1, 0.08), 0.3)
-        c = box("coche_ref", (1.9, 4.3, 1.25), (0, 0, 0.62), car, bevel=0.25)
-        helpers.append(c)
+        helpers.append(load_game_car())
     mn = Vector((1e9, 1e9, 1e9))
     mx = -mn
     for o in objs:
@@ -636,9 +648,14 @@ def render_views(objs, name, folder, car_ref=True, dist=1.0, extra=()):
             mn = Vector(map(min, mn, w))
             mx = Vector(map(max, mx, w))
     if car_ref:
-        helpers[-1].location = (mx.x + 2.6, mn.y + 2.2, 0.62)
+        helpers[-1].location = (mx.x + 1.8, mn.y + 1.0, 0)
+        for v in helpers[-1].bound_box:
+            w = helpers[-1].matrix_world @ Vector(v)
+            mn = Vector(map(min, mn, w))
+            mx = Vector(map(max, mx, w))
     center = (mn + mx) / 2
-    size = max((mx - mn).length, 3.0)
+    radius = max((mx - mn).length / 2, 1.5)
+    size = radius
     world = bpy.data.worlds.new("cielo")
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.65, 0.8, 1)
@@ -664,8 +681,8 @@ def render_views(objs, name, folder, car_ref=True, dist=1.0, extra=()):
     paths = []
     for i, (az, el) in enumerate(((-35, 18), (145, 28))):
         a, e = math.radians(az), math.radians(el)
-        d = size * 1.25 * dist
-        cam.location = center + Vector((math.sin(a) * math.cos(e) * d, -math.cos(a) * math.cos(e) * d, math.sin(e) * d + size * 0.05))
+        d = radius / math.tan(math.radians(15.5)) * 1.02 * dist
+        cam.location = center + Vector((math.sin(a) * math.cos(e) * d, -math.cos(a) * math.cos(e) * d, math.sin(e) * d))
         cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
         p = os.path.join(folder, f"{name}_{i}.png")
         scene.render.filepath = p
@@ -676,6 +693,49 @@ def render_views(objs, name, folder, car_ref=True, dist=1.0, extra=()):
     bpy.data.objects.remove(sun)
     bpy.data.objects.remove(cam)
     return paths
+
+
+def load_game_car():
+    """Bestia V8 del juego (JSON de Resources/RailRush/Cars) como referencia de tamaño, a escala real (×32)."""
+    folder = os.path.join(ROOT, "Assets", "RailRush", "Resources", "RailRush", "Cars")
+    parts = []
+    tex = bpy.data.images.load(os.path.join(folder, "muscle_atlas.png"))
+    m, bsdf = principled("render_bestia")
+    img = m.node_tree.nodes.new("ShaderNodeTexImage")
+    img.image = tex
+    m.node_tree.links.new(img.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.35
+    with open(os.path.join(folder, "muscle_body.json")) as f:
+        offsets = {w["mesh"]: (w["x"], w["y"], w["z"]) for w in json.load(f).get("wheels", [])}
+    for fname in ["muscle_body"] + [f"muscle_wheel_{i}" for i in range(4)]:
+        with open(os.path.join(folder, fname + ".json")) as f:
+            d = json.load(f)
+        v = d["vertices"]
+        uv = d.get("uvs") or []
+        me = bpy.data.meshes.new(fname)
+        ox, oy, oz = offsets.get(fname, (0, 0, 0))
+        verts = [((v[i] + ox) * 32, (v[i + 2] + oz) * 32, (v[i + 1] + oy) * 32) for i in range(0, len(v), 3)]
+        faces = []
+        for sm in d["submeshes"]:
+            t = sm["triangles"]
+            faces += [(t[i], t[i + 1], t[i + 2]) for i in range(0, len(t), 3)]
+        me.from_pydata(verts, [], faces)
+        if uv:
+            layer = me.uv_layers.new(name="UV")
+            for poly in me.polygons:
+                for li in poly.loop_indices:
+                    vi = me.loops[li].vertex_index
+                    layer.data[li].uv = (uv[vi * 2], uv[vi * 2 + 1])
+        me.materials.append(m)
+        for poly in me.polygons:
+            poly.use_smooth = True
+        ob = bpy.data.objects.new(fname, me)
+        bpy.context.scene.collection.objects.link(ob)
+        parts.append(ob)
+    car = join(parts, "bestia_ref")
+    # Ruedas: el JSON del coche lleva sus posiciones; si no, se quedan en el origen (solo es una referencia).
+    car.rotation_euler = (0, 0, math.radians(20))
+    return car
 
 
 BUILDERS = [
