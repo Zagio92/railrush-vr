@@ -115,7 +115,7 @@ namespace RailRush.Core
             if (mode == GameMode.RealidadMixta)
                 Debug.LogWarning("[RailRush] La realidad mixta todavía no está implementada en este prototipo; se usa el modo inmersivo.");
             var bounds = Path.LocalBounds;
-            var room = VirtualRoom.Build(new Vector2(bounds.size.x, bounds.size.z));
+            var room = VirtualRoom.Build(new Vector2(bounds.size.x, bounds.size.z), margin: layout.rally ? 0.45f : 0.3f);
             Area = room;
             worldObjects.Add(room.gameObject);
 
@@ -130,7 +130,7 @@ namespace RailRush.Core
             meshGo.transform.SetParent(trackRoot, false);
             meshGo.AddComponent<MeshFilter>().sharedMesh = TrackMeshBuilder.Build(Path);
             var mr = meshGo.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = TrackMeshBuilder.Materials();
+            mr.sharedMaterials = TrackMeshBuilder.Materials(layout);
             // Colisión de la pista: los coches que se salen o se caen de un rizo rebotan en ella, nunca la atraviesan.
             var colGo = new GameObject("Colision pista");
             colGo.transform.SetParent(trackRoot, false);

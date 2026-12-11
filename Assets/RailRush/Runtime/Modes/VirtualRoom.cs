@@ -20,17 +20,17 @@ namespace RailRush.Modes
         Transform tableRoot;
 
         /// <summary>Crea la sala. trackSize = tamaño del circuito en planta (X, Z) en metros.</summary>
-        public static VirtualRoom Build(Vector2 trackSize, float tableHeight = 0.78f)
+        /// <param name="margin">Hueco alrededor del circuito (tribuna, boxes, árboles; más en el diorama del rally).</param>
+        public static VirtualRoom Build(Vector2 trackSize, float tableHeight = 0.78f, float margin = 0.3f)
         {
             var go = new GameObject("Sala virtual");
             var room = go.AddComponent<VirtualRoom>();
-            room.BuildInternal(trackSize, tableHeight);
+            room.BuildInternal(trackSize, tableHeight, margin);
             return room;
         }
 
-        void BuildInternal(Vector2 trackSize, float tableHeight)
+        void BuildInternal(Vector2 trackSize, float tableHeight, float margin)
         {
-            const float margin = 0.3f; // hueco para tribuna, boxes y árboles
             Vector2 table = trackSize + Vector2.one * margin * 2f;
             SurfaceSize = table;
             float roomW = Mathf.Max(7f, table.x + 4.5f);

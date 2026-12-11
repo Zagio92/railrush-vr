@@ -418,8 +418,13 @@ namespace RailRush.Track
         }
 
         /// <summary>Materiales en el mismo orden que los submeshes.</summary>
-        public static Material[] Materials()
+        public static Material[] Materials(TrackLayout layout = null)
         {
+            // En el diorama del rally los costados de la pista que quedan a la vista son muros de piedra.
+            var side = layout != null && layout.rally
+                ? MaterialLibrary.Lit(layout.surface == TrackSurface.Tierra ? new Color(0.50f, 0.41f, 0.33f)
+                    : layout.surface == TrackSurface.Nieve ? new Color(0.44f, 0.45f, 0.49f) : new Color(0.45f, 0.43f, 0.40f), 0.1f)
+                : MaterialLibrary.Lit(new Color(0.08f, 0.08f, 0.09f), 0.2f);
             return new[]
             {
                 TrackTextures.AsphaltMaterial(),                            // asfalto rugoso
@@ -427,7 +432,7 @@ namespace RailRush.Track
                 MaterialLibrary.Lit(new Color(0.92f, 0.92f, 0.9f), 0.3f),   // líneas
                 MaterialLibrary.Lit(new Color(0.85f, 0.1f, 0.1f), 0.35f),   // piano rojo
                 MaterialLibrary.Lit(new Color(0.95f, 0.95f, 0.95f), 0.35f), // piano blanco
-                MaterialLibrary.Lit(new Color(0.08f, 0.08f, 0.09f), 0.2f),  // laterales
+                side,                                                       // laterales
                 MaterialLibrary.Lit(new Color(0.05f, 0.05f, 0.05f), 0.3f),  // cuadros negros
                 MaterialLibrary.Lit(new Color(0.74f, 0.75f, 0.78f), 0.8f, 0.9f), // pletinas metálicas
             };

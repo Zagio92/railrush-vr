@@ -13,7 +13,7 @@ namespace RailRush.Track
     /// y se agrupa en pocas mallas (una por material) para que vaya fluido en Quest.
     /// </summary>
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
-    public static class TrackScenery
+    public static partial class TrackScenery
     {
         // Media anchura de la pista con pianos (0,10 m en 2 carriles; se recalcula en Build según el circuito).
         static float EdgeHalf = 0.10f;
@@ -27,6 +27,15 @@ namespace RailRush.Track
             var go = new GameObject("Ambientación");
             go.transform.SetParent(root, false);
             var ctx = new Context(path, area, seed);
+
+            // Rally: diorama de montaña en vez de circuito (sin tribuna, boxes ni pancartas).
+            if (path.Layout.rally)
+            {
+                BuildRallyDiorama(ctx, go.transform);
+                ctx.Mesh.CreateObjects(go.transform);
+                ctx.CreateColliders(go.transform);
+                return go;
+            }
 
             BuildGravelAndBarriers(ctx);
             BuildMainStraight(ctx);
@@ -114,6 +123,7 @@ namespace RailRush.Track
 
             readonly List<Vector2> pts = new List<Vector2>();
             readonly List<float> ptS = new List<float>();
+            readonly List<float> ptY = new List<float>();
             readonly Dictionary<long, List<int>> grid = new Dictionary<long, List<int>>();
             const float Cell = 0.25f;
 
@@ -128,6 +138,7 @@ namespace RailRush.Track
                     int idx = pts.Count;
                     pts.Add(new Vector2(p.x, p.z));
                     ptS.Add(s);
+                    ptY.Add(p.y);
                     long key = Key(Mathf.FloorToInt(p.x / Cell), Mathf.FloorToInt(p.z / Cell));
                     if (!grid.TryGetValue(key, out var list)) grid[key] = list = new List<int>();
                     list.Add(idx);
@@ -163,6 +174,24 @@ namespace RailRush.Track
                     }
                 }
                 return best;
+            }
+
+            /// <summary>Puntos de la línea central a menos de <paramref name="radius"/>: distancia en planta y altura.</summary>
+            public void Nearby(Vector2 p, float radius, List<(float d, float y)> result)
+            {
+                result.Clear();
+                int r = Mathf.CeilToInt(radius / Cell);
+                int cx = Mathf.FloorToInt(p.x / Cell), cz = Mathf.FloorToInt(p.y / Cell);
+                for (int dx = -r; dx <= r; dx++)
+                for (int dz = -r; dz <= r; dz++)
+                {
+                    if (!grid.TryGetValue(Key(cx + dx, cz + dz), out var list)) continue;
+                    foreach (int i in list)
+                    {
+                        float d = Vector2.Distance(p, pts[i]);
+                        if (d < radius) result.Add((d, ptY[i]));
+                    }
+                }
             }
 
             public bool InArea(Vector2 p, float margin) =>

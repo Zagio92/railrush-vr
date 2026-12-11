@@ -78,6 +78,39 @@ namespace RailRush.Tests
         }
 
         [Test]
+        public void Diorama_ElTerrenoNoTapaLaPista()
+        {
+            foreach (var surface in new[] { TrackSurface.Asfalto, TrackSurface.Tierra, TrackSurface.Nieve })
+            {
+                var path = new TrackPath(TrackLibrary.RallyDeLaSierra(surface));
+                var b = path.LocalBounds;
+                var area = new Rect(b.min.x - 0.45f, b.min.z - 0.45f, b.size.x + 0.9f, b.size.z + 0.9f);
+                var root = new GameObject("prueba").transform;
+                try
+                {
+                    var go = TrackScenery.Build(root, path, area);
+                    var terrain = go.transform.Find("Terreno");
+                    Assert.IsNotNull(terrain, "El rally tiene terreno de diorama");
+                    Assert.IsNotNull(terrain.GetComponent<MeshCollider>(), "Los coches que se salen caen sobre el monte");
+                    var verts = terrain.GetComponent<MeshFilter>().sharedMesh.vertices;
+                    // Bajo el tablero de la pista (también en el puente y por debajo de él) el terreno queda por debajo.
+                    for (float s = 0f; s < path.Length; s += 0.05f)
+                    {
+                        var smp = path.Evaluate(s);
+                        float hw = path.HalfWidth(smp);
+                        foreach (var v in verts)
+                        {
+                            float dx = v.x - smp.position.x, dz = v.z - smp.position.z;
+                            if (dx * dx + dz * dz > hw * hw) continue;
+                            Assert.LessOrEqual(v.y, smp.position.y - 0.002f, $"{surface}: terreno por encima de la pista en s={s:0.00}");
+                        }
+                    }
+                }
+                finally { Object.DestroyImmediate(root.gameObject); }
+            }
+        }
+
+        [Test]
         public void Desbloqueo_RallyDeAsfaltoConTresRetos()
         {
             string folder = Path.Combine(Path.GetTempPath(), "railrush_rally_" + System.Guid.NewGuid().ToString("N"));
