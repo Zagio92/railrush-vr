@@ -14,6 +14,11 @@ JSON de malla del juego (CarModelLibrary), reduciendo polígonos para Quest.
 Uso:
   python3 import_glb_scene.py coche.glb nombre --forward +x --drop Emblem --width 0.060 \
       --rule "Translucent Glass Gold=lightFront" --rear-light-mat Crimson
+
+Saeta 57 (roadster), tal como está en el repositorio:
+  python3 -I import_glb_scene.py sputnikjfkennedy-car-4473.glb roadster --forward +x --drop Emblem \
+      --rear-light-mat Crimson --drop-front-mat "Translucent Glass Gr" --body-tris 10000 \
+      --min-part-tris 150 --procedural-tires --double-sided
 """
 import argparse
 import json
@@ -71,6 +76,7 @@ def main():
     ap.add_argument("--front-light-mat", default=None, help="material que, en el morro del coche, son los faros (p. ej. sus cristales)")
     ap.add_argument("--drop-front-mat", default=None, help="material que se quita en el morro (p. ej. las tapas de cristal de los faros)")
     ap.add_argument("--min-part-tris", type=int, default=500, help="ninguna pieza baja de estos triángulos (si los tenía)")
+    ap.add_argument("--double-sided", action="store_true", help="las superficies abiertas se ven por las dos caras (materiales doubleSided del original)")
     ap.add_argument("--procedural-tires", action="store_true", help="sustituye los neumáticos por unos de revolución perfectamente redondos")
     ap.add_argument("--body-tris", type=int, default=9000)
     ap.add_argument("--wheel-tris", type=int, default=500)
@@ -217,6 +223,11 @@ def main():
         # Con el orden de glTF en ejes reflejados, las normales de trimesh salen hacia dentro.
         return m.vertices, -m.vertex_normals, m.faces
 
+    def is_open(p):
+        m = trimesh.Trimesh(p["v"], p["f"], process=False)
+        m.merge_vertices(merge_tex=True, merge_norm=True)
+        return not m.is_watertight
+
     def group(plist, target):
         """Reduce cada pieza por separado y las une por hueco de material: (vértices, normales, submallas)."""
         alloc = budget(plist, target)
@@ -225,7 +236,16 @@ def main():
                 alloc[j] = len(p["f"])  # faros, pilotos y piezas marcadas: sin reducir
         slots = {}
         for p, n_t in zip(plist, alloc):
-            slots.setdefault(p["slot"], []).append(part_mesh(p, n_t))
+            v, n, f = part_mesh(p, n_t)
+            if args.double_sided and p["slot"] != "glass" and not p.get("closed", False) and is_open(p):
+                # Superficie abierta (chapa de una sola cara, como el interior de una puerta o la copa de
+                # un faro): el modelo original se dibuja por las dos caras. Unity oculta las caras traseras,
+                # así que se añade la cara de atrás con la normal invertida. El cristal se queda de una cara:
+                # por dentro se vería como una cúpula opaca.
+                f = np.vstack([f, np.asarray(f)[:, [0, 2, 1]] + len(v)])
+                v = np.vstack([v, v])
+                n = np.vstack([n, -np.asarray(n)])
+            slots.setdefault(p["slot"], []).append((v, n, f))
         verts, norms, subs = [], [], []
         base = 0
         for slot, ms in slots.items():
@@ -308,7 +328,7 @@ def main():
         flip = (fn * norms[faces].sum(1)).sum(1) > 0
         faces[flip] = faces[flip][:, [0, 2, 1]]
         print(f"   neumático de revolución: R {R * s * 1000:.1f} mm, llanta {Ri * s * 1000:.1f} mm, ancho {W * s * 1000:.1f} mm")
-        return rest + [{"v": verts, "f": faces, "n": norms, "mat": "tire", "slot": "tire", "keep": True}]
+        return rest + [{"v": verts, "f": faces, "n": norms, "mat": "tire", "slot": "tire", "keep": True, "closed": True}]
 
     wheels_json = []
     front_axle = None
