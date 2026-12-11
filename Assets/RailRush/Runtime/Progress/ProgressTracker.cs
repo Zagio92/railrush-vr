@@ -23,8 +23,6 @@ namespace RailRush.Progress
             t.timeTrial = timeTrial;
             t.difficulty = difficulty;
             race.LapCompleted += t.OnLap;
-            race.MedalWon += t.OnMedal;
-            race.NewRecord += t.OnRecord;
             race.RaceFinished += t.OnFinished;
             return t;
         }
@@ -33,8 +31,6 @@ namespace RailRush.Progress
         {
             if (race == null) return;
             race.LapCompleted -= OnLap;
-            race.MedalWon -= OnMedal;
-            race.NewRecord -= OnRecord;
             race.RaceFinished -= OnFinished;
         }
 
@@ -48,20 +44,6 @@ namespace RailRush.Progress
             if (timeTrial && cleanStreak >= 5) Complete(Challenge.CincoLimpias);
         }
 
-        void OnMedal(Medal m)
-        {
-            int coins = Progression.MedalReward(m);
-            Progression.AddCoins(coins);
-            // El aviso de la medalla ya lo da la carrera; se añade el premio.
-            Say($"¡Medalla de {Medals.Name(m)}!  +{coins} monedas", 2.5f);
-        }
-
-        void OnRecord(float lap)
-        {
-            Progression.AddCoins(Progression.RecordReward);
-            Say($"¡Récord del circuito! {RaceController.FormatTime(lap)}  +{Progression.RecordReward} monedas", 2f);
-        }
-
         void OnFinished()
         {
             var p = race.Player;
@@ -71,6 +53,7 @@ namespace RailRush.Progress
                 if (!r.IsPlayer && r.Finished) position++;
             if (timeTrial || n < 2) return;
 
+            // Las monedas solo se ganan ganando la carrera (y con los retos).
             int coins = Progression.RaceReward(position, n, difficulty, race.totalLaps, p.Deslots);
             Progression.AddCoins(coins);
             if (position == 1)
@@ -80,7 +63,7 @@ namespace RailRush.Progress
                 if (difficulty >= AIDifficulty.Dificil) coins += Complete(Challenge.GanarEnDificil, false);
                 if (p.Deslots == 0 && race.totalLaps >= 5) coins += Complete(Challenge.GanarSinSalirse, false);
             }
-            Say($"¡Bandera a cuadros!  {position}º  ·  +{coins} monedas", 4f);
+            Say(coins > 0 ? $"¡Bandera a cuadros!  {position}º  ·  +{coins} monedas" : $"¡Bandera a cuadros!  {position}º  ·  Gana para llevarte monedas", 4f);
         }
 
         string pending;

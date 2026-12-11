@@ -30,14 +30,12 @@ namespace RailRush.Tests
         }
 
         [Test]
-        public void Premios_SegunPuestoYDificultad()
+        public void Premios_SoloAlGanar()
         {
             int first = Progression.RaceReward(1, 4, AIDifficulty.Normal, 5, 2);
-            int second = Progression.RaceReward(2, 4, AIDifficulty.Normal, 5, 2);
-            int last = Progression.RaceReward(4, 4, AIDifficulty.Normal, 5, 2);
-            Assert.Greater(first, second);
-            Assert.Greater(second, last);
-            Assert.Greater(last, 0, "Terminar siempre da algo");
+            Assert.Greater(first, 0, "Ganar da monedas");
+            Assert.AreEqual(0, Progression.RaceReward(2, 4, AIDifficulty.Normal, 5, 0), "Segundo no da monedas");
+            Assert.AreEqual(0, Progression.RaceReward(4, 4, AIDifficulty.Experto, 10, 0), "Último no da monedas");
             Assert.Greater(Progression.RaceReward(1, 4, AIDifficulty.Experto, 5, 2), first, "Más dificultad, más premio");
             Assert.Greater(Progression.RaceReward(1, 4, AIDifficulty.Normal, 10, 2), first, "Más vueltas, más premio");
             Assert.AreEqual(first + 25, Progression.RaceReward(1, 4, AIDifficulty.Normal, 5, 0), "Bonificación por carrera limpia");

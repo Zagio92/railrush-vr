@@ -142,12 +142,14 @@ namespace RailRush.Progress
 
         // ------------------------------------------------------------------ premios
 
-        /// <summary>Monedas por terminar una carrera contra la IA.</summary>
+        /// <summary>
+        /// Monedas por una carrera contra la IA: solo si la ganas (decidido por Sergio: las monedas se ganan ganando
+        /// carreras o cumpliendo retos; ni puestos, ni medallas, ni récords dan monedas).
+        /// </summary>
         public static int RaceReward(int position, int racers, AIDifficulty difficulty, int laps, int deslots)
         {
-            int[] byPos = { 100, 60, 40, 25 };
-            int baseCoins = byPos[Mathf.Clamp(position - 1, 0, byPos.Length - 1)];
-            if (racers <= 2 && position == 2) baseCoins = 35; // con un solo rival, segundo es último
+            if (position != 1 || racers < 2) return 0;
+            const int baseCoins = 100;
             float diff = difficulty switch
             {
                 AIDifficulty.Facil => 0.6f,
@@ -160,17 +162,6 @@ namespace RailRush.Progress
             if (deslots == 0 && laps >= 3) coins += 25; // carrera limpia
             return coins;
         }
-
-        public static int MedalReward(Race.Medal m) => m switch
-        {
-            Race.Medal.Oro => 200,
-            Race.Medal.Plata => 100,
-            Race.Medal.Bronce => 50,
-            _ => 0,
-        };
-
-        /// <summary>Por batir tu récord de vuelta en un circuito.</summary>
-        public const int RecordReward = 20;
 
         public static int ChallengeReward(Challenge c) => c switch
         {

@@ -378,7 +378,7 @@ namespace RailRush.UI
             if (Progression.Buy(car, u))
                 garageStatus.text = $"{Progression.Name(u)} mejorado a nivel {level + 1}.";
             else
-                garageStatus.text = $"Te faltan {price - Progression.Data.coins} monedas. ¡A correr!";
+                garageStatus.text = $"Te faltan {price - Progression.Data.coins} monedas. Gana carreras o cumple retos.";
             RefreshGarage();
         }
 
