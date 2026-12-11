@@ -35,7 +35,10 @@ Si Unity pregunta si quieres activar el nuevo sistema de entrada (*Input System*
 3. Si en **Edit > Project Settings** no aparece **XR Plug-in Management** (pasa con Unity 6.7: el SDK de Meta no lo instala solo),
    abre el Package Manager, elige **Unity Registry** en la columna izquierda e instala **XR Plugin Management** y **OpenXR Plugin**.
    Si Unity pide reiniciar, acepta.
-4. **Edit > Project Settings > XR Plug-in Management**:
+4. Lo que sigue (pasos 4 y 5) lo hace solo el menú **RailRush > 3. Preparar para Meta Quest (Link y APK)**; si lo usas,
+   salta al paso 6. Si el menú dice que XR Plug-in Management aún no está creado, abre una vez
+   **Edit > Project Settings > XR Plug-in Management** y repítelo. A mano sería:
+   **Edit > Project Settings > XR Plug-in Management**:
    - Pestaña **Android** (icono del robot): marca **OpenXR** y, debajo, el grupo de funciones **Meta XR**.
    - Pestaña **Windows** (monitor): lo mismo, para probar con Quest Link desde el editor.
 5. **Edit > Project Settings > XR Plug-in Management > OpenXR**, en las dos pestañas, en *Enabled Interaction Profiles*
@@ -52,6 +55,9 @@ Menú **RailRush > 1. Configurar proyecto y crear escena**. Hace esto:
   y lo asigna en *Graphics* y en todos los niveles de *Quality*.
 - Crea dos materiales base en `Assets/RailRush/Resources/RailRush/` para que los shaders entren en la build.
 - Pone el nombre del producto *RailRush VR* y un identificador provisional `com.railrush.vr`.
+- Deja el proyecto listo para las Quest (lo mismo que *RailRush > 3. Preparar para Meta Quest*): Android con IL2CPP,
+  ARM64, API mínima 32, Vulkan, color lineal y ASTC; Windows con Direct3D 11 para Quest Link; OpenXR activado
+  en las dos plataformas con el soporte de Meta Quest, los perfiles de mando Touch y Touch Plus, y render en una pasada.
 - Crea la escena `Assets/RailRush/Scenes/Prototipo.unity`, la abre y la pone la primera de la build.
 
 Al terminar verás un mensaje de resumen. Puedes repetirlo cuando quieras; no rompe nada.
@@ -113,19 +119,19 @@ Es solo para comprobar que todo funciona: el gatillo analógico de verdad se not
 | Joystick derecho izquierda / derecha | Cambiar de lado de la mesa |
 | Joystick arriba / abajo | Subir o bajar la mesa (para jugar sentado o de pie) |
 | Clic del joystick | Recentrar la vista |
-| Botón Menú | Reiniciar la carrera |
+| Botón Menú | Volver al menú principal |
 
 ## 7. Qué probar y qué contarme
 
 Lo más útil para ajustar el juego:
 
-1. **El límite de las curvas.** ¿Se entiende cuándo vas a salirte? ¿La barra de *Agarre* del marcador
+1. **El límite de las curvas.** ¿Se entiende cuándo vas a salirte? ¿La barra de *Agarre* de la caja de conexiones
    y la vibración avisan con tiempo? ¿El margen de derrape (15 %) es demasiado corto o largo?
 2. **El gatillo.** ¿Es demasiado sensible? En el objeto *RailRush* de la escena, en el Inspector,
    prueba *Throttle Curve* = *Suave* o *Agresiva*.
 3. **Velocidad y escala.** Una vuelta al Circuito del Sur ronda los 8 o 9 segundos con buena conducción. ¿Se siente como un Scalextric?
    ¿Los coches se ven bien de tamaño?
-4. **Comodidad.** ¿Marea algo? ¿El marcador molesta donde está?
+4. **Comodidad.** ¿Marea algo? ¿Se lee bien la pantalla de la caja de conexiones? ¿El mando y su cable se ven bien en la mano?
 5. **Rendimiento.** Si notas tirones, dímelo (o mira el FPS con el OVR Metrics Tool).
 
 Todos los valores del coche (velocidad, agarre, imán, freno...) se pueden cambiar en el Inspector, en el

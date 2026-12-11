@@ -30,12 +30,14 @@ namespace RailRush.EditorTools
             bool urpOk = EnsureUrp(out string urpReport);
             EnsureMaterials();
             EnsurePlayerSettings();
+            string questReport = QuestSetup.Apply();
             CreateScene();
 
             EditorUtility.DisplayDialog("RailRush",
                 "Proyecto configurado.\n\n" + urpReport +
                 "\nMateriales base creados en " + ResourcesFolder +
                 "\nEscena creada y abierta: " + ScenePath +
+                "\n\nMeta Quest:\n" + questReport +
                 "\n\nSiguiente paso: Meta > Tools > Project Setup Tool > Fix All (pestañas Android y Windows)." +
                 (urpOk ? "" : "\n\nAVISO: revisa el mensaje de URP de arriba."),
                 "Vale");
