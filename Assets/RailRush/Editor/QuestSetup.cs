@@ -62,6 +62,7 @@ namespace RailRush.EditorTools
             ApplyXRManagement(sb, BuildTargetGroup.Standalone);
             ApplyOpenXR(sb, BuildTargetGroup.Android, AndroidFeatures);
             ApplyOpenXR(sb, BuildTargetGroup.Standalone, WindowsFeatures);
+            CheckWindowsRuntime(sb);
             AssetDatabase.SaveAssets();
             return sb.ToString().TrimEnd();
         }
@@ -101,7 +102,7 @@ namespace RailRush.EditorTools
             bool ok = XRPackageMetadataStore.AssignLoader(general.AssignedSettings, OpenXRLoader, group);
             general.InitManagerOnStart = true;
             EditorUtility.SetDirty(general);
-            sb.AppendLine(ok || HasLoader(general) ? $"✓ XR Plug-in Management ({label}): OpenXR activado."
+            sb.AppendLine(ok || HasLoader(general) ? $"✓ XR Plug-in Management ({label}): OpenXR activado e «Initialize XR on Startup» marcado."
                                                    : $"✗ XR Plug-in Management ({label}): no se pudo activar OpenXR; márcalo a mano.");
 #else
             sb.AppendLine($"✗ XR Plug-in Management ({label}): falta el paquete. Instala XR Plugin Management desde el Package Manager.");
@@ -116,6 +117,39 @@ namespace RailRush.EditorTools
             return false;
         }
 #endif
+
+        /// <summary>
+        /// Con Quest Link, el runtime de OpenXR activo del PC tiene que ser el de Meta (si es SteamVR u otro,
+        /// el juego se queda en el monitor). Se lee del registro de Windows, donde lo apunta el cargador de Khronos.
+        /// </summary>
+        static void CheckWindowsRuntime(StringBuilder sb)
+        {
+            if (Application.platform != RuntimePlatform.WindowsEditor) return;
+            string runtime = null;
+            try
+            {
+                // Por reflexión: así compila aunque el perfil de .NET no traiga Microsoft.Win32.Registry.
+                var reg = System.Type.GetType("Microsoft.Win32.Registry, mscorlib")
+                          ?? System.Type.GetType("Microsoft.Win32.Registry, Microsoft.Win32.Registry");
+                var get = reg?.GetMethod("GetValue", new[] { typeof(string), typeof(string), typeof(object) });
+                runtime = get?.Invoke(null, new object[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\OpenXR\1", "ActiveRuntime", null }) as string;
+                if (get == null) { sb.AppendLine("? No he podido leer el runtime de OpenXR del PC."); return; }
+            }
+            catch (System.Exception e)
+            {
+                sb.AppendLine("? No he podido leer el runtime de OpenXR del PC (" + e.GetType().Name + ").");
+                return;
+            }
+            if (string.IsNullOrEmpty(runtime))
+                sb.AppendLine("✗ Este PC no tiene runtime de OpenXR activo. Instala la app Meta Quest Link y, en Ajustes > General, " +
+                              "pulsa «Establecer Meta Quest Link como activo» en OpenXR Runtime.");
+            else if (runtime.ToLowerInvariant().Contains("oculus") || runtime.ToLowerInvariant().Contains("meta"))
+                sb.AppendLine("✓ Runtime de OpenXR del PC: Meta Quest Link.");
+            else
+                sb.AppendLine("✗ El runtime de OpenXR del PC no es Meta Quest Link (" + System.IO.Path.GetFileName(runtime) + "). " +
+                              "Con él, Play se queda en el monitor. En la app Meta Quest Link: Ajustes > General > OpenXR Runtime > " +
+                              "«Establecer Meta Quest Link como activo».");
+        }
 
         static void ApplyOpenXR(StringBuilder sb, BuildTargetGroup group, string[] wanted)
         {

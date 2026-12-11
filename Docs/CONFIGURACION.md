@@ -101,6 +101,15 @@ Es solo para comprobar que todo funciona: el gatillo analógico de verdad se not
 1. Conecta las Quest con cable (o Air Link) y entra en **Quest Link** desde el visor.
 2. En Unity pulsa **Play**. La escena se ve en el visor y el gatillo funciona.
 
+**Si al dar a Play se sigue viendo en el monitor:**
+1. En la app **Meta Quest Link** del PC: *Ajustes > General > OpenXR Runtime* > **Establecer Meta Quest Link como activo**.
+   Si tienes SteamVR instalado, suele quedarse él como runtime y el juego no llega a las gafas.
+2. En la misma pestaña *General*, activa **Orígenes desconocidos** (*Unknown Sources*).
+3. *Project Settings > XR Plug-in Management*, pestaña **Windows**: **OpenXR** marcado e **Initialize XR on Startup** activado.
+4. Entra en Link en el visor **antes** de dar a Play. Si lo activas después, el juego lo reintenta unos segundos.
+5. Mira la consola: el juego escribe `[RailRush] Visor activo` o, si no arranca, qué falta. El menú
+   *RailRush > 3* también comprueba el runtime de OpenXR del PC.
+
 ### Opción real: instalar la app en el visor
 
 1. **File > Build Profiles**: elige **Meta Quest** (o **Android** si no aparece) y pulsa **Switch Platform**.

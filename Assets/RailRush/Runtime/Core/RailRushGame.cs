@@ -81,6 +81,7 @@ namespace RailRush.Core
         void Start()
         {
             Time.fixedDeltaTime = 1f / 72f;
+            XRStartup.Ensure(gameObject);
             if (showMenu && PlayerPrefs.HasKey(PrefTrack))
             {
                 var saved = (TrackChoice)PlayerPrefs.GetInt(PrefTrack);
