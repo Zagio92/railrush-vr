@@ -92,6 +92,12 @@ namespace RailRush.Tests
                     var terrain = go.transform.Find("Terreno");
                     Assert.IsNotNull(terrain, "El rally tiene terreno de diorama");
                     Assert.IsNotNull(terrain.GetComponent<MeshCollider>(), "Los coches que se salen caen sobre el monte");
+                    var pines = go.GetComponentInChildren<TreeField>();
+                    Assert.IsNotNull(pines, "Bosque de pinos instanciado");
+                    Assert.Greater(pines.Count, 50);
+                    var grass = go.GetComponentInChildren<GrassField>();
+                    if (surface == TrackSurface.Nieve) Assert.IsNull(grass, "En la nieve no hay hierba");
+                    else { Assert.IsNotNull(grass); Assert.Greater(grass.Count, 500); }
                     var verts = terrain.GetComponent<MeshFilter>().sharedMesh.vertices;
                     // Bajo el tablero de la pista (también en el puente y por debajo de él) el terreno queda por debajo.
                     for (float s = 0f; s < path.Length; s += 0.05f)

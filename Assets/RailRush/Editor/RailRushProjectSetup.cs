@@ -147,6 +147,21 @@ namespace RailRush.EditorTools
                 RailRush.Util.MaterialLibrary.MakeTransparent(ghost);
                 EditorUtility.SetDirty(ghost);
             }
+            // Recorte por alfa de doble cara e instanciado (hojas e impostores de los pinos).
+            CreateMaterialIfMissing(ResourcesFolder + "/RR_LitCutout.mat", "Universal Render Pipeline/Lit");
+            var cutout = AssetDatabase.LoadAssetAtPath<Material>(ResourcesFolder + "/RR_LitCutout.mat");
+            if (cutout != null && (!cutout.IsKeywordEnabled("_ALPHATEST_ON") || !cutout.enableInstancing))
+            {
+                RailRush.Util.MaterialLibrary.MakeCutout(cutout, 0.5f);
+                EditorUtility.SetDirty(cutout);
+            }
+            // Los troncos de los pinos se dibujan instanciados: la variante tiene que entrar en la build.
+            var lit = AssetDatabase.LoadAssetAtPath<Material>(ResourcesFolder + "/RR_Lit.mat");
+            if (lit != null && !lit.enableInstancing)
+            {
+                lit.enableInstancing = true;
+                EditorUtility.SetDirty(lit);
+            }
             AssetDatabase.SaveAssets();
         }
 

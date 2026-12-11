@@ -136,6 +136,44 @@ namespace RailRush.Util
             return m;
         }
 
+        public const string CutoutResource = "RailRush/RR_LitCutout";
+
+        /// <summary>Material con recorte por alfa, de doble cara e instanciable (hojas de los pinos, impostores).</summary>
+        public static Material LitCutout(Texture texture, float cutoff = 0.5f, float smoothness = 0.1f)
+        {
+            var baseMat = Resources.Load<Material>(CutoutResource);
+            Material m;
+            if (baseMat != null) m = new Material(baseMat);
+            else
+            {
+                m = new Material(LitBase);
+                MakeCutout(m, cutoff);
+            }
+            m.name = "RR_Recorte_" + (texture != null ? texture.name : "sin_textura");
+            SetColor(m, Color.white);
+            if (texture != null)
+            {
+                if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", texture);
+                if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", texture);
+            }
+            if (m.HasProperty("_Cutoff")) m.SetFloat("_Cutoff", cutoff);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+            m.enableInstancing = true;
+            return m;
+        }
+
+        /// <summary>Pasa un material URP Lit a recorte por alfa, de doble cara e instanciable.</summary>
+        public static void MakeCutout(Material m, float cutoff)
+        {
+            if (m.HasProperty("_AlphaClip")) m.SetFloat("_AlphaClip", 1f);
+            if (m.HasProperty("_Cutoff")) m.SetFloat("_Cutoff", cutoff);
+            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
+            m.EnableKeyword("_ALPHATEST_ON");
+            m.SetOverrideTag("RenderType", "TransparentCutout");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+            m.enableInstancing = true;
+        }
+
         /// <summary>Pasa un material URP Lit a transparente (mezcla alfa) con escritura de profundidad.</summary>
         public static void MakeTransparent(Material m)
         {

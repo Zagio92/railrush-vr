@@ -26,7 +26,7 @@ namespace RailRush.Track
             EdgeHalf = path.Layout.trackWidth * 0.5f + path.MaxLaneSplit * 0.5f + 0.022f;
             var go = new GameObject("Ambientación");
             go.transform.SetParent(root, false);
-            var ctx = new Context(path, area, seed);
+            var ctx = new Context(path, area, seed) { Root = go.transform };
 
             // Rally: diorama de montaña en vez de circuito (sin tribuna, boxes ni pancartas).
             if (path.Layout.rally)
@@ -41,8 +41,13 @@ namespace RailRush.Track
             BuildMainStraight(ctx);
             BuildAdBoards(ctx);
             Helipad = FindHelipad(ctx);
-            if (Helipad.HasValue) ctx.Occupy(Helipad.Value, HelipadRadius + 0.03f);
+            if (Helipad.HasValue)
+            {
+                ctx.Occupy(Helipad.Value, HelipadRadius + 0.03f);
+                ctx.NoGrass(Helipad.Value, HelipadRadius + 0.03f);
+            }
             BuildTrees(ctx);
+            BuildGrass(ctx, null);
 
             ctx.Mesh.CreateObjects(go.transform);
             ctx.CreateColliders(go.transform);
@@ -118,6 +123,21 @@ namespace RailRush.Track
             public readonly Rect Area;
             public readonly System.Random Rng;
             public readonly MultiMesh Mesh = new MultiMesh();
+            /// <summary>Objeto de la ambientación (para colgar el bosque instanciado).</summary>
+            public Transform Root;
+            TreeField pines;
+
+            /// <summary>
+            /// Pone un pino (modelo de Pixabay, instanciado) si está disponible; si no, devuelve false y se dibuja el
+            /// abeto de conos de siempre.
+            /// </summary>
+            public bool Pine(Vector3 pos, float height, float yaw, bool snowy)
+            {
+                if (Root == null || !TreeField.Available) return false;
+                if (pines == null) pines = TreeField.Create(Root, snowy);
+                pines.Add(pos, height, yaw);
+                return true;
+            }
             /// <summary>Huellas ocupadas por decorados (centro xz, radio), para no amontonarlos.</summary>
             public readonly List<Vector3> Occupied = new List<Vector3>();
 
@@ -205,6 +225,20 @@ namespace RailRush.Track
             }
 
             public void Occupy(Vector2 p, float radius) => Occupied.Add(new Vector3(p.x, p.y, radius));
+
+            /// <summary>Zonas sin hierba (grava, helipuerto) además de los decorados ocupados.</summary>
+            public readonly List<Vector3> Bare = new List<Vector3>();
+            public void NoGrass(Vector2 p, float radius) => Bare.Add(new Vector3(p.x, p.y, radius));
+
+            public bool GrassAllowed(Vector2 p)
+            {
+                foreach (var o in Bare)
+                    if ((new Vector2(o.x, o.y) - p).sqrMagnitude < o.z * o.z) return false;
+                // Bajo los decorados (tribuna, boxes, rocas) tampoco; los árboles sí dejan hierba alrededor.
+                foreach (var o in Occupied)
+                    if ((new Vector2(o.x, o.y) - p).sqrMagnitude < o.z * o.z * 0.5f) return false;
+                return true;
+            }
 
             // Colisiones sencillas de los decorados (cajas y cápsulas), para que un coche que se sale choque con
             // ellos. Pocas y simples: las Quest van sobradas con unos cientos de colisionadores estáticos.
@@ -323,6 +357,12 @@ namespace RailRush.Track
                     var basePos = new Vector3(smp.position.x, 0f, smp.position.z);
                     float w = smooth[i];
                     var pin = basePos + right * side * inner + Vector3.up * GroundY;
+                    // Sin hierba sobre la grava (ni sobre el guardarraíl).
+                    if (w > 0.005f && (i & 1) == 0)
+                    {
+                        var c = basePos + right * side * (inner + w * 0.5f);
+                        ctx.NoGrass(new Vector2(c.x, c.z), w * 0.5f + 0.02f);
+                    }
                     var pout = basePos + right * side * (inner + w) + Vector3.up * GroundY;
                     var pedge = basePos + right * side * (inner + w + 0.006f) + Vector3.up * (GroundY * 0.6f);
                     if (havePrev)
@@ -667,7 +707,9 @@ namespace RailRush.Track
                 if (!ctx.FreeOfDecor(p, 0.06f)) continue;
                 if (count >= 450) return;
                 float height = ctx.Range(0.09f, 0.19f) * (0.8f + 0.4f * density);
-                Conifer(foliage[ctx.Rng.Next(foliage.Length)], trunk, new Vector3(p.x, 0f, p.y), height, ctx.Range(0f, 360f));
+                float yaw = ctx.Range(0f, 360f);
+                if (!ctx.Pine(new Vector3(p.x, 0f, p.y), height, yaw, false))
+                    Conifer(foliage[ctx.Rng.Next(foliage.Length)], trunk, new Vector3(p.x, 0f, p.y), height, yaw);
                 // Cápsula algo más estrecha que la copa: el coche roza las ramas y choca con el árbol.
                 ctx.SolidCapsule(new Vector3(p.x, 0f, p.y), height * 0.27f * 0.7f, height);
                 ctx.Occupy(p, height * 0.22f);

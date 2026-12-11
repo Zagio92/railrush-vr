@@ -90,7 +90,11 @@ namespace RailRush.Track
         {
             var pal = PaletteFor(ctx.Path.Layout.surface);
             Helipad = FindHelipad(ctx);
-            if (Helipad.HasValue) ctx.Occupy(Helipad.Value, HelipadRadius + 0.03f);
+            if (Helipad.HasValue)
+            {
+                ctx.Occupy(Helipad.Value, HelipadRadius + 0.03f);
+                ctx.NoGrass(Helipad.Value, HelipadRadius + 0.03f);
+            }
 
             var terrain = BuildTerrain(ctx, parent, pal);
             BuildStartArch(ctx, terrain);
@@ -99,6 +103,11 @@ namespace RailRush.Track
             if (pal.snow) BuildSnowBanks(ctx, terrain);
             BuildRocks(ctx, terrain, pal);
             BuildRallyTrees(ctx, terrain, pal);
+            // Hierba (no en la nieve): verde en asfalto, seca en tierra; no en la roca ni en las laderas fuertes.
+            if (!pal.snow)
+                BuildGrass(ctx, p => terrain.Height(p),
+                    ctx.Path.Layout.surface == TrackSurface.Tierra ? GrassField.Palette.Dry : GrassField.Palette.Green,
+                    p => terrain.Slope(p) < 0.8f && terrain.Height(p) < 0.17f);
         }
 
         // ------------------------------------------------------------------ terreno
@@ -517,8 +526,11 @@ namespace RailRush.Track
                 {
                     float height = ctx.Range(0.10f, 0.22f) * (0.8f + 0.4f * density);
                     float yaw = ctx.Range(0f, 360f);
-                    Conifer(foliage[ctx.Rng.Next(foliage.Length)], trunk, ground, height, yaw);
-                    if (snow != null) SnowOnConifer(snow, ground, height, yaw);
+                    if (!ctx.Pine(ground, height, yaw, pal.snow))
+                    {
+                        Conifer(foliage[ctx.Rng.Next(foliage.Length)], trunk, ground, height, yaw);
+                        if (snow != null) SnowOnConifer(snow, ground, height, yaw);
+                    }
                     ctx.SolidCapsule(ground, height * 0.27f * 0.7f, height);
                     ctx.Occupy(p, height * 0.22f);
                 }
