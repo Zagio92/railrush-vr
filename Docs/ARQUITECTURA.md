@@ -68,8 +68,10 @@ Tools/
 - **Gravedad y rizos.** La pendiente frena al subir y empuja al bajar (`SlotCarPhysics.SlopeAccel`). Cada muestra
   de `TrackPath` lleva su eje "arriba" y su curvatura vertical; en un rizo (`PieceType.Loop`) el coche se cae si la
   carga normal N = v²/r + imán + g·arriba.y se hace negativa (`SlotCarPhysics.NormalLoad`; el imán tira con
-  `MagnetPullFactor` × agarre magnético × g) o si se para en una subida empinada. Al caerse vuelve a la pieza
-  anterior al rizo, para coger carrerilla. La IA entra a fondo. Pruebas en `LoopTests`.
+  `MagnetPullFactor` × agarre magnético × g) o si se para en una subida empinada. Al caerse, el comisario lo deja lo bastante
+  atrás para darlo a fondo (`SlotCar.RecoverBeforeLoop` simula la salida desde parado). La pista tiene una malla de
+  colisión (`TrackMeshBuilder.BuildCollider`, tablero cerrado también en rizos y puentes) para que un coche suelto
+  nunca la atraviese. La IA entra a fondo. Pruebas en `LoopTests`.
 - **Cada carril tiene su radio.** El carril exterior de una curva es más largo pero permite ir más rápido,
   como en la realidad. Por eso el cambio de carril tiene valor táctico.
 - **Todo en el espacio local de la pista.** Los coches se mueven relativos a la pista, así que da igual si la

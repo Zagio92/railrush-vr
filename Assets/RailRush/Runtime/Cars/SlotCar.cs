@@ -325,11 +325,13 @@ namespace RailRush.Cars
             offTimer = 0f;
             changingLane = false;
             LaneChangeArmed = false;
-            // Se vuelve al principio de la pieza; si es un rizo, a la pieza anterior para poder coger carrerilla.
+            // Se vuelve al principio de la pieza; si hay un rizo justo delante (o se ha caído en él), lo bastante
+            // atrás para coger la carrerilla que hace falta para darlo a fondo.
             int recoverPiece = smp.pieceIndex;
             for (int guard = 0; guard < 3 && Path.Pieces[recoverPiece].piece.type == PieceType.Loop; guard++)
                 recoverPiece = (recoverPiece - 1 + Path.Pieces.Count) % Path.Pieces.Count;
             recoverS = Path.Pieces[recoverPiece].start;
+            recoverS = RecoverBeforeLoop(Path, Spec, LaneOffset, recoverS);
 
             // Velocidad en el mundo: hacia delante y un empujón hacia el exterior de la curva.
             float side = fell ? 0f : Mathf.Sign(laneCurvature);
@@ -365,6 +367,58 @@ namespace RailRush.Cars
             LongitudinalAccel = 0f;
             LateralAccel = 0f;
             Deslotted?.Invoke(this);
+        }
+
+        /// <summary>
+        /// Si hay un rizo en los próximos metros desde s, devuelve un punto anterior desde el que, saliendo parado y
+        /// acelerando casi a fondo (y frenando solo lo justo en las curvas), el coche da la vuelta al rizo.
+        /// Si no hay rizo cerca, devuelve s.
+        /// </summary>
+        public static float RecoverBeforeLoop(TrackPath path, CarSpec spec, float laneOffset, float s, float lookAhead = 4f)
+        {
+            float best = s;
+            foreach (var span in path.Pieces)
+            {
+                if (span.piece.type != PieceType.Loop) continue;
+                float ahead = span.start - s;
+                if (ahead < 0f) ahead += path.Length;
+                if (ahead > lookAhead) continue;
+                float runUp = LoopRunUp(path, spec, laneOffset, span);
+                if (runUp > ahead)
+                {
+                    float candidate = path.Wrap(span.start - runUp);
+                    // Nos quedamos con el punto más atrasado (medido hacia atrás desde s).
+                    float backBest = path.Wrap(s - best), backCand = path.Wrap(s - candidate);
+                    if (backCand > backBest && backCand < path.Length * 0.5f) best = candidate;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Metros de carrerilla (desde parado) para completar el rizo con el 90 % de gatillo.</summary>
+        public static float LoopRunUp(TrackPath path, CarSpec spec, float laneOffset, TrackPath.PieceSpan loop)
+        {
+            for (float d = 0.2f; d <= 4f; d += 0.1f)
+                if (CompletesLoop(path, spec, laneOffset, loop.start - d, loop.end, 0.9f)) return d + 0.1f;
+            return 4f;
+        }
+
+        /// <summary>Simula salir parado desde s0 hasta loopEnd (sin envolver) con la física del coche.</summary>
+        public static bool CompletesLoop(TrackPath path, CarSpec spec, float laneOffset, float s0, float loopEnd, float throttle)
+        {
+            const float dt = 1f / 120f;
+            float s = s0, v = 0f;
+            for (int i = 0; i < 6000 && s < loopEnd; i++)
+            {
+                var smp = path.Evaluate(s);
+                v = Mathf.Max(0f, v + (SlotCarPhysics.LongitudinalAccel(v, throttle, spec) + SlotCarPhysics.SlopeAccel(smp.forward)) * dt);
+                float k = TrackPath.LaneCurvature(smp.curvature, laneOffset);
+                v = Mathf.Min(v, SlotCarPhysics.CornerSpeedLimit(k, spec, smp.bankDeg)); // en curva, al límite
+                if (SlotCarPhysics.NormalLoad(v, smp.verticalCurvature, smp.up.y, spec) < 0f) return false;
+                if (v < 0.12f && smp.forward.y > 0.35f && i > 10) return false;
+                s += TrackPath.CenterDistanceFromLane(v * dt, smp.curvature, laneOffset);
+            }
+            return s >= loopEnd;
         }
 
         // ------------------------------------------------------------------ comisario de pista

@@ -107,5 +107,48 @@ namespace RailRush.Tests
             float t = RailRush.Race.Medals.IdealLap(p, spec, p.Layout.LaneOffset(0));
             Assert.That(t, Is.InRange(1.5f, 6f));
         }
+
+        [Test]
+        public void Colision_TapaLaPistaTambienEnElRizo()
+        {
+            foreach (var layout in new[] { TrackLibrary.CircuitoDelRizo(), TrackLibrary.CircuitoDelValle(2) })
+            {
+                var p = new TrackPath(layout);
+                var mesh = TrackMeshBuilder.BuildCollider(p);
+                Assert.Greater(mesh.triangles.Length / 3, 100);
+                // Cada punto de la superficie tiene colisión justo debajo de las ruedas (dentro del ancho de la pista).
+                var verts = mesh.vertices;
+                for (float s = 0f; s < p.Length; s += 0.5f)
+                {
+                    var smp = p.Evaluate(s);
+                    float best = float.MaxValue;
+                    foreach (var v in verts) best = Mathf.Min(best, (v - smp.position).sqrMagnitude);
+                    Assert.Less(Mathf.Sqrt(best), p.Layout.trackWidth * 0.5f + 0.02f, layout.trackId + " s=" + s);
+                }
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void Rizo_ElComisarioDejaElCocheConCarrerillaSuficiente()
+        {
+            var p = new TrackPath(TrackLibrary.CircuitoDelRizo());
+            var spec = new CarSpec();
+            var loop = LoopSpan(p);
+            foreach (int lane in new[] { 0, 1 })
+            {
+                float off = p.Layout.LaneOffset(lane);
+                // Se cae en el rizo o en la recta de antes: la pieza anterior al rizo empieza solo 0,5 m antes.
+                float s = RailRush.Cars.SlotCar.RecoverBeforeLoop(p, spec, off, loop.start - 0.5f);
+                float runUp = p.Wrap(loop.start - s);
+                Assert.Greater(runUp, 0.5f, "Hay que dejarlo más atrás que el principio de la recta");
+                Assert.IsTrue(RailRush.Cars.SlotCar.CompletesLoop(p, spec, off, loop.start - runUp, loop.end, 1f),
+                    "Desde ahí, a fondo, da la vuelta (carril " + lane + ")");
+                Assert.IsFalse(RailRush.Cars.SlotCar.CompletesLoop(p, spec, off, loop.start - 0.5f, loop.end, 1f),
+                    "Desde el principio de la recta no le daría tiempo");
+            }
+            // Lejos del rizo no cambia nada.
+            Assert.AreEqual(0.2f, RailRush.Cars.SlotCar.RecoverBeforeLoop(p, spec, 0f, 0.2f), 1e-4f);
+        }
     }
 }

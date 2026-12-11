@@ -131,6 +131,12 @@ namespace RailRush.Core
             meshGo.AddComponent<MeshFilter>().sharedMesh = TrackMeshBuilder.Build(Path);
             var mr = meshGo.AddComponent<MeshRenderer>();
             mr.sharedMaterials = TrackMeshBuilder.Materials();
+            // Colisión de la pista: los coches que se salen o se caen de un rizo rebotan en ella, nunca la atraviesan.
+            var colGo = new GameObject("Colision pista");
+            colGo.transform.SetParent(trackRoot, false);
+            var trackCol = colGo.AddComponent<MeshCollider>();
+            trackCol.sharedMesh = TrackMeshBuilder.BuildCollider(Path);
+            trackCol.sharedMaterial = new PhysicsMaterial("PistaPlastico") { dynamicFriction = 0.45f, staticFriction = 0.55f, bounciness = 0.25f };
             var lights = StartLights.Build(trackRoot, Path);
 
             // Decorado de maqueta (césped, grava, guardarraíles, tribuna, boxes, vallas y árboles).

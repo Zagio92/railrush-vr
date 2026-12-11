@@ -288,6 +288,55 @@ namespace RailRush.Track
             return mesh;
         }
 
+        /// <summary>
+        /// Malla de colisión de la pista, para que un coche que se sale (o se cae de un rizo) rebote en ella y no la
+        /// atraviese nunca: la superficie de rodadura y sus laterales, como un sólido cerrado. En los tramos altos y
+        /// en los rizos es un tablero con cara inferior (grosor <see cref="BridgeDeck"/>); en el resto los laterales
+        /// bajan hasta la mesa. Más ligera que la malla visual (un corte cada ~2 cm, sin ranuras).
+        /// </summary>
+        public static Mesh BuildCollider(TrackPath path, float spacing = 0.02f)
+        {
+            var samples = path.Samples;
+            int last = samples.Count - 1;
+            float half = path.Layout.trackWidth * 0.5f;
+            int stride = Mathf.Max(1, Mathf.RoundToInt(spacing / Mathf.Max(1e-4f, path.Length / last)));
+            var idx = new List<int>();
+            for (int k = 0; k < last; k += stride) idx.Add(k);
+            idx.Add(last);
+
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            // Por sección: 0 = arriba izq., 1 = arriba der., 2 = abajo der., 3 = abajo izq.
+            foreach (int k in idx)
+            {
+                var smp = samples[k];
+                bool loop = path.Pieces[smp.pieceIndex].piece.type == PieceType.Loop;
+                bool deck = loop || smp.position.y - TrackPath.SurfaceHeight > 0.03f;
+                Vector3 l = smp.position - smp.right * half, r = smp.position + smp.right * half;
+                Vector3 Bottom(Vector3 top) => deck ? top - smp.up * BridgeDeck : new Vector3(top.x, 0f, top.z);
+                verts.Add(l); verts.Add(r); verts.Add(Bottom(r)); verts.Add(Bottom(l));
+            }
+            for (int i = 0; i + 1 < idx.Count; i++)
+            {
+                int a = i * 4, b = (i + 1) * 4;
+                void Quad(int p0, int p1, int q1, int q0)
+                {
+                    tris.Add(a + p0); tris.Add(b + q0); tris.Add(a + p1);
+                    tris.Add(a + p1); tris.Add(b + q0); tris.Add(b + q1);
+                }
+                Quad(0, 1, 1, 0); // arriba
+                Quad(1, 2, 2, 1); // lado derecho
+                Quad(2, 3, 3, 2); // abajo
+                Quad(3, 0, 0, 3); // lado izquierdo
+            }
+            var mesh = new Mesh { name = "PistaColision_" + path.Layout.trackId, indexFormat = IndexFormat.UInt32 };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         /// <summary>Grosor del tablero en los tramos elevados (m).</summary>
         public const float BridgeDeck = 0.012f;
 
