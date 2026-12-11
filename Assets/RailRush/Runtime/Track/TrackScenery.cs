@@ -23,7 +23,7 @@ namespace RailRush.Track
         /// <param name="area">Rectángulo libre del tablero, en coordenadas locales de la pista (x, z).</param>
         public static GameObject Build(Transform root, TrackPath path, Rect area, int seed = 1234)
         {
-            EdgeHalf = path.Layout.trackWidth * 0.5f + 0.022f;
+            EdgeHalf = path.Layout.trackWidth * 0.5f + path.MaxLaneSplit * 0.5f + 0.022f;
             var go = new GameObject("Ambientación");
             go.transform.SetParent(root, false);
             var ctx = new Context(path, area, seed);
@@ -49,7 +49,7 @@ namespace RailRush.Track
         /// <summary>Busca sitio para el helipuerto sin ambientación (solo evita la pista).</summary>
         public static Vector2? FindHelipad(TrackPath path, Rect area)
         {
-            EdgeHalf = path.Layout.trackWidth * 0.5f + 0.022f;
+            EdgeHalf = path.Layout.trackWidth * 0.5f + path.MaxLaneSplit * 0.5f + 0.022f;
             return FindHelipad(new Context(path, area, 1));
         }
 

@@ -181,7 +181,7 @@ namespace RailRush.Cars
             var smp = Path.Evaluate(S);
             HandleLaneChange(smp);
 
-            float k = TrackPath.LaneCurvature(smp.curvature, LaneOffset);
+            float k = Path.LaneK(smp, LaneOffset);
 
             float prevSpeed = Speed;
             if (coastTimer > 0f)
@@ -224,7 +224,7 @@ namespace RailRush.Cars
                 return;
             }
 
-            float ds = TrackPath.CenterDistanceFromLane(Speed * dt, smp.curvature, LaneOffset);
+            float ds = Path.CenterDistance(Speed * dt, smp, LaneOffset);
             S = Path.Wrap(S + ds);
             TotalDistance += ds;
             ApplyPose(ds);
@@ -300,8 +300,17 @@ namespace RailRush.Cars
         void ApplyPose(float ds)
         {
             var smp = Path.Evaluate(S);
-            Vector3 pos = smp.position + smp.right * LaneOffset;
+            Vector3 pos = smp.position + smp.right * Path.LaneLateral(smp, LaneOffset);
             Quaternion rot = Quaternion.LookRotation(smp.forward, smp.up);
+
+            // Donde los carriles se separan (rally), el carril va en diagonal respecto a la línea central.
+            if (smp.laneSplit != 0f || Path.MaxLaneSplit > 0f)
+            {
+                const float e = 0.01f;
+                float o0 = Path.LaneLateral(Path.Evaluate(S - e), LaneOffset), o1 = Path.LaneLateral(Path.Evaluate(S + e), LaneOffset);
+                float slope = (o1 - o0) / (2f * e);
+                if (Mathf.Abs(slope) > 1e-4f) rot *= Quaternion.Euler(0f, Mathf.Atan(slope) * Mathf.Rad2Deg, 0f);
+            }
 
             // Ángulo extra al cruzar al otro carril.
             if (changingLane)
@@ -412,11 +421,11 @@ namespace RailRush.Cars
             {
                 var smp = path.Evaluate(s);
                 v = Mathf.Max(0f, v + (SlotCarPhysics.LongitudinalAccel(v, throttle, spec) + SlotCarPhysics.SlopeAccel(smp.forward)) * dt);
-                float k = TrackPath.LaneCurvature(smp.curvature, laneOffset);
+                float k = path.LaneK(smp, laneOffset);
                 v = Mathf.Min(v, SlotCarPhysics.CornerSpeedLimit(k, spec, smp.bankDeg)); // en curva, al límite
                 if (SlotCarPhysics.NormalLoad(v, smp.verticalCurvature, smp.up.y, spec) < 0f) return false;
                 if (v < 0.12f && smp.forward.y > 0.35f && i > 10) return false;
-                s += TrackPath.CenterDistanceFromLane(v * dt, smp.curvature, laneOffset);
+                s += path.CenterDistance(v * dt, smp, laneOffset);
             }
             return s >= loopEnd;
         }
@@ -491,7 +500,7 @@ namespace RailRush.Cars
             S = recoverS;
             LaneOffset = Path.Layout.LaneOffset(Lane);
             var smp = Path.Evaluate(S);
-            recoverToPos = smp.position + smp.right * LaneOffset;
+            recoverToPos = smp.position + smp.right * Path.LaneLateral(smp, LaneOffset);
             recoverToRot = Quaternion.LookRotation(smp.forward, smp.up);
         }
 

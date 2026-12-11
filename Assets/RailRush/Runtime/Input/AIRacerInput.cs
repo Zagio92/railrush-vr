@@ -112,7 +112,7 @@ namespace RailRush.Input
             {
                 var smp = path.Evaluate(car.S + d);
                 if (path.Pieces[smp.pieceIndex].piece.type == PieceType.Loop) { loopAhead = true; break; }
-                float k = TrackPath.LaneCurvature(smp.curvature, car.LaneOffset);
+                float k = path.LaneK(smp, car.LaneOffset);
                 float vLimit = SlotCarPhysics.CornerSpeedLimit(k, spec, smp.bankDeg);
                 if (float.IsInfinity(vLimit)) continue;
                 float vCorner = vLimit * MarginFor(smp.pieceIndex);

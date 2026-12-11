@@ -78,10 +78,10 @@ namespace RailRush.Race
             for (int i = 0; i < n; i++)
             {
                 var smp = path.Evaluate(i * ds);
-                float k = TrackPath.LaneCurvature(smp.curvature, laneOffset);
+                float k = path.LaneK(smp, laneOffset);
                 limit[i] = Mathf.Min(spec.maxSpeed, SlotCarPhysics.CornerSpeedLimit(k, spec, smp.bankDeg));
                 // Metros recorridos por el carril en este tramo de línea central.
-                dl[i] = ds * Mathf.Max(0.05f, 1f + laneOffset * smp.curvature);
+                dl[i] = ds * Mathf.Max(0.05f, 1f + path.LaneLateral(smp, laneOffset) * smp.curvature);
                 slope[i] = SlotCarPhysics.SlopeAccel(smp.forward);
             }
 

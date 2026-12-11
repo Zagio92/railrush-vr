@@ -24,6 +24,8 @@ namespace RailRush.Track
             public float bankDeg;
             /// <summary>Curvatura vertical (1/m): positiva si la pista se curva hacia su "arriba" (rizo, fondo de un valle).</summary>
             public float verticalCurvature;
+            /// <summary>Separación extra entre los carriles exteriores (m) y su segunda derivada (1/m) en este punto.</summary>
+            public float laneSplit, laneSplitCurv;
             public int pieceIndex;
         }
 
@@ -48,6 +50,8 @@ namespace RailRush.Track
         /// <summary>Diferencia de rumbo al cerrar, en grados (debería ser múltiplo de 360).</summary>
         public float ClosureHeadingDeg { get; }
         public Bounds LocalBounds { get; }
+        /// <summary>Mayor separación extra entre carriles del circuito (rally), en metros.</summary>
+        public float MaxLaneSplit { get; }
 
         readonly List<PieceSpan> pieces = new List<PieceSpan>();
         readonly List<Sample> samples = new List<Sample>();
@@ -112,10 +116,11 @@ namespace RailRush.Track
                 samples.Add(smp);
                 min = Vector3.Min(min, smp.position);
                 max = Vector3.Max(max, smp.position);
+                MaxLaneSplit = Mathf.Max(MaxLaneSplit, smp.laneSplit);
             }
             var b = new Bounds();
             b.SetMinMax(min, max);
-            b.Expand(new Vector3(layout.trackWidth, 0f, layout.trackWidth));
+            b.Expand(new Vector3(layout.trackWidth + MaxLaneSplit, 0f, layout.trackWidth + MaxLaneSplit));
             LocalBounds = b;
         }
 
@@ -215,7 +220,29 @@ namespace RailRush.Track
         static float Smooth(float x) => x * x * (3f - 2f * x);
         static float SmoothDeriv(float x) => 6f * x * (1f - x);
 
+        /// <summary>Parte de la pieza (desde su principio) en la que los carriles pasan a la separación de la pieza.</summary>
+        public const float SplitTransition = 0.6f;
+
         Sample ComputeSample(float s)
+        {
+            var smp = ComputeSampleBase(s);
+            // Separación de carriles: de la de la pieza anterior a la de ésta, con suavidad (sin saltos de curvatura).
+            int i = smp.pieceIndex;
+            var span = pieces[i];
+            float prev = pieces[(i - 1 + pieces.Count) % pieces.Count].piece.laneSplit;
+            float target = span.piece.laneSplit;
+            float L = Mathf.Max(1e-4f, span.Length * SplitTransition);
+            float x = Mathf.Clamp01((s - span.start) / L);
+            // Rampa "smootherstep": su segunda derivada también empieza y acaba en cero.
+            float x3 = x * x * x;
+            float f = x3 * (x * (6f * x - 15f) + 10f);
+            float f2 = (60f * x - 180f * x * x + 120f * x3) / (L * L);
+            smp.laneSplit = prev + (target - prev) * f;
+            smp.laneSplitCurv = x > 0f && x < 1f ? (target - prev) * f2 : 0f;
+            return smp;
+        }
+
+        Sample ComputeSampleBase(float s)
         {
             int i = PieceIndexAt(s);
             var span = pieces[i];
@@ -334,6 +361,8 @@ namespace RailRush.Track
                 curvature = t < 0.5f ? a.curvature : b.curvature,
                 bankDeg = Mathf.Lerp(a.bankDeg, b.bankDeg, t),
                 verticalCurvature = t < 0.5f ? a.verticalCurvature : b.verticalCurvature,
+                laneSplit = Mathf.Lerp(a.laneSplit, b.laneSplit, t),
+                laneSplitCurv = Mathf.Lerp(a.laneSplitCurv, b.laneSplitCurv, t),
                 pieceIndex = t < 0.5f ? a.pieceIndex : b.pieceIndex,
             };
         }
@@ -349,6 +378,31 @@ namespace RailRush.Track
         /// Curvatura efectiva de un carril desplazado. Un carril exterior tiene un radio mayor
         /// (curvatura menor) que el interior.
         /// </summary>
+        /// <summary>Ancho entre los carriles exteriores sin separación extra (m).</summary>
+        float LaneSpan => Layout.laneSpacing * (Layout.LaneCount - 1);
+
+        /// <summary>
+        /// Desplazamiento lateral real (m, + = derecha) de un carril cuyo desplazamiento nominal es baseOffset
+        /// (<see cref="TrackLayout.LaneOffset"/>), teniendo en cuenta la separación de carriles del rally.
+        /// </summary>
+        public float LaneLateral(Sample smp, float baseOffset) =>
+            smp.laneSplit == 0f ? baseOffset : baseOffset * (1f + smp.laneSplit / Mathf.Max(1e-4f, LaneSpan));
+
+        /// <summary>Curvatura (+ = izquierda) del carril, incluida la ese que hace al separarse o juntarse.</summary>
+        public float LaneK(Sample smp, float baseOffset)
+        {
+            float k = LaneCurvature(smp.curvature, LaneLateral(smp, baseOffset));
+            if (smp.laneSplitCurv != 0f) k -= baseOffset / Mathf.Max(1e-4f, LaneSpan) * smp.laneSplitCurv;
+            return k;
+        }
+
+        /// <summary>Cuánto avanza la línea central cuando un coche recorre laneDistance por su carril.</summary>
+        public float CenterDistance(float laneDistance, Sample smp, float baseOffset) =>
+            CenterDistanceFromLane(laneDistance, smp.curvature, LaneLateral(smp, baseOffset));
+
+        /// <summary>Media anchura de la pista en este punto (más ancha donde los carriles se separan).</summary>
+        public float HalfWidth(Sample smp) => Layout.trackWidth * 0.5f + smp.laneSplit * 0.5f;
+
         public static float LaneCurvature(float centerCurvature, float lateralOffset)
         {
             float denom = 1f + lateralOffset * centerCurvature;

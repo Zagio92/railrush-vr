@@ -45,6 +45,9 @@ namespace RailRush.Track
         [Tooltip("Rizo: desplazamiento lateral a la salida en metros (positivo = derecha).")]
         public float shift;
 
+        [Tooltip("Separación extra entre los carriles en esta pieza (m). Rally: cada carril con su trazada. Se pasa de la separación de la pieza anterior a ésta en el primer tramo de la pieza.")]
+        public float laneSplit;
+
         [Tooltip("Nombre del tramo, para depurar y para el HUD.")]
         public string label;
 
@@ -66,5 +69,8 @@ namespace RailRush.Track
             new TrackPiece { type = PieceType.Loop, radius = radius, shift = shift, label = label };
 
         public bool IsCurve => type == PieceType.Curve;
+
+        /// <summary>Copia con otra separación entre carriles (ver <see cref="laneSplit"/>).</summary>
+        public TrackPiece WithSplit(float split) { var p = this; p.laneSplit = split; return p; }
     }
 }

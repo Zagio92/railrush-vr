@@ -46,15 +46,15 @@ namespace RailRush.Track
             }
 
             /// <summary>Pared vertical (dos caras) a un desplazamiento lateral, desde la superficie hacia abajo.</summary>
-            public void Wall(Sub sub, TrackPath path, int from, int to, float offset, float depth)
+            public void Wall(Sub sub, TrackPath path, int from, int to, System.Func<TrackPath.Sample, float> offset, float depth)
             {
                 var samples = path.Samples;
                 for (int k = from; k < to; k++)
                 {
                     var s0 = samples[k];
                     var s1 = samples[k + 1];
-                    Vector3 a = s0.position + s0.right * offset;
-                    Vector3 c = s1.position + s1.right * offset;
+                    Vector3 a = s0.position + s0.right * offset(s0);
+                    Vector3 c = s1.position + s1.right * offset(s1);
                     Vector3 a2 = a - s0.up * depth;
                     Vector3 c2 = c - s1.up * depth;
                     Quad(sub, a, a2, c2, c, s0.right);
@@ -117,41 +117,41 @@ namespace RailRush.Track
                 if (isCross[runStart])
                 {
                     // Asfalto entero; las ranuras rectas y cruzadas van pintadas encima.
-                    b.Strip(Sub.Road, path, from, to, _ => (-half, half), 0f);
+                    b.Strip(Sub.Road, path, from, to, smp => (-path.HalfWidth(smp), path.HalfWidth(smp)), 0f);
                     foreach (float o in lanes)
-                        b.Strip(Sub.Groove, path, from, to, _ => (o - g, o + g), Lift);
+                        b.Strip(Sub.Groove, path, from, to, smp => (path.LaneLateral(smp, o) - g, path.LaneLateral(smp, o) + g), Lift);
                 }
                 else
                 {
                     // Asfalto con hueco en cada ranura, paredes y fondo: se ve el rail hundido.
-                    float edge = -half;
-                    foreach (float o in lanes)
+                    // Bordes de cada franja de asfalto: borde izquierdo, ranuras, borde derecho (todo según el punto,
+                    // porque en el rally los carriles se separan).
+                    for (int li = 0; li <= lanes.Length; li++)
                     {
-                        float e0 = edge, e1 = o - g;
-                        b.Strip(Sub.Road, path, from, to, _ => (e0, e1), 0f);
-                        edge = o + g;
+                        int lo = li - 1, hi = li;
+                        b.Strip(Sub.Road, path, from, to, smp => (
+                            lo < 0 ? -path.HalfWidth(smp) : path.LaneLateral(smp, lanes[lo]) + g,
+                            hi >= lanes.Length ? path.HalfWidth(smp) : path.LaneLateral(smp, lanes[hi]) - g), 0f);
                     }
-                    float eLast = edge;
-                    b.Strip(Sub.Road, path, from, to, _ => (eLast, half), 0f);
                     foreach (float o in lanes)
                     {
-                        b.Strip(Sub.Groove, path, from, to, _ => (o - g, o + g), -SlotDepth);
-                        b.Wall(Sub.Groove, path, from, to, o - g, SlotDepth);
-                        b.Wall(Sub.Groove, path, from, to, o + g, SlotDepth);
+                        b.Strip(Sub.Groove, path, from, to, smp => (path.LaneLateral(smp, o) - g, path.LaneLateral(smp, o) + g), -SlotDepth);
+                        b.Wall(Sub.Groove, path, from, to, smp => path.LaneLateral(smp, o) - g, SlotDepth);
+                        b.Wall(Sub.Groove, path, from, to, smp => path.LaneLateral(smp, o) + g, SlotDepth);
                     }
                 }
                 // Pletinas metálicas a ambos lados de cada ranura.
                 foreach (float o in lanes)
                 {
-                    b.Strip(Sub.Rail, path, from, to, _ => (o - g - RailWidth, o - g), Lift);
-                    b.Strip(Sub.Rail, path, from, to, _ => (o + g, o + g + RailWidth), Lift);
+                    b.Strip(Sub.Rail, path, from, to, smp => (path.LaneLateral(smp, o) - g - RailWidth, path.LaneLateral(smp, o) - g), Lift);
+                    b.Strip(Sub.Rail, path, from, to, smp => (path.LaneLateral(smp, o) + g, path.LaneLateral(smp, o) + g + RailWidth), Lift);
                 }
                 runStart = k;
             }
 
             // Líneas blancas de borde.
-            b.Strip(Sub.Line, path, 0, last, _ => (-half + LineInset - LineHalfWidth, -half + LineInset + LineHalfWidth), Lift);
-            b.Strip(Sub.Line, path, 0, last, _ => (half - LineInset - LineHalfWidth, half - LineInset + LineHalfWidth), Lift);
+            b.Strip(Sub.Line, path, 0, last, smp => (-path.HalfWidth(smp) + LineInset - LineHalfWidth, -path.HalfWidth(smp) + LineInset + LineHalfWidth), Lift);
+            b.Strip(Sub.Line, path, 0, last, smp => (path.HalfWidth(smp) - LineInset - LineHalfWidth, path.HalfWidth(smp) - LineInset + LineHalfWidth), Lift);
 
             foreach (var span in path.Pieces)
             {
@@ -188,7 +188,8 @@ namespace RailRush.Track
                         var s1 = path.Samples[k + 1];
                         int stripe = Mathf.FloorToInt(s0.s / CurbStripe);
                         var sub = (stripe & 1) == 0 ? Sub.CurbRed : Sub.CurbWhite;
-                        float inner = side * half, outer = side * (half + CurbWidth);
+                        float hw = path.HalfWidth(s0);
+                        float inner = side * hw, outer = side * (hw + CurbWidth);
                         Vector3 a = s0.position + s0.right * inner;
                         Vector3 bb = s0.position + s0.right * outer + s0.up * 0.002f;
                         Vector3 c = s1.position + s1.right * outer + s1.up * 0.002f;
@@ -218,8 +219,8 @@ namespace RailRush.Track
                 }
                 foreach (float side in new[] { -1f, 1f })
                 {
-                    Vector3 top0 = s0.position + s0.right * side * half;
-                    Vector3 top1 = s1.position + s1.right * side * half;
+                    Vector3 top0 = s0.position + s0.right * side * path.HalfWidth(s0);
+                    Vector3 top1 = s1.position + s1.right * side * path.HalfWidth(s1);
                     Vector3 bot0 = Bottom(s0, top0);
                     Vector3 bot1 = Bottom(s1, top1);
                     Vector3 n = s0.right * side;
@@ -229,8 +230,9 @@ namespace RailRush.Track
                 if (deck)
                 {
                     // Cara inferior del tablero.
-                    Vector3 l0 = Bottom(s0, s0.position + s0.right * -half), r0 = Bottom(s0, s0.position + s0.right * half);
-                    Vector3 l1 = Bottom(s1, s1.position + s1.right * -half), r1 = Bottom(s1, s1.position + s1.right * half);
+                    float h0 = path.HalfWidth(s0), h1 = path.HalfWidth(s1);
+                    Vector3 l0 = Bottom(s0, s0.position + s0.right * -h0), r0 = Bottom(s0, s0.position + s0.right * h0);
+                    Vector3 l1 = Bottom(s1, s1.position + s1.right * -h1), r1 = Bottom(s1, s1.position + s1.right * h1);
                     b.Quad(Sub.Side, l0, l1, r1, r0, loop ? -s0.up : Vector3.down);
                 }
             }
@@ -298,7 +300,6 @@ namespace RailRush.Track
         {
             var samples = path.Samples;
             int last = samples.Count - 1;
-            float half = path.Layout.trackWidth * 0.5f;
             int stride = Mathf.Max(1, Mathf.RoundToInt(spacing / Mathf.Max(1e-4f, path.Length / last)));
             var idx = new List<int>();
             for (int k = 0; k < last; k += stride) idx.Add(k);
@@ -312,7 +313,8 @@ namespace RailRush.Track
                 var smp = samples[k];
                 bool loop = path.Pieces[smp.pieceIndex].piece.type == PieceType.Loop;
                 bool deck = loop || smp.position.y - TrackPath.SurfaceHeight > 0.03f;
-                Vector3 l = smp.position - smp.right * half, r = smp.position + smp.right * half;
+                float hw = path.HalfWidth(smp);
+                Vector3 l = smp.position - smp.right * hw, r = smp.position + smp.right * hw;
                 Vector3 Bottom(Vector3 top) => deck ? top - smp.up * BridgeDeck : new Vector3(top.x, 0f, top.z);
                 verts.Add(l); verts.Add(r); verts.Add(Bottom(r)); verts.Add(Bottom(l));
             }
@@ -359,7 +361,7 @@ namespace RailRush.Track
                 lastS = smp.s;
                 foreach (float side in new[] { -1f, 1f })
                 {
-                    Vector3 top = smp.position + smp.right * side * (half - size);
+                    Vector3 top = smp.position + smp.right * side * (path.HalfWidth(smp) - size);
                     top.y -= BridgeDeck;
                     if (OverOtherTrack(path, top, smp.s, half + size)) continue;
                     Vector3 bottom = new Vector3(top.x, TrackPath.SurfaceHeight, top.z);
