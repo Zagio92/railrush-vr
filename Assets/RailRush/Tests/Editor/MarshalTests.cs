@@ -36,5 +36,36 @@ namespace RailRush.Tests
                 Assert.Greater(minDist, layout.trackWidth * 0.5f + TrackScenery.HelipadRadius, layout.displayName + ": el helipuerto pisa la pista");
             }
         }
+
+        [Test]
+        public void Decorado_TieneColisionesFueraDeLaPista()
+        {
+            foreach (var layout in new[] { TrackLibrary.CircuitoDelSur(), TrackLibrary.CircuitoDelPinar() })
+            {
+                var path = new TrackPath(layout);
+                var b = path.LocalBounds;
+                var area = new Rect(b.min.x - 0.4f, b.min.z - 0.4f, b.size.x + 0.8f, b.size.z + 0.8f);
+                var root = new GameObject("PruebaDecorado").transform;
+                try
+                {
+                    TrackScenery.Build(root, path, area);
+                    var cols = root.GetComponentsInChildren<Collider>();
+                    Assert.Greater(cols.Length, 20, "Árboles, vallas, guardarraíles, tribuna y boxes chocan");
+                    bool trees = false, boxes = false;
+                    foreach (var c in cols)
+                    {
+                        trees |= c is CapsuleCollider;
+                        boxes |= c is BoxCollider;
+                        var p = c.transform.localPosition;
+                        float best = float.MaxValue;
+                        foreach (var smp in path.Samples)
+                            best = Mathf.Min(best, new Vector2(smp.position.x - p.x, smp.position.z - p.z).magnitude);
+                        Assert.Greater(best, layout.trackWidth * 0.5f, "Ninguna colisión de decorado encima de la pista");
+                    }
+                    Assert.IsTrue(trees && boxes);
+                }
+                finally { Object.DestroyImmediate(root.gameObject); }
+            }
+        }
     }
 }

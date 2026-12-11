@@ -18,7 +18,8 @@ RailRush VR es un juego de coches de ranura (slot cars) para Meta Quest 3 donde 
   gravedad frena en la subida y, arriba, boca abajo, solo la velocidad y el imán sujetan el coche: hay que entrar a
   unos 2 m/s a fondo (o ~2,4 m/s sin acelerar); si no, se cae y lo recoge el comisario antes del rizo.
 - **Ambientación de maqueta**: césped, escapatorias de grava, guardarraíles, tribuna, boxes, vallas
-  publicitarias y bosquecillos de coníferas, generados alrededor del trazado.
+  publicitarias y bosquecillos de coníferas, generados alrededor del trazado. Todo tiene colisión sencilla (cajas y
+  cápsulas): un coche que se sale choca con los árboles, las vallas o la tribuna.
 - **Gatillo analógico** como acelerador; soltarlo frena, como el mando de un Scalextric.
 - **Derrape y salida de pista**: si entras demasiado rápido la cola se abre, y si te pasas sale volando
   (con cámara lenta breve) y el comisario lo devuelve a la pista.

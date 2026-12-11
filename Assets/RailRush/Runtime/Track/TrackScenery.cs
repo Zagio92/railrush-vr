@@ -36,6 +36,7 @@ namespace RailRush.Track
             BuildTrees(ctx);
 
             ctx.Mesh.CreateObjects(go.transform);
+            ctx.CreateColliders(go.transform);
             return go;
         }
 
@@ -176,6 +177,55 @@ namespace RailRush.Track
 
             public void Occupy(Vector2 p, float radius) => Occupied.Add(new Vector3(p.x, p.y, radius));
 
+            // Colisiones sencillas de los decorados (cajas y cápsulas), para que un coche que se sale choque con
+            // ellos. Pocas y simples: las Quest van sobradas con unos cientos de colisionadores estáticos.
+            readonly List<(Vector3 center, Vector3 size, Quaternion rot)> solidBoxes = new List<(Vector3, Vector3, Quaternion)>();
+            readonly List<(Vector3 basePos, float radius, float height)> solidCapsules = new List<(Vector3, float, float)>();
+
+            public void Solid(Vector3 center, Vector3 size, Quaternion rot) => solidBoxes.Add((center, size, rot));
+
+            /// <summary>Pared fina entre dos puntos del suelo (guardarraíles).</summary>
+            public void SolidWall(Vector3 a, Vector3 b, float height, float thickness)
+            {
+                var d = b - a; d.y = 0f;
+                if (d.sqrMagnitude < 1e-6f) return;
+                var mid = (a + b) * 0.5f; mid.y = height * 0.5f;
+                solidBoxes.Add((mid, new Vector3(thickness, height, d.magnitude + thickness), Quaternion.LookRotation(d.normalized)));
+            }
+
+            public void SolidCapsule(Vector3 basePos, float radius, float height) => solidCapsules.Add((basePos, radius, height));
+
+            public void CreateColliders(Transform parent)
+            {
+                if (solidBoxes.Count == 0 && solidCapsules.Count == 0) return;
+                var root = new GameObject("Colisiones decorado").transform;
+                root.SetParent(parent, false);
+                var mat = new PhysicsMaterial("Decorado") { bounciness = 0.2f, dynamicFriction = 0.5f, staticFriction = 0.6f };
+                foreach (var (center, size, rot) in solidBoxes)
+                {
+                    var g = new GameObject("Caja");
+                    g.transform.SetParent(root, false);
+                    g.transform.localPosition = center;
+                    g.transform.localRotation = rot;
+                    var c = g.AddComponent<BoxCollider>();
+                    c.size = size;
+                    c.sharedMaterial = mat;
+                }
+                foreach (var (basePos, radius, height) in solidCapsules)
+                {
+                    var g = new GameObject("Arbol");
+                    g.transform.SetParent(root, false);
+                    g.transform.localPosition = basePos;
+                    var c = g.AddComponent<CapsuleCollider>();
+                    c.radius = radius;
+                    c.height = Mathf.Max(height, radius * 2f);
+                    c.center = new Vector3(0f, c.height * 0.5f, 0f);
+                    c.sharedMaterial = mat;
+                }
+            }
+
+            public int SolidCount => solidBoxes.Count + solidCapsules.Count;
+
             public float Range(float a, float b) => a + (float)Rng.NextDouble() * (b - a);
         }
 
@@ -233,8 +283,8 @@ namespace RailRush.Track
                 }
 
                 Vector3 prevIn = default, prevOut = default, prevEdge = default;
-                Vector3 prevA = default;
-                bool havePrev = false, haveArmco = false;
+                Vector3 prevA = default, runStart = default;
+                bool havePrev = false, haveArmco = false, runOpen = false;
                 float sinceLastPost = 0f;
                 for (int i = 0; i <= n; i++)
                 {
@@ -260,6 +310,9 @@ namespace RailRush.Track
                     if (wantArmco && haveArmco)
                     {
                         Rail(armco, prevA, a, 0.008f, 0.020f);
+                        // Colisión del guardarraíl en tramos rectos de ~8 cm.
+                        if (!runOpen) { runStart = prevA; runOpen = true; }
+                        if ((a - runStart).sqrMagnitude >= 0.08f * 0.08f) { ctx.SolidWall(runStart, a, 0.022f, 0.004f); runStart = a; }
                         sinceLastPost += step;
                         if (sinceLastPost >= 0.06f)
                         {
@@ -267,9 +320,15 @@ namespace RailRush.Track
                             sinceLastPost = 0f;
                         }
                     }
+                    else if (runOpen)
+                    {
+                        ctx.SolidWall(runStart, prevA, 0.022f, 0.004f);
+                        runOpen = false;
+                    }
                     prevA = a;
                     haveArmco = wantArmco;
                 }
+                if (runOpen) ctx.SolidWall(runStart, prevA, 0.022f, 0.004f);
             }
         }
 
@@ -441,6 +500,7 @@ namespace RailRush.Track
                 float h = tierH * (t + 1);
                 var c = basePos + right * (tierD * (t + 0.5f)) + Vector3.up * (h * 0.5f);
                 concrete.Box(c, new Vector3(len, h, tierD), rot);
+                ctx.Solid(c, new Vector3(len, h, tierD), rot);
                 // Franja de asientos en dos colores alternos por bloques.
                 int blocks = Mathf.Max(2, Mathf.RoundToInt(len / 0.15f));
                 for (int b = 0; b < blocks; b++)
@@ -463,6 +523,7 @@ namespace RailRush.Track
                 pillar.Box(basePos + fwd * u + right * (depth - 0.01f) + Vector3.up * (roofH * 0.5f), new Vector3(0.006f, roofH, 0.006f), rot);
             var roofCenter = basePos + right * (depth * 0.5f) + Vector3.up * roofH;
             roof.Box(roofCenter, new Vector3(len + 0.04f, 0.005f, depth + 0.05f), Quaternion.AngleAxis(-side * 6f, fwd) * rot);
+            ctx.Solid(roofCenter, new Vector3(len + 0.04f, 0.005f, depth + 0.05f), Quaternion.AngleAxis(-side * 6f, fwd) * rot);
 
             ctx.Occupy(new Vector2(basePos.x, basePos.z) + new Vector2(right.x, right.z) * depth * 0.5f, len * 0.5f + 0.05f);
         }
@@ -491,8 +552,10 @@ namespace RailRush.Track
             // Calle de boxes (asfalto) entre la pista y el edificio, con muro bajo.
             asphalt.Box(basePos + right * (-0.025f) + Vector3.up * 0.0008f, new Vector3(len, 0.0016f, 0.05f), rot);
             wallLow.Box(basePos + right * (-0.052f) + Vector3.up * 0.006f, new Vector3(len, 0.012f, 0.004f), rot);
+            ctx.Solid(basePos + right * (-0.052f) + Vector3.up * 0.006f, new Vector3(len, 0.012f, 0.004f), rot);
             // Edificio.
             wall.Box(basePos + right * (depth * 0.5f) + Vector3.up * (h * 0.5f), new Vector3(len, h, depth), rot);
+            ctx.Solid(basePos + right * (depth * 0.5f) + Vector3.up * (h * 0.5f), new Vector3(len, h, depth), rot);
             // Planta alta acristalada.
             glass.Box(basePos + right * (0.002f) + Vector3.up * (h * 0.78f), new Vector3(len * 0.98f, h * 0.28f, 0.006f), rot);
             // Portones de garaje.
@@ -539,6 +602,7 @@ namespace RailRush.Track
                         var rot = AlongTrack(fwd);
                         float bh = 0.024f;
                         mat.Box(c + Vector3.up * (0.006f + bh * 0.5f), new Vector3(0.15f, bh, 0.003f), rot);
+                        ctx.Solid(c + Vector3.up * ((0.006f + bh) * 0.5f), new Vector3(0.15f, 0.006f + bh, 0.004f), rot);
                         // Franja blanca para que parezca un anuncio.
                         white.Box(c + Vector3.up * (0.006f + bh * 0.5f) + right * 0.0f, new Vector3(0.09f, bh * 0.35f, 0.0034f), rot);
                         leg.Box(c + fwd * 0.065f + Vector3.up * 0.003f, new Vector3(0.003f, 0.006f, 0.003f), rot);
@@ -575,6 +639,8 @@ namespace RailRush.Track
                 if (count >= 450) return;
                 float height = ctx.Range(0.09f, 0.19f) * (0.8f + 0.4f * density);
                 Conifer(foliage[ctx.Rng.Next(foliage.Length)], trunk, new Vector3(p.x, 0f, p.y), height, ctx.Range(0f, 360f));
+                // Cápsula algo más estrecha que la copa: el coche roza las ramas y choca con el árbol.
+                ctx.SolidCapsule(new Vector3(p.x, 0f, p.y), height * 0.27f * 0.7f, height);
                 ctx.Occupy(p, height * 0.22f);
                 count++;
             }
