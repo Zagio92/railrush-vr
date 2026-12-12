@@ -182,6 +182,11 @@ namespace RailRush.Util
             { "ALTURA DE LA MESA", "TABLE HEIGHT" },
             { "Ajústala para que quede a la altura de la cintura (también con el joystick derecho).", "Set it to waist height (you can also use the right thumbstick)." },
             { "REALIDAD MIXTA", "MIXED REALITY" }, { "La pista sobre tu mesa o tu suelo de verdad.", "The track on your real table or floor." },
+            { "Apagada", "Off" }, { "Mesa", "Table" }, { "Suelo", "Floor" },
+            { "Pista sobre tu mesa (escala {0:0}%).", "Track on your table ({0:0}% scale)." },
+            { "Pista a tamaño real sobre tu suelo.", "Full-size track on your floor." },
+            { "No hay mesa marcada en tu espacio de Quest: pista en el suelo.", "No table marked in your Quest space: track on the floor." },
+            { "Sin visor: mesa simulada", "No headset: simulated table" },
             { "IDIOMA", "LANGUAGE" }, { "Textos del juego.", "Game text." }, { "Salir del juego", "Quit game" },
 
             // Durante la carrera.

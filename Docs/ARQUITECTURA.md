@@ -142,9 +142,10 @@ medio. La mejora de Peso del garaje quita 2,5 g de carrocería por nivel.
 
 ## Siguientes pasos propuestos
 
-1. **Realidad mixta:** passthrough + MR Utility Kit para encontrar la mesa más grande de la habitación y
-   colocar la pista encima (escalada para que quepa), con colocación manual si no hay mesa y modo "alfombra"
-   en el suelo. Encaja como otra implementación de `IPlayArea`.
+1. **Realidad mixta (hecha, primera versión):** `Modes/MixedRealityArea` (otra `IPlayArea`), `Modes/SceneSurfaces`
+   (mesas y suelo con MR Utility Kit) y `Modes/MixedRealityPassthrough` (OVRManager + OVRPassthroughLayer añadidos
+   en tiempo de ejecución). Falta: colocación manual con el mando, oclusión con la profundidad del entorno y
+   sombras sobre la mesa real.
 2. **Retos y campeonato:** condiciones por circuito (vueltas sin salirse, ganar con un coche lento) y puntos
    en varias pistas, con desbloqueos.
 3. **Más coches** (un modelo por categoría) y ajuste fino del sonido.
