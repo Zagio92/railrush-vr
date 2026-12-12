@@ -19,7 +19,7 @@ namespace RailRush.Tests
             foreach (var w in body.data.wheels)
                 Assert.IsNotNull(CarModelLibrary.Load(w.mesh, "RailRush/Drone/"), w.mesh);
             var size = body.mesh.bounds.size;
-            Assert.That(size.x, Is.EqualTo(0.20f).Within(0.03f), "Unos 20 cm de ancho");
+            Assert.That(size.x, Is.EqualTo(0.165f).Within(0.03f), "Unos 16,5 cm de ancho (dron de Sloyd)");
         }
 
         [Test]

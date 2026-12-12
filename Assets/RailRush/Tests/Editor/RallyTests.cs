@@ -39,20 +39,33 @@ namespace RailRush.Tests
         [Test]
         public void Rally_CarrilesConTrazadasDistintas()
         {
-            // Donde se separan, el carril exterior recorre más que el interior.
+            // Donde los carriles se separan (horquillas), cada uno lleva su trazada: el de fuera recorre bastante más que
+            // el de dentro en ese tramo. En la vuelta entera se compensa (hay horquillas a los dos lados), así que se
+            // mide tramo a tramo y no la vuelta completa.
             var p = new TrackPath(TrackLibrary.RallyDeLaSierra(TrackSurface.Asfalto));
+            Assert.Greater(p.MaxLaneSplit, 0.03f, "Los carriles se separan en algún tramo");
             float half = p.Layout.laneSpacing * 0.5f;
-            float a = 0f, b = 0f;
+            float a = 0f, b = 0f, maxDiff = 0f;
             Vector3? pa = null, pb = null;
             for (float s = 0f; s < p.Length; s += 0.005f)
             {
                 var smp = p.Evaluate(s);
                 var qa = smp.position + smp.right * p.LaneLateral(smp, -half);
                 var qb = smp.position + smp.right * p.LaneLateral(smp, half);
-                if (pa.HasValue) { a += Vector3.Distance(pa.Value, qa); b += Vector3.Distance(pb.Value, qb); }
-                pa = qa; pb = qb;
+                if (smp.laneSplit > 0f)
+                {
+                    if (pa.HasValue) { a += Vector3.Distance(pa.Value, qa); b += Vector3.Distance(pb.Value, qb); }
+                    pa = qa; pb = qb;
+                }
+                else if (pa.HasValue)
+                {
+                    maxDiff = Mathf.Max(maxDiff, Mathf.Abs(a - b));
+                    a = b = 0f;
+                    pa = pb = null;
+                }
             }
-            Assert.Greater(Mathf.Abs(a - b), 0.05f, "Los dos carriles no miden lo mismo");
+            maxDiff = Mathf.Max(maxDiff, Mathf.Abs(a - b));
+            Assert.Greater(maxDiff, 0.05f, "En los tramos separados los dos carriles no miden lo mismo");
         }
 
         [Test]
