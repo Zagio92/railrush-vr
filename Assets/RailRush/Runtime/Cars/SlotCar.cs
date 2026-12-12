@@ -419,6 +419,21 @@ namespace RailRush.Cars
             Vector3 pos = smp.position + smp.right * Path.LaneLateral(smp, LaneOffset);
             Quaternion rot = Quaternion.LookRotation(smp.forward, smp.up);
 
+            // Rizo: la carrocería es rígida y va apoyada en la guía y en el eje trasero, los dos sobre la pista. Si se
+            // orienta con la tangente en la guía, la cola (9-10 cm detrás) atraviesa la pista curvada por fuera.
+            float wheelbase = Mathf.Max(0.02f, Spec.Size.z * Spec.rearAxleFraction);
+            var rearSmp = Path.Evaluate(Path.Wrap(S - wheelbase));
+            if (Path.Pieces[smp.pieceIndex].piece.type == PieceType.Loop || Path.Pieces[rearSmp.pieceIndex].piece.type == PieceType.Loop)
+            {
+                Vector3 rearPos = rearSmp.position + rearSmp.right * Path.LaneLateral(rearSmp, LaneOffset);
+                Vector3 chord = pos - rearPos;
+                if (chord.sqrMagnitude > 1e-6f)
+                {
+                    Vector3 up = (smp.up + rearSmp.up).normalized;
+                    rot = Quaternion.LookRotation(chord.normalized, up);
+                }
+            }
+
             // Donde los carriles se separan (rally), el carril va en diagonal respecto a la línea central.
             if (smp.laneSplit != 0f || Path.MaxLaneSplit > 0f)
             {
@@ -515,18 +530,23 @@ namespace RailRush.Cars
                     float candidate = path.Wrap(span.start - runUp);
                     // Nos quedamos con el punto más atrasado (medido hacia atrás desde s).
                     float backBest = path.Wrap(s - best), backCand = path.Wrap(s - candidate);
-                    if (backCand > backBest && backCand < path.Length * 0.5f) best = candidate;
+                    if (backCand > backBest && backCand < path.Length * 0.9f) best = candidate;
                 }
             }
             return JumpPhysics.RecoverBeforeJump(path, spec, best);
         }
 
-        /// <summary>Metros de carrerilla (desde parado) para completar el rizo con el 90 % de gatillo.</summary>
+        /// <summary>
+        /// Metros de carrerilla (desde parado) para completar el rizo: lo justo a fondo, más un 60 % y 20 cm de margen,
+        /// para que un jugador que no aprieta el gatillo al máximo desde el primer instante también lo dé.
+        /// </summary>
         public static float LoopRunUp(TrackPath path, CarSpec spec, float laneOffset, TrackPath.PieceSpan loop)
         {
-            for (float d = 0.2f; d <= 4f; d += 0.1f)
-                if (CompletesLoop(path, spec, laneOffset, loop.start - d, loop.end, 0.9f)) return d + 0.1f;
-            return 4f;
+            const float max = 4f;
+            for (float d = 0.2f; d <= max; d += 0.05f)
+                if (CompletesLoop(path, spec, laneOffset, loop.start - d, loop.end, 1f))
+                    return Mathf.Min(max, d * 1.6f + 0.2f);
+            return max;
         }
 
         /// <summary>Simula salir parado desde s0 hasta loopEnd (sin envolver) con la física del coche.</summary>
