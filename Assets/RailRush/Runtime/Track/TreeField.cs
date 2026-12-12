@@ -87,6 +87,24 @@ namespace RailRush.Track
             return f;
         }
 
+        /// <summary>
+        /// Un pino suelto con su propio objeto (decorados del creador de pistas, que se colocan y se quitan uno a uno):
+        /// malla de máximo detalle, altura <paramref name="height"/> en metros. null si falta el modelo.
+        /// </summary>
+        public static GameObject Single(Transform parent, float height)
+        {
+            if (!Available) return null;
+            var go = new GameObject("Pino");
+            go.transform.SetParent(parent, false);
+            go.transform.localScale = Vector3.one * height;
+            go.AddComponent<MeshFilter>().sharedMesh = lodMeshes[0];
+            var mats = new Material[lodSubmeshes[0].Length];
+            for (int i = 0; i < mats.Length; i++)
+                mats[i] = lodSubmeshes[0][i] switch { "bark" => bark, "leavesSnow" => leaves, _ => leaves };
+            go.AddComponent<MeshRenderer>().sharedMaterials = mats;
+            return go;
+        }
+
         public void Add(Vector3 localPos, float height, float yawDeg) =>
             trees.Add(new Tree { localPos = localPos, height = height, yaw = yawDeg });
 

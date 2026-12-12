@@ -5,6 +5,7 @@ using UnityEngine;
 namespace RailRush.Race
 {
     /// <summary>Pórtico de salida con semáforo sobre la línea de meta.</summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public class StartLights : MonoBehaviour
     {
         Renderer[] lamps;
@@ -52,8 +53,12 @@ namespace RailRush.Race
         }
 
         /// <summary>stage: 0 = apagado, 1..3 = rojas encendidas, 4 = verde.</summary>
+        /// <summary>Cambio del semáforo de salida (los semáforos de decorado del creador de pistas lo copian).</summary>
+        public static event System.Action<int> StageChanged;
+
         public void Show(int stage)
         {
+            StageChanged?.Invoke(stage);
             for (int i = 0; i < lamps.Length; i++)
             {
                 Material m = off;

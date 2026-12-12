@@ -173,6 +173,195 @@ ICONS = {"coche": car, "garaje": gauge, "circuitos": track, "records": trophy, "
          "derecha": lambda: chevron(False), "pintura": paint,
          "tienda": shop, "crear": build, "mejoras": bolt}
 
+
+# ---------------------------------------------------------------- creador de pistas: piezas
+
+def road(d, pts, width=120):
+    """Tramo de pista: banda blanca con dos ranuras."""
+    d.line(pts, fill=W, width=width, joint="curve")
+
+
+def slots_straight(d, x0, y0, x1, y1, off):
+    for o in (-off, off):
+        d.line([(x0 + o, y0), (x1 + o, y1)], fill=CLEAR, width=10)
+
+
+def piece_straight():
+    im, d = canvas()
+    d.rounded_rectangle((176, 40, 336, 472), 18, fill=W)
+    slots_straight(d, 256, 60, 256, 452, 38)
+    for y in (40, 466):
+        d.rectangle((176, y, 336, y + 6), fill=CLEAR)
+    return im
+
+
+def piece_curve():
+    im, d = canvas()
+    cx, cy, R = 70, 450, 390
+    d.arc((cx - R, cy - R, cx + R, cy + R), 270, 360, fill=W, width=160)
+    for r in (R - 42, R - 118):
+        d.arc((cx - r, cy - r, cx + r, cy + r), 270, 360, fill=CLEAR, width=10)
+    return im
+
+
+def piece_lane_change():
+    im, d = canvas()
+    d.rounded_rectangle((156, 40, 356, 472), 18, fill=W)
+    d.line([(212, 60), (212, 452)], fill=CLEAR, width=10)
+    d.line([(300, 60), (300, 452)], fill=CLEAR, width=10)
+    d.line([(212, 380), (300, 140)], fill=CLEAR, width=10)
+    return im
+
+
+def piece_crossing():
+    im, d = canvas()
+    d.rounded_rectangle((186, 30, 326, 482), 14, fill=W)
+    d.rounded_rectangle((30, 186, 482, 326), 14, fill=W)
+    for o in (-32, 32):
+        d.line([(256 + o, 50), (256 + o, 462)], fill=CLEAR, width=9)
+        d.line([(50, 256 + o), (462, 256 + o)], fill=CLEAR, width=9)
+    return im
+
+
+def piece_ramp():
+    im, d = canvas()
+    d.polygon([(40, 420), (472, 180), (472, 250), (40, 470)], fill=W)
+    d.rectangle((420, 230, 472, 470), fill=W)
+    d.line([(60, 445), (452, 228)], fill=CLEAR, width=10)
+    return im
+
+
+def piece_turbo():
+    im, d = canvas()
+    for k in range(3):
+        y = 330 - k * 120
+        d.polygon([(110, y + 90), (256, y - 40), (402, y + 90), (402, y + 160), (256, y + 30), (110, y + 160)], fill=W)
+    return im
+
+
+def piece_jump():
+    im, d = canvas()
+    d.polygon([(30, 440), (200, 330), (200, 440)], fill=W)
+    d.polygon([(312, 330), (482, 440), (312, 440)], fill=W)
+    d.rounded_rectangle((216, 170, 296, 230), 18, fill=W)  # coche en el aire
+    d.arc((90, 140, 422, 520), 210, 330, fill=W, width=14)
+    return im
+
+
+def piece_loop():
+    im, d = canvas()
+    d.ellipse((96, 40, 416, 360), outline=W, width=70)
+    d.rectangle((30, 330, 260, 400), fill=W)
+    d.rectangle((252, 330, 482, 400), fill=W)
+    d.rectangle((230, 300, 282, 362), fill=CLEAR)
+    return im
+
+
+# ---------------------------------------------------------------- creador de pistas: decorados
+
+def deco_cone():
+    im, d = canvas()
+    d.polygon([(256, 50), (370, 420), (142, 420)], fill=W)
+    d.polygon([(214, 190), (298, 190), (318, 260), (194, 260)], fill=CLEAR)
+    d.rectangle((90, 420, 422, 470), fill=W)
+    return im
+
+
+def deco_lights():
+    im, d = canvas()
+    d.rectangle((60, 80, 100, 480), fill=W)
+    d.rectangle((412, 80, 452, 480), fill=W)
+    d.rounded_rectangle((60, 90, 452, 250), 24, fill=W)
+    for k in range(5):
+        cx = 120 + k * 68
+        d.ellipse((cx - 24, 146, cx + 24, 194), fill=CLEAR)
+    return im
+
+
+def deco_house():
+    im, d = canvas()
+    d.polygon([(40, 250), (256, 70), (472, 250)], fill=W)
+    d.rectangle((90, 250, 422, 470), fill=W)
+    d.rectangle((215, 330, 297, 470), fill=CLEAR)
+    d.rectangle((120, 300, 185, 365), fill=CLEAR)
+    d.rectangle((327, 300, 392, 365), fill=CLEAR)
+    d.rectangle((340, 90, 385, 190), fill=W)
+    return im
+
+
+def deco_tree():
+    im, d = canvas()
+    for k, (w, y) in enumerate(((190, 60), (230, 150), (270, 240))):
+        d.polygon([(256, y), (256 + w, y + 170), (256 - w, y + 170)], fill=W)
+    d.rectangle((226, 410, 286, 480), fill=W)
+    return im
+
+
+def deco_floodlights():
+    im, d = canvas()
+    d.rectangle((236, 200, 276, 480), fill=W)
+    d.polygon([(180, 480), (332, 480), (276, 400), (236, 400)], fill=W)
+    d.rounded_rectangle((90, 50, 422, 210), 20, fill=W)
+    for r in range(2):
+        for c in range(4):
+            x, y = 120 + c * 76, 72 + r * 70
+            d.rounded_rectangle((x, y, x + 56, y + 52), 10, fill=CLEAR)
+    return im
+
+
+def deco_barrels():
+    im, d = canvas()
+    for x, y in ((150, 260), (362, 260), (256, 60)):
+        d.rounded_rectangle((x - 95, y, x + 95, y + 200), 30, fill=W)
+        d.line([(x - 95, y + 60), (x + 95, y + 60)], fill=CLEAR, width=12)
+        d.line([(x - 95, y + 140), (x + 95, y + 140)], fill=CLEAR, width=12)
+    return im
+
+
+def deco_billboard():
+    im, d = canvas()
+    d.rounded_rectangle((30, 70, 482, 320), 20, fill=W)
+    d.rounded_rectangle((70, 110, 442, 280), 10, fill=CLEAR)
+    d.rectangle((100, 150, 300, 185), fill=W)
+    d.rectangle((100, 210, 400, 240), fill=W)
+    d.rectangle((110, 320, 150, 480), fill=W)
+    d.rectangle((362, 320, 402, 480), fill=W)
+    return im
+
+
+def deco_windmill():
+    im, d = canvas()
+    d.polygon([(190, 480), (322, 480), (300, 250), (212, 250)], fill=W)
+    d.polygon([(196, 254), (256, 200), (316, 254)], fill=W)
+    c = (256, 210)
+    for k in range(4):
+        a = math.radians(30 + k * 90)
+        tip = (c[0] + 200 * math.cos(a), c[1] + 200 * math.sin(a))
+        d.line([c, tip], fill=W, width=22)
+        n = (-math.sin(a), math.cos(a))
+        p0 = (c[0] + 80 * math.cos(a), c[1] + 80 * math.sin(a))
+        d.polygon([p0, tip, (tip[0] + 50 * n[0], tip[1] + 50 * n[1]), (p0[0] + 50 * n[0], p0[1] + 50 * n[1])], outline=W, width=10)
+    d.rectangle((236, 400, 276, 480), fill=CLEAR)
+    return im
+
+
+def deco_tyres():
+    im, d = canvas()
+    for x in (150, 362):
+        for k in range(4):
+            y = 400 - k * 90
+            d.rounded_rectangle((x - 100, y, x + 100, y + 80), 30, fill=W)
+            d.rounded_rectangle((x - 45, y + 28, x + 45, y + 52), 10, fill=CLEAR)
+    return im
+
+
+ICONS.update({"pieza_recta": piece_straight, "pieza_curva": piece_curve, "pieza_cambio": piece_lane_change,
+              "pieza_cruce": piece_crossing, "pieza_rampa": piece_ramp, "pieza_turbo": piece_turbo,
+              "pieza_salto": piece_jump, "pieza_rizo": piece_loop,
+              "deco_cono": deco_cone, "deco_semaforo": deco_lights, "deco_casa": deco_house, "deco_arbol": deco_tree,
+              "deco_focos": deco_floodlights, "deco_barriles": deco_barrels, "deco_cartel": deco_billboard,
+              "deco_molino": deco_windmill, "deco_neumaticos": deco_tyres})
+
 if __name__ == "__main__":
     out = os.path.join(os.path.dirname(__file__), "..", "..", "Assets", "RailRush", "Resources", "RailRush", "UI")
     os.makedirs(out, exist_ok=True)
