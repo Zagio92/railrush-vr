@@ -137,6 +137,8 @@ namespace RailRush.Track
         {
             float d = dir >= 0 ? 1f : -1f;
             string label = Name(k);
+            // Entrada y salida del rizo separadas el ancho de la pista + 8 cm (con 4 carriles no cabe en 24 cm).
+            float shift = Mathf.Max(LoopShift, layout.trackWidth + 0.08f);
             switch (k)
             {
                 case KitPiece.Recta: list.Add(TrackPiece.Straight(Straight, label)); break;
@@ -155,10 +157,10 @@ namespace RailRush.Track
                 case KitPiece.Turbo: list.Add(TrackPiece.Straight(Straight, label).Boost()); break;
                 case KitPiece.Salto: list.Add(TrackPiece.Jump(JumpLength, JumpHeight, label)); break;
                 // El rizo se desplaza hacia el lado elegido (derecha = −1 en dir, + en shift).
-                case KitPiece.Rizo: list.Add(TrackPiece.Loop(LoopRadius, -d * LoopShift, label)); break;
+                case KitPiece.Rizo: list.Add(TrackPiece.Loop(LoopRadius, -d * shift, label)); break;
                 case KitPiece.DobleRizo:
-                    list.Add(TrackPiece.Loop(LoopRadius, -d * LoopShift, label));
-                    list.Add(TrackPiece.Loop(LoopRadius, -d * LoopShift, label));
+                    list.Add(TrackPiece.Loop(LoopRadius, -d * shift, label));
+                    list.Add(TrackPiece.Loop(LoopRadius, -d * shift, label));
                     break;
             }
         }

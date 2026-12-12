@@ -1,4 +1,5 @@
 using RailRush.Cars;
+using RailRush.Create;
 using RailRush.Input;
 using RailRush.Modes;
 using RailRush.Player;
@@ -88,12 +89,29 @@ namespace RailRush.Core
             {
                 var saved = (TrackChoice)PlayerPrefs.GetInt(PrefTrack);
                 if (System.Array.IndexOf(TrackLibrary.All, saved) >= 0) track = saved;
+                // Pista propia: solo si el hueco sigue teniendo pista.
+                else if (saved == TrackChoice.Custom && CustomTracks.HasTrack(CustomTracks.ActiveSlot)) track = saved;
             }
             BuildWorld();
         }
 
         /// <summary>Cambia de circuito: quita la sala, la pista y el menú y lo monta todo de nuevo.</summary>
         public void ChangeTrack(TrackChoice choice)
+        {
+            workshopSlot = -1;
+            if (choice == TrackChoice.Custom && !CustomTracks.HasTrack(CustomTracks.ActiveSlot)) choice = TrackChoice.Sur;
+            RebuildWorld(choice);
+        }
+
+        /// <summary>Abre el taller del creador de pistas con la pista del hueco <paramref name="slot"/> (o uno vacío).</summary>
+        public void EnterWorkshop(int slot)
+        {
+            workshopSlot = Mathf.Clamp(slot, 0, CustomTracks.Slots - 1);
+            CustomTracks.ActiveSlot = workshopSlot;
+            RebuildWorld(track);
+        }
+
+        void RebuildWorld(TrackChoice choice)
         {
             EndSession();
             track = choice;
@@ -110,6 +128,7 @@ namespace RailRush.Core
 
         void BuildWorld()
         {
+            if (workshopSlot >= 0) { BuildWorkshop(); return; }
             var layout = trackOverride != null ? trackOverride : TrackLibrary.Get(track);
             Path = new TrackPath(layout);
             if (Path.ClosureError > 0.01f || Mathf.Abs(Path.ClosureHeadingDeg) > 0.5f)
@@ -148,7 +167,11 @@ namespace RailRush.Core
             // Decorado de maqueta (césped, grava, guardarraíles, tribuna, boxes, vallas y árboles).
             var free = Area.SurfaceSize / scale;
             var areaRect = new Rect(bounds.center.x - free.x * 0.5f, bounds.center.z - free.y * 0.5f, free.x, free.y);
-            if (scenery)
+            // Pista propia: ambientación si el jugador la quiere, y sus decorados.
+            bool custom = trackOverride == null && track == TrackChoice.Custom;
+            CustomTrackData customData = custom ? CustomTracks.Load(CustomTracks.ActiveSlot) : null;
+            if (custom) DecorCatalog.BuildAll(trackRoot, customData.decor);
+            if (scenery && (customData == null || customData.scenery))
             {
                 TrackScenery.Build(trackRoot, Path, areaRect);
                 helipad = TrackScenery.Helipad;
@@ -198,6 +221,7 @@ namespace RailRush.Core
                 Menu.Play += sel => StartSession(sel.mode == RaceMode.ContraIA, sel.car, sel.laps, sel.rivals, sel.difficulty, sel.lane);
                 Menu.LaneFinder = FindLane;
                 Menu.TrackChanged += ChangeTrack;
+                Menu.EditTrack += EnterWorkshop;
                 Menu.LanguageChanged += () => ChangeTrack(track);
                 Rig.SpotApplied += () => { if (Menu.IsOpen) Menu.Reposition(); };
                 Menu.Open();
@@ -206,6 +230,44 @@ namespace RailRush.Core
             {
                 StartSession(aiRival, playerModel, laps, aiRivals, aiDifficulty);
             }
+        }
+
+        /// <summary>Hueco que se edita en el taller (−1 = no se está en el taller).</summary>
+        int workshopSlot = -1;
+
+        /// <summary>
+        /// Taller del creador de pistas: sala con una mesa grande y libre, la pista en obras sobre ella (la recta de meta en
+        /// el centro, a lo largo de la mesa) y el menú en la página del taller. No hay carrera hasta que se prueba la pista.
+        /// </summary>
+        void BuildWorkshop()
+        {
+            var room = VirtualRoom.Build(new Vector2(3.2f, 2.2f), margin: 0.2f);
+            Area = room;
+            worldObjects.Add(room.gameObject);
+            var root = new GameObject("Taller - pista en obras").transform;
+            root.SetParent(Area.Surface, false);
+            root.localPosition = Vector3.zero;
+            // La recta de salida avanza por +Z de la pista: se gira para que vaya a lo largo de la mesa.
+            root.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            var surface = Area.SurfaceSize;
+            var workshop = TrackWorkshop.Build(root, new Vector2(surface.y, surface.x), workshopSlot);
+            trackRoot = root;
+            Path = null;
+            lights = null;
+            helipad = null;
+            Powder = null;
+            trackId = null;
+
+            // El jugador en un lado largo de la mesa, frente a la recta de salida.
+            Rig = PlayerRig.Build(Area, NearestSpot(root.TransformPoint(new Vector3(0.8f, 0f, 0f))));
+            worldObjects.Add(Rig.gameObject);
+
+            Menu = MainMenu.Build(Rig, track, 2, workshop);
+            worldObjects.Add(Menu.gameObject);
+            Menu.TrackChanged += ChangeTrack;
+            Menu.EditTrack += EnterWorkshop;
+            Rig.SpotApplied += () => { if (Menu.IsOpen) Menu.Reposition(); };
+            Menu.Open();
         }
 
         Transform trackRoot;
@@ -342,14 +404,16 @@ namespace RailRush.Core
             // Coger el coche con la mano y dejarlo en cualquier punto de la pista: sigue desde ahí.
             if (Rig != null) sessionObjects.Add(CarGrab.Build(Rig, playerCarObj, FindLane).gameObject);
 
-            ProgressTracker.Attach(Race, Race.TimeTrial, difficulty, layout.rally);
+            // En las pistas propias no se ganan monedas ni cuentan los retos (se podría montar una pista "fácil" a propósito).
+            bool customTrack = trackOverride == null && track == TrackChoice.Custom;
+            if (!customTrack) ProgressTracker.Attach(Race, Race.TimeTrial, difficulty, layout.rally);
             sessionObjects.Add(RaceHud.Build(Race, Rig, Area).gameObject);
             if (Board != null) Board.SetRace(Race);
             // Cada vuelta del jugador va a la clasificación (se queda la mejor por piloto y coche).
             string recordTrack = trackId;
             Race.LapCompleted += r =>
             {
-                if (r.IsPlayer && r.LastLapTime > 0f) Leaderboards.Service.Submit(recordTrack, r.LastLapTime, r.Car.Spec.displayName);
+                if (r.IsPlayer && r.LastLapTime > 0f && !customTrack) Leaderboards.Service.Submit(recordTrack, r.LastLapTime, r.Car.Spec.displayName);
             };
             Race.StartRace();
             Race.Announce(startMessage, 3f);
@@ -369,7 +433,7 @@ namespace RailRush.Core
 
         void Update()
         {
-            if (Menu == null || Menu.IsOpen) return;
+            if (Menu == null || Menu.IsOpen || workshopSlot >= 0) return;
             if (MenuPressed())
             {
                 EndSession();

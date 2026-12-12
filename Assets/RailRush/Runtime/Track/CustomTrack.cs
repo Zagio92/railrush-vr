@@ -22,6 +22,8 @@ namespace RailRush.Track
         public int kind;
         public float x, z, yaw;
         public float scale = 1f;
+        /// <summary>Variante (anuncio del cartel).</summary>
+        public int variant;
     }
 
     /// <summary>Pista creada por el jugador: piezas del kit en orden (después de la recta de salida) y decorados.</summary>
@@ -115,6 +117,23 @@ namespace RailRush.Track
             catch (Exception e)
             {
                 Debug.LogWarning("[RailRush] No se pudo guardar la pista " + (slot + 1) + ": " + e.Message);
+            }
+        }
+
+        /// <summary>¿Hay una pista guardada en el hueco (con al menos una pieza)?</summary>
+        public static bool HasTrack(int slot) => File.Exists(FileOf(slot)) && Load(slot).pieces.Count > 0;
+
+        /// <summary>Borra la pista del hueco.</summary>
+        public static void Delete(int slot)
+        {
+            try
+            {
+                var f = FileOf(slot);
+                if (File.Exists(f)) File.Delete(f);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[RailRush] No se pudo borrar la pista " + (slot + 1) + ": " + e.Message);
             }
         }
 

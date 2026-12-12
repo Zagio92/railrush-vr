@@ -36,7 +36,7 @@ TEX_SIZE = 512
 
 # ------------------------------------------------------------------ materiales
 
-SOFTEN = {"yeso_diff": 0.55}   # texturas con manchas muy marcadas para la escala 1:32: se suavizan hacia su color medio
+SOFTEN = {"yeso_diff": 0.75}   # texturas con manchas muy marcadas para la escala 1:32: se suavizan hacia su color medio
 
 
 def save_texture(src, name, size=TEX_SIZE):
@@ -556,8 +556,9 @@ def build_barrels():
 def build_tyres():
     tyre = import_ph("old_tyre", 420)
     # De pie en el glTF (eje Y): tumbado para apilarlo.
-    tyre.rotation_euler = (math.pi / 2, 0, 0)
+    tyre.parent = None
     apply_all(tyre)
+    tyre.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
     zmin = min(v.co.z for v in tyre.data.vertices)
     h = max(v.co.z for v in tyre.data.vertices) - zmin
     stacks = []
