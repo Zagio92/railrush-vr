@@ -251,6 +251,8 @@ namespace RailRush.UI
         {
             foreach (var b in globalButtons)
                 if (b != createRail) b.enabled = false;
+            // El botón de correr de la barra inferior no pinta nada en el taller (se prueba con PROBAR).
+            if (goButton != null) goButton.rt.gameObject.SetActive(false);
         }
 
         void SetWorkshopTab(bool decor)
@@ -299,7 +301,7 @@ namespace RailRush.UI
             active.Clear();
             foreach (var b in pageButtons[Page.Workshop])
                 if ((!pieceButtons.Contains(b) || !decorTab) && (!decorButtons.Contains(b) || decorTab)) active.Add(b);
-            active.AddRange(globalButtons);
+            foreach (var b in globalButtons) if (b.rt.gameObject.activeSelf) active.Add(b);
             focus = focused != null ? active.IndexOf(focused) : -1;
             if (focus < 0 || !active[focus].enabled) focus = active.FindIndex(b => b.enabled);
         }

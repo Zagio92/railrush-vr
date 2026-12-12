@@ -125,14 +125,26 @@ namespace RailRush.UI
         }
 
         /// <summary>Caja redondeada de <paramref name="radius"/> unidades de lienzo.</summary>
+        /// <summary>
+        /// Esquinas del estilo propio del menú: casi rectas (el radio pedido se multiplica por esto). Las tarjetas
+        /// (color <see cref="Card"/>) llevan además una franja ámbar a la izquierda, como las placas de un box.
+        /// </summary>
+        public static float RadiusScale = 0.25f;
+
         public static Image Box(string name, Transform parent, Vector2 pos, Vector2 size, Color color, float radius, Sprite sprite = null)
         {
             var img = Rect(name, parent, pos, size).gameObject.AddComponent<Image>();
             img.sprite = sprite != null ? sprite : Rounded;
             img.type = Image.Type.Sliced;
-            img.pixelsPerUnitMultiplier = RoundRadius / Mathf.Max(1f, radius);
+            img.pixelsPerUnitMultiplier = RoundRadius / Mathf.Max(1f, radius * RadiusScale);
             img.color = color;
             img.raycastTarget = false;
+            if (sprite == null && color == Card && size.y >= 60f)
+            {
+                var accent = Rect("Franja", img.transform, new Vector2(-size.x * 0.5f + 3f, 0f), new Vector2(6f, size.y)).gameObject.AddComponent<Image>();
+                accent.color = Amber;
+                accent.raycastTarget = false;
+            }
             return img;
         }
 
