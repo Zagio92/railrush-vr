@@ -48,6 +48,12 @@ namespace RailRush.Player
             return rig;
         }
 
+        /// <summary>
+        /// Realidad mixta con visor: el origen del jugador se queda en el del seguimiento (la habitación real no se
+        /// mueve), así que no hay teletransporte entre lados de la mesa ni altura guardada: se camina alrededor.
+        /// </summary>
+        bool RealWorld => area != null && area.Mode == GameMode.RealidadMixta && XRControllers.XRActive;
+
         void BuildInternal()
         {
             // Si la escena trae otra cámara principal, la desactivamos para no tener dos.
@@ -61,7 +67,10 @@ namespace RailRush.Player
             Camera.nearClipPlane = 0.02f;
             Camera.farClipPlane = 40f;
             Camera.clearFlags = CameraClearFlags.SolidColor;
-            Camera.backgroundColor = new Color(0.02f, 0.02f, 0.03f);
+            // Realidad mixta: fondo transparente para que detrás se vea el passthrough (la habitación real).
+            // Se repasa en cada Update por si el visor arranca después de montar el mundo.
+            Camera.backgroundColor = RealWorld ? Color.clear : DarkBackground;
+            Camera.allowHDR = false;
             head.AddComponent<AudioListener>();
 
             LeftHand = BuildHand("ManoIzquierda", new Color(0.2f, 0.6f, 1f));
@@ -97,8 +106,12 @@ namespace RailRush.Player
             if (XRControllers.XRActive) UpdateTracking();
         }
 
+        static Color DarkBackground => new Color(0.02f, 0.02f, 0.03f);
+
         void Update()
         {
+            var bg = RealWorld ? Color.clear : DarkBackground;
+            if (Camera.backgroundColor != bg) Camera.backgroundColor = bg;
             if (XRControllers.XRActive)
             {
                 if (!floorOriginSet)
@@ -167,7 +180,12 @@ namespace RailRush.Player
             if (Mathf.Abs(y) > 0.4f) AdjustTable(y * 0.25f * Time.unscaledDeltaTime);
             else SaveHeightIfDirty();
 
-            if (r.stickClickDown || l.stickClickDown) ApplySpot();
+            if (r.stickClickDown || l.stickClickDown)
+            {
+                // En realidad mixta, el clic del joystick vuelve a colocar la pista (mesa o suelo) donde está ahora el jugador.
+                if (RealWorld) ReplaceRequested?.Invoke();
+                else ApplySpot();
+            }
         }
 
         // Cámara libre en el editor (sin visor).
@@ -283,6 +301,7 @@ namespace RailRush.Player
         void ApplyInitialHeight(float eyeHeight)
         {
             heightSet = true;
+            if (RealWorld) return; // la altura es la de la mesa real
             float target;
             if (PlayerPrefs.HasKey(PrefHeight)) target = PlayerPrefs.GetFloat(PrefHeight);
             else if (eyeHeight > 0f) target = Mathf.Clamp(eyeHeight - 0.62f, 0.85f, 1.2f);
@@ -307,6 +326,7 @@ namespace RailRush.Player
         {
             if (!heightDirty) return;
             heightDirty = false;
+            if (area.Mode == GameMode.RealidadMixta) return; // ajuste fino de la mesa real: no se guarda
             PlayerPrefs.SetFloat(PrefHeight, TableHeight);
             PlayerPrefs.Save();
         }
@@ -314,7 +334,7 @@ namespace RailRush.Player
         public void CycleSpot(int dir)
         {
             int n = area.ViewSpots.Count;
-            if (n == 0) return;
+            if (n == 0 || RealWorld) return;
             spotIndex = ((spotIndex + dir) % n + n) % n;
             freeCam = false;
             ApplySpot();
@@ -324,6 +344,13 @@ namespace RailRush.Player
         public void ApplySpot()
         {
             if (area == null || area.ViewSpots.Count == 0) return;
+            if (RealWorld)
+            {
+                // El mundo del juego coincide con la habitación real: el origen se queda en su sitio.
+                transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                SpotApplied?.Invoke();
+                return;
+            }
             var spot = area.ViewSpots[spotIndex];
             Vector3 spotWorld = area.Surface.root.TransformPoint(spot.floorPosition);
             float spotYaw = area.Surface.root.eulerAngles.y + spot.yaw;
@@ -343,6 +370,9 @@ namespace RailRush.Player
             }
             SpotApplied?.Invoke();
         }
+
+        /// <summary>Realidad mixta: el jugador pide volver a colocar la pista (clic del joystick).</summary>
+        public event System.Action ReplaceRequested;
 
         /// <summary>Se ha colocado al jugador en un punto de vista (al empezar, al recentrar o al cambiar de lado).</summary>
         public event System.Action SpotApplied;
