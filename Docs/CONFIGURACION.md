@@ -164,7 +164,17 @@ que las curvas a fondo sacan el coche y que una vuelta prudente se completa sin 
 - **Rival IA:** hay un rival de prueba que se activa marcando *Ai Rival* en el Inspector. Todavía no hay choques
   entre coches, así que en el cambio de carril se pueden atravesar.
 - **Ambientación:** se puede quitar desmarcando *Scenery* en el componente *RailRush Game* (útil para comparar rendimiento).
-- **Realidad mixta:** aún no está; si eliges ese modo, el juego usa el inmersivo y lo avisa en la consola.
+- **Realidad mixta (Ajustes > Realidad mixta: Apagada / Mesa / Suelo):**
+  - Necesita passthrough y datos espaciales en la configuración de Meta: los activa *RailRush > 3. Preparar para Meta Quest*
+    (y antes de cada APK de Android). La primera vez el visor pide permiso para usar los datos espaciales: acéptalo.
+  - **Mesa:** usa la mesa más grande marcada en *Ajustes de Quest > Espacio físico > Configuración del espacio*. Si no
+    hay ninguna (o no das el permiso), la pista va al suelo y Ajustes lo dice. La pista se escala para caber en el tablero.
+  - **Suelo:** pista a tamaño real sobre una alfombra de césped, delante de donde mires al elegirla.
+  - **Clic del joystick** (fuera de carrera): vuelve a colocar la pista. En realidad mixta no hay saltos de lado:
+    se camina alrededor. El joystick arriba/abajo hace un ajuste fino de la altura (±8 cm).
+  - Por Quest Link el passthrough y la escena solo funcionan con "Datos espaciales por Link" activado en la app de Link;
+    lo fiable es probarlo con el APK. En la consola sale un error de MRUK "OVRCameraRig is not present": es esperado
+    (usamos nuestra propia cámara) y no afecta.
 
 ## Tablón de récords (AMIGOS / GLOBAL) con Meta
 

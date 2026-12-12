@@ -22,7 +22,7 @@ namespace RailRush.Core
     public class RailRushGame : MonoBehaviour
     {
         [Header("Modo")]
-        [Tooltip("Inmersivo funciona ya. Realidad mixta es el siguiente paso (de momento usa el inmersivo).")]
+        [Tooltip("Sin menú: modo con el que arranca. Con menú manda la opción de Ajustes (realidad mixta apagada, mesa o suelo).")]
         public GameMode mode = GameMode.Inmersivo;
 
         [Header("Circuito")]
@@ -126,21 +126,58 @@ namespace RailRush.Core
             BuildWorld();
         }
 
+        Coroutine building;
+
+        /// <summary>Monta el mundo. Es asíncrono: en realidad mixta hay que esperar a que se detecte la mesa real.</summary>
         void BuildWorld()
         {
-            if (workshopSlot >= 0) { BuildWorkshop(); return; }
+            if (building != null) StopCoroutine(building);
+            building = null;
+            if (workshopSlot >= 0)
+            {
+                // El taller va siempre en la sala virtual, con su mesa grande.
+                MixedRealityPassthrough.Set(gameObject, false);
+                BuildWorkshop();
+                return;
+            }
+            building = StartCoroutine(BuildWorldRoutine());
+        }
+
+        /// <summary>Opción de realidad mixta en uso (sin menú, la del Inspector).</summary>
+        MixedRealityChoice CurrentMixedReality()
+        {
+            var choice = MixedRealityPrefs.Current;
+            if (!showMenu) choice = mode == GameMode.RealidadMixta ? (choice == MixedRealityChoice.Apagada ? MixedRealityChoice.Mesa : choice) : MixedRealityChoice.Apagada;
+            return choice;
+        }
+
+        System.Collections.IEnumerator BuildWorldRoutine()
+        {
             var layout = trackOverride != null ? trackOverride : TrackLibrary.Get(track);
             Path = new TrackPath(layout);
             if (Path.ClosureError > 0.01f || Mathf.Abs(Path.ClosureHeadingDeg) > 0.5f)
                 Debug.LogWarning($"[RailRush] El circuito '{layout.displayName}' no cierra bien: hueco {Path.ClosureError * 100f:0.0} cm, ángulo {Path.ClosureHeadingDeg:0.0}°.");
 
-            // 1) Dónde se juega.
-            if (mode == GameMode.RealidadMixta)
-                Debug.LogWarning("[RailRush] La realidad mixta todavía no está implementada en este prototipo; se usa el modo inmersivo.");
+            // 1) Dónde se juega: sala virtual (inmersivo) o mesa / suelo reales con passthrough (realidad mixta).
             var bounds = Path.LocalBounds;
-            var room = VirtualRoom.Build(new Vector2(bounds.size.x, bounds.size.z), margin: layout.rally ? 0.45f : 0.3f);
-            Area = room;
-            worldObjects.Add(room.gameObject);
+            var trackSize = new Vector2(bounds.size.x, bounds.size.z);
+            float margin = layout.rally ? 0.45f : 0.3f;
+            var mrChoice = CurrentMixedReality();
+            MixedRealityPassthrough.Set(gameObject, mrChoice != MixedRealityChoice.Apagada);
+            MixedRealityArea mixed = null;
+            if (mrChoice != MixedRealityChoice.Apagada)
+            {
+                mixed = MixedRealityArea.Build(trackSize, mrChoice, margin);
+                worldObjects.Add(mixed.gameObject);
+                yield return mixed.Detect(gameObject);
+                Area = mixed;
+            }
+            else
+            {
+                var room = VirtualRoom.Build(trackSize, margin: margin);
+                Area = room;
+                worldObjects.Add(room.gameObject);
+            }
 
             // 2) La pista, centrada sobre la superficie y escalada si no cabe.
             var trackRoot = new GameObject("Pista - " + layout.displayName).transform;
@@ -188,6 +225,11 @@ namespace RailRush.Core
             // 3) Jugador en el lado de la mesa más cercano a la línea de meta.
             Rig = PlayerRig.Build(Area, NearestSpot(trackRoot.TransformPoint(Path.Evaluate(0f).position)));
             worldObjects.Add(Rig.gameObject);
+            // Realidad mixta: clic del joystick fuera de carrera = buscar otra vez la mesa o colocar la pista delante.
+            Rig.ReplaceRequested += () =>
+            {
+                if (Race == null || Race.Phase == RacePhase.Finished) ChangeTrack(track);
+            };
 
             // Tablón de tiempos en el suelo, al otro lado de la mesa, mirando al jugador.
             {
@@ -223,6 +265,11 @@ namespace RailRush.Core
                 Menu.TrackChanged += ChangeTrack;
                 Menu.EditTrack += EnterWorkshop;
                 Menu.LanguageChanged += () => ChangeTrack(track);
+                // Realidad mixta encendida o apagada en Ajustes: se monta todo de nuevo (sala virtual o habitación real).
+                Menu.MixedRealityChanged += () => ChangeTrack(track);
+                if (mixed != null)
+                    Menu.SetMixedRealityNote(!string.IsNullOrEmpty(mixed.Notice) ? mixed.Notice
+                        : mixed.OnTable ? F("Pista sobre tu mesa (escala {0:0}%).", scale * 100f) : T("Pista a tamaño real sobre tu suelo."));
                 Rig.SpotApplied += () => { if (Menu.IsOpen) Menu.Reposition(); };
                 Menu.Open();
             }

@@ -65,6 +65,8 @@ namespace RailRush.UI
         public Func<Vector3, LaneHit?> LaneFinder;
         /// <summary>El jugador ha cambiado de idioma (hay que reconstruir los textos: se rehace el mundo).</summary>
         public event Action LanguageChanged;
+        /// <summary>El jugador ha cambiado la realidad mixta en Ajustes (hay que rehacer el mundo: sala virtual o habitación real).</summary>
+        public event Action MixedRealityChanged;
         TrackChoice track;
 
         static readonly int[] LapOptions = { 3, 5, 10, 20 };
@@ -145,7 +147,7 @@ namespace RailRush.UI
         RawImage raceMap;
 
         // Récords y ajustes.
-        Text recordsText, heightText;
+        Text recordsText, heightText, mixedRealityNote;
 
         int carIndex;
         int lapIndex = 1;
@@ -546,8 +548,13 @@ namespace RailRush.UI
 
             UiKit.Box("Mixta", p, new Vector2(cx, ContentTop - 245f), new Vector2(w, 150f), UiKit.Card, 22f);
             UiKit.Label(p, T("REALIDAD MIXTA"), UiKit.BodySemi, 22, new Vector2(Left + 230f, ContentTop - 200f), new Vector2(420f, 30f), UiKit.Blue);
-            UiKit.Label(p, T("La pista sobre tu mesa o tu suelo de verdad."), UiKit.Body, 20, new Vector2(Left + 300f, ContentTop - 250f), new Vector2(560f, 40f), UiKit.Soft, TextAnchor.UpperLeft);
-            AddButton(list, p, T("Próximamente"), new Vector2(Right - 160f, ContentTop - 245f), new Vector2(260f, 62f), null).enabled = false;
+            mixedRealityNote = UiKit.Label(p, T("La pista sobre tu mesa o tu suelo de verdad."), UiKit.Body, 20, new Vector2(Left + 300f, ContentTop - 262f), new Vector2(560f, 64f), UiKit.Soft, TextAnchor.UpperLeft);
+            var mrOff = AddButton(list, p, T("Apagada"), new Vector2(Right - 405f, ContentTop - 245f), new Vector2(150f, 62f), () => SetMixedReality(RailRush.Modes.MixedRealityChoice.Apagada), Style.Toggle);
+            mrOff.selected = () => RailRush.Modes.MixedRealityPrefs.Current == RailRush.Modes.MixedRealityChoice.Apagada;
+            var mrTable = AddButton(list, p, T("Mesa"), new Vector2(Right - 245f, ContentTop - 245f), new Vector2(150f, 62f), () => SetMixedReality(RailRush.Modes.MixedRealityChoice.Mesa), Style.Toggle);
+            mrTable.selected = () => RailRush.Modes.MixedRealityPrefs.Current == RailRush.Modes.MixedRealityChoice.Mesa;
+            var mrFloor = AddButton(list, p, T("Suelo"), new Vector2(Right - 85f, ContentTop - 245f), new Vector2(150f, 62f), () => SetMixedReality(RailRush.Modes.MixedRealityChoice.Suelo), Style.Toggle);
+            mrFloor.selected = () => RailRush.Modes.MixedRealityPrefs.Current == RailRush.Modes.MixedRealityChoice.Suelo;
 
             // Idioma: al cambiarlo se reconstruye el mundo (menú, marcadores y tablones) con los textos nuevos.
             UiKit.Box("Idioma", p, new Vector2(cx, ContentTop - 420f), new Vector2(w, 150f), UiKit.Card, 22f);
@@ -892,6 +899,20 @@ namespace RailRush.UI
             Loc.Current = l;
             pendingPage = Page.Settings;
             LanguageChanged?.Invoke();
+        }
+
+        void SetMixedReality(RailRush.Modes.MixedRealityChoice choice)
+        {
+            if (RailRush.Modes.MixedRealityPrefs.Current == choice) return;
+            RailRush.Modes.MixedRealityPrefs.Current = choice;
+            pendingPage = Page.Settings;
+            MixedRealityChanged?.Invoke();
+        }
+
+        /// <summary>Texto bajo «Realidad mixta» en Ajustes: dónde ha quedado la pista o por qué no hay mesa.</summary>
+        public void SetMixedRealityNote(string text)
+        {
+            if (mixedRealityNote != null && !string.IsNullOrEmpty(text)) mixedRealityNote.text = text;
         }
 
         void AdjustTable(float delta)
