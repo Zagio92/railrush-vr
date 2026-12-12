@@ -73,6 +73,8 @@ namespace RailRush.Util
             { "Garaje", "Garage" }, { "Circuitos", "Tracks" }, { "Récords", "Records" }, { "Multijugador", "Multiplayer" },
             { "Tienda", "Shop" }, { "Crear pistas", "Track builder" }, { "Ajustes", "Settings" }, { "próximamente", "coming soon" },
             { "PREPARAR", "SET UP" }, { "CORRER", "RACE" },
+            { "Carrera", "Race" }, { "CARRERA  ›", "RACE  ›" }, { "NEUMÁTICOS", "TYRES" },
+            { "Coge el coche con el gatillo y déjalo en un carril de la pista para correr en él.", "Grab the car with the trigger and put it on a lane of the track to race in it." },
             { "PREPARAR  ›  GARAJE", "SET UP  ›  GARAGE" }, { "GARAJE", "GARAGE" },
             { "PREPARAR  ›  GARAJE  ›  MEJORAS", "SET UP  ›  GARAGE  ›  UPGRADES" }, { "MEJORAS", "UPGRADES" },
             { "TIENDA", "SHOP" }, { "CORRER  ›  CARRERA", "RACE  ›  RACE" }, { "CARRERA", "RACE" },
