@@ -181,5 +181,30 @@ namespace RailRush.Tests
             }
             Assert.IsNotNull(PropLibrary.Get("molino_aspas"), "Aspas del molino");
         }
+
+        [Test]
+        public void Decorados_CarasHaciaFuera()
+        {
+            // Con el orden de los triángulos al revés, Unity ve las caras por dentro y el modelo parece transparente.
+            foreach (var model in new[] { "cono", "semaforo", "casa", "molino", "molino_aspas", "focos", "cartel", "barriles", "neumaticos" })
+            {
+                var mesh = PropLibrary.Get(model).mesh;
+                var v = mesh.vertices;
+                var n = mesh.normals;
+                int good = 0, total = 0;
+                for (int sub = 0; sub < mesh.subMeshCount; sub++)
+                {
+                    var t = mesh.GetTriangles(sub);
+                    for (int i = 0; i < t.Length; i += 3)
+                    {
+                        var face = Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]);
+                        if (face.sqrMagnitude < 1e-14f) continue;
+                        total++;
+                        if (Vector3.Dot(face, n[t[i]] + n[t[i + 1]] + n[t[i + 2]]) > 0f) good++;
+                    }
+                }
+                Assert.Greater(good, total * 0.95f, model + ": caras hacia fuera");
+            }
+        }
     }
 }

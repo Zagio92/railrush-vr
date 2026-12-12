@@ -20,6 +20,8 @@ namespace RailRush.Create
         public TrackCheck Check { get; private set; }
         public float OpenLength { get; private set; }
         public int PiecesOffTable { get; private set; }
+        /// <summary>Aviso de la última pieza que no se pudo poner porque la pista ya no cabría en la mesa (null = ninguno).</summary>
+        public string Rejected { get; private set; }
         public bool Dirty { get; private set; }
 
         /// <summary>Decorado que se coloca al apuntar a la mesa (null = ninguno).</summary>
@@ -29,7 +31,11 @@ namespace RailRush.Create
         /// <summary>Algo ha cambiado (el menú refresca sus textos).</summary>
         public event System.Action Changed;
 
-        Transform trackRoot, decorRoot;
+        // trackRoot (ejes de la pista) va dentro de la mesa y se desplaza para que la pista cerrada quede centrada en ella.
+        Transform tableRoot, trackRoot, decorRoot;
+        Vector3 offset, targetOffset;
+        /// <summary>Margen entre la pista y el borde de la mesa (m).</summary>
+        const float TableMargin = 0.04f;
         Vector2 tableHalf;
         GameObject trackMesh, endMarker, ghost, ring;
         LineRenderer closingLine;
@@ -45,25 +51,71 @@ namespace RailRush.Create
             var go = new GameObject("Taller de pistas");
             go.transform.SetParent(root, false);
             var w = go.AddComponent<TrackWorkshop>();
-            w.trackRoot = root;
+            w.tableRoot = root;
+            w.trackRoot = new GameObject("Pista").transform;
+            w.trackRoot.SetParent(root, false);
             w.tableHalf = tableSize * 0.5f;
             w.Slot = slot;
             w.Data = CustomTracks.Load(slot);
             w.decorRoot = new GameObject("Decorados").transform;
-            w.decorRoot.SetParent(root, false);
+            w.decorRoot.SetParent(w.trackRoot, false);
             foreach (var it in w.Data.decor) w.decorObjects.Add(DecorCatalog.Build(w.decorRoot, it, false));
             w.nextVariant = w.Data.decor.Count;
             w.Rebuild();
+            w.offset = w.targetOffset;
+            w.trackRoot.localPosition = w.offset;
             return w;
         }
 
         // ------------------------------------------------------------------ piezas
 
-        public void Add(KitPiece piece, int dir)
+        /// <summary>
+        /// Añade una pieza al final. Si con ella la pista (ya cerrada) no cabe en la mesa ni centrándola, no se pone y
+        /// se avisa en <see cref="Rejected"/>. Devuelve si se ha puesto.
+        /// </summary>
+        public bool Add(KitPiece piece, int dir)
         {
             Data.pieces.Add(new KitEntry { piece = (int)piece, dir = TrackKit.Turns(piece) ? (dir >= 0 ? 1 : -1) : 1 });
+            if (!FitsOnTable())
+            {
+                Data.pieces.RemoveAt(Data.pieces.Count - 1);
+                Rejected = F("«{0}» no cabe: la pista se saldría de la mesa. Prueba otra pieza o gira hacia el otro lado.", TrackKit.Name(piece));
+                Changed?.Invoke();
+                return false;
+            }
             Dirty = true;
             Rebuild();
+            return true;
+        }
+
+        /// <summary>¿Cabe la pista cerrada en la mesa (centrándola)?</summary>
+        bool FitsOnTable()
+        {
+            var layout = CustomTracks.BuildLayout(Slot, Data, out _);
+            var path = new TrackPath(layout, 0.02f);
+            bool fits = Fits(path, layout.trackWidth, out _);
+            Object.Destroy(layout);
+            return fits;
+        }
+
+        bool Fits(TrackPath path, float trackWidth, out Vector3 center)
+        {
+            var b = path.LocalBounds;
+            center = new Vector3(b.center.x, 0f, b.center.z);
+            float pad = trackWidth * 0.5f + TableMargin;
+            return b.size.x + pad * 2f <= tableHalf.x * 2f && b.size.z + pad * 2f <= tableHalf.y * 2f;
+        }
+
+        /// <summary>Punto de la pista (ejes de la pista) en ejes de la mesa (centro de la mesa = 0).</summary>
+        Vector3 ToTable(Vector3 local) => local + targetOffset;
+
+        void Update()
+        {
+            // La pista se desliza hasta quedar centrada en la mesa (sin saltos al añadir piezas).
+            if ((offset - targetOffset).sqrMagnitude < 1e-8f) return;
+            offset = Vector3.Lerp(offset, targetOffset, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 8f));
+            if ((offset - targetOffset).sqrMagnitude < 1e-8f) offset = targetOffset;
+            trackRoot.localPosition = offset;
         }
 
         public void Undo()
@@ -116,6 +168,7 @@ namespace RailRush.Create
         /// <summary>Rehace la pista abierta, la línea de cierre y las marcas de solape.</summary>
         void Rebuild()
         {
+            Rejected = null;
             var layout = CustomTracks.NewLayout(Data, CustomTracks.Id(Slot, Data), CustomTracks.Name(Slot, Data));
             CustomTracks.AppendPieces(layout, Data);
             openPath = new TrackPath(layout, 0.01f, closed: false);
@@ -126,11 +179,6 @@ namespace RailRush.Create
             trackMesh.transform.SetParent(trackRoot, false);
             trackMesh.AddComponent<MeshFilter>().sharedMesh = TrackMeshBuilder.Build(openPath);
             trackMesh.AddComponent<MeshRenderer>().sharedMaterials = TrackMeshBuilder.Materials(layout);
-
-            // Piezas que se salen de la mesa.
-            PiecesOffTable = 0;
-            foreach (var smp in openPath.Samples)
-                if (Mathf.Abs(smp.position.x) > tableHalf.x || Mathf.Abs(smp.position.z) > tableHalf.y) { PiecesOffTable++; }
 
             // Flecha ámbar en el final abierto: ahí va la siguiente pieza.
             var end = openPath.Samples[openPath.Samples.Count - 1];
@@ -143,6 +191,16 @@ namespace RailRush.Create
             CustomTracks.AppendPieces(closed, Data);
             Check = CustomTracks.Close(closed);
             var closedPath = new TrackPath(closed, 0.02f);
+            // Se centra en la mesa la pista cerrada (la que se va a correr): así la salida se desplaza sola a un lado.
+            Fits(closedPath, closed.trackWidth, out var center);
+            targetOffset = -center;
+            PiecesOffTable = 0;
+            float edgePad = closed.trackWidth * 0.5f;
+            foreach (var smp in closedPath.Samples)
+            {
+                var t = ToTable(smp.position);
+                if (Mathf.Abs(t.x) + edgePad > tableHalf.x || Mathf.Abs(t.z) + edgePad > tableHalf.y) PiecesOffTable++;
+            }
             float closeStart = 0f;
             int userPieces = closed.pieces.Count - Check.closingPieces;
             if (userPieces > 0 && userPieces <= closedPath.Pieces.Count) closeStart = closedPath.Pieces[userPieces - 1].end;
@@ -262,7 +320,8 @@ namespace RailRush.Create
             if (!plane.Raycast(worldRay, out float dist) || dist > 6f) { HideHelpers(); return null; }
             var world = worldRay.GetPoint(dist);
             var local = trackRoot.InverseTransformPoint(world);
-            if (Mathf.Abs(local.x) > tableHalf.x || Mathf.Abs(local.z) > tableHalf.y) { HideHelpers(); return world; }
+            var onTable = tableRoot.InverseTransformPoint(world);
+            if (Mathf.Abs(onTable.x) > tableHalf.x || Mathf.Abs(onTable.z) > tableHalf.y) { HideHelpers(); return world; }
 
             if (Removing)
             {
@@ -379,6 +438,7 @@ namespace RailRush.Create
             if (Mathf.Abs(c.closingRise) > 0.001f) s += "  ·  " + F("baja {0:0} cm", -c.closingRise * 100f);
             if (!c.Ok) s += "\n<color=#FF5A4A>" + F("Se pisa consigo misma en {0} sitio(s) (aros rojos): sube una parte con rampas o usa cruces.", c.overlaps.Count) + "</color>";
             if (PiecesOffTable > 0) s += "\n<color=#FFB31A>" + T("Una parte se sale de la mesa.") + "</color>";
+            if (Rejected != null) s += "\n<color=#FFB31A>" + Rejected + "</color>";
             return s;
         }
 

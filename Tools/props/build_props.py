@@ -609,7 +609,9 @@ def export(ob, name, anchor=None):
                 norms += [n.x, n.z, n.y]
                 uvs += [uv[0], uv[1]]
             tri.append(idx)
-        subs.setdefault(mname, []).extend(tri)
+        # El cambio de ejes (y <-> z) refleja la malla: se invierte el orden de cada triángulo para que las caras
+        # miren hacia fuera en Unity (si no, se ven por dentro y el modelo parece transparente).
+        subs.setdefault(mname, []).extend((tri[0], tri[2], tri[1]))
     ev.to_mesh_clear()
     xs, ys, zs = verts[0::3], verts[1::3], verts[2::3]
     data = {

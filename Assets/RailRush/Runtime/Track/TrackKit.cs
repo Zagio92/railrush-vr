@@ -43,7 +43,7 @@ namespace RailRush.Track
         public const float Rise = 0.03f;
         public const float JumpLength = 0.5f;
         public const float JumpHeight = 0.028f;
-        public const float LoopRadius = 0.13f;
+        public const float LoopRadius = 0.18f;   // 36 cm de alto: con 26 cm el coche (rígido) asomaba por fuera de la curva
         /// <summary>Desplazamiento lateral de cada rizo (como en el Circuito del Rizo: 8 cm de hueco entre tramos).</summary>
         public const float LoopShift = 0.24f;
 
@@ -111,7 +111,7 @@ namespace RailRush.Track
             KitPiece.RampaBajada => T("Baja 3 cm."),
             KitPiece.Turbo => T("Con el gatillo, pasa de la velocidad punta."),
             KitPiece.Salto => T("Rampa, hueco y rampa. Ni lento ni a tope."),
-            KitPiece.Rizo => T("Vuelta vertical de 26 cm. Hay que entrar rápido."),
+            KitPiece.Rizo => T("Vuelta vertical de 36 cm. Hay que entrar rápido."),
             KitPiece.DobleRizo => T("Dos rizos seguidos."),
             _ => "",
         };
