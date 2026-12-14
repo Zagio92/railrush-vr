@@ -223,6 +223,7 @@ namespace RailRush.Core
                 // El escenario del bosque ya trae su terreno, árboles, rocas y el lago; el helipuerto va en su claro.
                 ForestScenery.Build(trackRoot);
                 helipad = layout.helipad;
+                pitsDecor = null;
             }
             else if (scenery && (customData == null || customData.scenery))
             {
