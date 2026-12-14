@@ -179,6 +179,8 @@ namespace RailRush.Cars
             visual?.Animate(this, dt);
         }
 
+        /// <summary>Gatillo máximo que llega al motor (1 = normal). Sin gasolina, el coche solo avanza a ritmo de reserva.</summary>
+        [System.NonSerialized] public float PowerLimit = 1f;
         /// <summary>Multiplica el agarre de los neumáticos según el polvo que pisan (1 = pista limpia).</summary>
         [System.NonSerialized] public float SurfaceGripScale = 1f;
         /// <summary>Frenado extra por arrastrar polvo (1/s, proporcional a la velocidad).</summary>
@@ -194,7 +196,7 @@ namespace RailRush.Cars
         void UpdateOnTrack(float dt)
         {
             bool control = !Frozen && InputEnabled && Driver != null;
-            Throttle = control ? Driver.Throttle : 0f;
+            Throttle = control ? Mathf.Min(Driver.Throttle, PowerLimit) : 0f;
 
             // En el aire (salto): sigue su parábola; el gatillo no hace nada hasta que aterrice.
             if (Airborne) { UpdateAirborne(dt); return; }

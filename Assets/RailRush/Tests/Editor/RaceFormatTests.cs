@@ -1,0 +1,103 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using RailRush.Race;
+using RailRush.Track;
+using RailRush.UI;
+using RailRush.Util;
+
+namespace RailRush.Tests
+{
+    /// <summary>Parrilla con varios coches por carril, resistencia con gasolina y textos de la Race TV.</summary>
+    public class RaceFormatTests
+    {
+        [Test]
+        public void Parrilla_CincoCochesEnDosCarriles()
+        {
+            var grid = StartingGrid.Build(5, 2, 1, 0.2f);
+            Assert.AreEqual(5, grid.Count);
+            // El jugador (primera plaza) sale el último de su carril.
+            Assert.AreEqual(1, grid[0].lane);
+            Assert.That(grid[0].back, Is.EqualTo(0.4f).Within(1e-5f));
+            var used = new HashSet<string>();
+            var positions = new HashSet<int>();
+            foreach (var s in grid)
+            {
+                Assert.IsTrue(used.Add(s.lane + "/" + s.back), "Dos coches en la misma plaza");
+                Assert.IsTrue(positions.Add(s.position));
+                Assert.That(s.position, Is.InRange(1, 5));
+            }
+            Assert.AreEqual(5, grid[0].position, "Con 5 coches el jugador sale el quinto");
+        }
+
+        [Test]
+        public void Parrilla_UnCochePorCarrilComoAntes()
+        {
+            var grid = StartingGrid.Build(4, 4, 2, 0.2f);
+            Assert.AreEqual(4, grid.Count);
+            foreach (var s in grid) Assert.AreEqual(0f, s.back, "Con un coche por carril todos salen en la línea");
+            Assert.AreEqual(2, grid[0].lane);
+        }
+
+        [Test]
+        public void CochesEnPista_Opciones()
+        {
+            CollectionAssert.AreEqual(new[] { 2, 3, 4, 5, 6 }, StartingGrid.CarOptions(2));
+            CollectionAssert.AreEqual(new[] { 4, 5, 6 }, StartingGrid.CarOptions(4));
+        }
+
+        [Test]
+        public void Vueltas_CuentanDesdeLaParrilla()
+        {
+            const float lap = 6f, back = 0.5f;
+            Assert.AreEqual(0, Racer.LapsFor(0f, back, lap));
+            Assert.AreEqual(0, Racer.LapsFor(back + lap - 0.01f, back, lap));
+            Assert.AreEqual(1, Racer.LapsFor(back + lap, back, lap));
+            Assert.AreEqual(2, Racer.LapsFor(2f * lap, 0f, lap));
+        }
+
+        [Test]
+        public void Gasolina_DepositoYReserva()
+        {
+            Assert.That(FuelSystem.Consumption(1f, FuelSystem.TankSeconds), Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(FuelSystem.Consumption(0f, 10f), Is.EqualTo(0f));
+            // Con un 75 % de gatillo medio, un depósito da para más de 3 minutos: 1 parada en 5 min, unas 4 en 15.
+            float seconds = 1f / FuelSystem.Consumption(0.75f, 1f);
+            Assert.That(seconds, Is.InRange(180f, 240f));
+        }
+
+        [Test]
+        public void ZonaDeBoxes_EnRecta()
+        {
+            foreach (var layout in new[] { TrackLibrary.CircuitoDelSur(), TrackLibrary.CircuitoDelValle(2), TrackLibrary.CircuitoDelValle(4), TrackLibrary.CircuitoDelPinar() })
+            {
+                var path = new TrackPath(layout);
+                FuelSystem.FindPitZone(path, null, out float start, out float len);
+                Assert.That(len, Is.GreaterThanOrEqualTo(0.3f), layout.displayName);
+                for (float d = 0f; d <= len; d += 0.05f)
+                {
+                    var smp = path.Evaluate(start + d);
+                    Assert.That(System.Math.Abs(smp.curvature), Is.LessThan(0.2f), layout.displayName + ": la zona de boxes tiene que ser recta");
+                }
+            }
+        }
+
+        [Test]
+        public void RaceTv_Reloj()
+        {
+            Assert.AreEqual("10:00", RaceTv.FormatClock(600f));
+            Assert.AreEqual("01:06", RaceTv.FormatClock(65.2f));
+            Assert.AreEqual("00:00", RaceTv.FormatClock(-3f));
+        }
+
+        [Test]
+        public void TextosNuevos_TraducidosAlIngles()
+        {
+            foreach (var es in new[]
+            {
+                "PARRILLA DE SALIDA", "RESULTADOS", "CLASIFICACIÓN", "EN DIRECTO", "BOXES", "GASOLINA", "DIF.",
+                "Resistencia:   {0} min   ›", "Coches en pista:   {0}   ›", "Poca gasolina: para en boxes", "¡Tiempo! Última vuelta",
+            })
+                Assert.IsTrue(Loc.HasEnglish(es), es);
+        }
+    }
+}

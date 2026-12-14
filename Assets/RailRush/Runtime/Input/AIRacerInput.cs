@@ -18,6 +18,9 @@ namespace RailRush.Input
     /// En las piezas de cambio de carril decide si cruzar: para adelantar a un coche que lleva delante,
     /// para coger el carril interior de la siguiente curva o, a veces, por variar. No cruza si el otro
     /// coche le va a cerrar el hueco.
+    ///
+    /// Con varios coches por carril (parrilla de 5 en 2 carriles) mira el tráfico: frena detrás del coche que lleva
+    /// delante en su carril en vez de embestirlo. En resistencia, para en boxes cuando se lo pide la gasolina.
     /// </summary>
     public class AIRacerInput : IRacerInput
     {
@@ -31,8 +34,20 @@ namespace RailRush.Input
         public float blockChance = 0f;
         public float crossingGap = 0.35f;
         public AIProfile Profile { get; private set; } = AIProfile.Prudente;
-        /// <summary>Otro coche de la carrera (para adelantar y no cerrarse en los cruces).</summary>
-        public SlotCar opponent;
+        /// <summary>Los demás coches de la carrera (para no embestirlos, adelantar y no cerrarse en los cruces).</summary>
+        public readonly List<SlotCar> others = new List<SlotCar>();
+        /// <summary>Atajo para carreras de dos: añade un rival a "others".</summary>
+        public SlotCar opponent
+        {
+            set { if (value != null && !others.Contains(value)) others.Add(value); }
+        }
+        /// <summary>Hueco (m, de parachoques a parachoques) que deja con el coche de delante en su carril.</summary>
+        public float followGap = 0.05f;
+
+        /// <summary>Resistencia: quiere parar en boxes (lo decide FuelSystem según la gasolina).</summary>
+        public bool PitRequested;
+        /// <summary>Punto de la vuelta (m) donde se para a repostar.</summary>
+        public float PitStopS;
 
         public float Throttle { get; private set; }
         public bool LaneChangePressed { get; private set; }
@@ -121,6 +136,15 @@ namespace RailRush.Input
                 allowed = Mathf.Min(allowed, vCorner + brake * d);
             }
 
+            allowed = Mathf.Min(allowed, TrafficLimit(path, brake));
+            if (PitRequested)
+            {
+                // Frenar para quedarse parado en el punto de repostaje (y no salir hasta tener gasolina).
+                float toPit = path.Wrap(PitStopS - car.S);
+                if (toPit > path.Length - 0.12f) toPit = 0f; // se ha pasado un poco: ya está dentro de la zona
+                if (toPit < 3f) allowed = Mathf.Min(allowed, brake * Mathf.Max(0f, toPit - 0.02f));
+            }
+
             float throttle = allowed / spec.maxSpeed;
             if (car.Speed > allowed) throttle = 0f;
             if (inLoop || (loopAhead && car.Speed <= allowed)) throttle = 1f;
@@ -128,6 +152,29 @@ namespace RailRush.Input
             Throttle = Mathf.Clamp01(throttle);
 
             DecideLaneChange(path);
+        }
+
+        /// <summary>
+        /// Velocidad máxima para no embestir al coche que va delante en el mismo carril (o que se le está metiendo en
+        /// él con un cambio de carril): la suya más lo que se puede frenar en el hueco que queda.
+        /// </summary>
+        float TrafficLimit(TrackPath path, float brake)
+        {
+            float limit = float.MaxValue;
+            float myLen = car.Spec.Size.z;
+            foreach (var o in others)
+            {
+                if (o == null || o == car || o.State != CarState.OnTrack) continue;
+                float ds = path.Wrap(o.S - car.S);
+                if (ds > 1.5f) continue;
+                bool inMyLane = Mathf.Abs(o.LaneOffset - car.LaneOffset) < 0.01f
+                                || (o.IsChangingLane && Mathf.Abs(path.Layout.LaneOffset(o.Lane) - car.LaneOffset) < 0.01f);
+                if (!inMyLane) continue;
+                // El origen del coche es la guía (en el morro): el hueco es la distancia menos el largo del de delante.
+                float gap = ds - Mathf.Max(o.Spec.Size.z, myLen) * 0.9f - followGap;
+                limit = Mathf.Min(limit, o.Speed + brake * Mathf.Max(0f, gap));
+            }
+            return limit;
         }
 
         /// <summary>
@@ -214,21 +261,27 @@ namespace RailRush.Input
         bool WantsToCross(TrackPath path, TrackPath.PieceSpan crossing)
         {
             float otherLane = path.Layout.LaneOffset(path.Layout.CrossLane(car.Lane));
-            if (opponent != null && opponent.State == CarState.OnTrack)
+            bool overtake = false, block = false;
+            foreach (var o in others)
             {
-                float ds = opponent.S - car.S;
+                if (o == null || o == car || o.State != CarState.OnTrack) continue;
+                float ds = o.S - car.S;
                 if (ds > path.Length * 0.5f) ds -= path.Length;
                 if (ds < -path.Length * 0.5f) ds += path.Length;
-                bool sameLane = Mathf.Abs(opponent.LaneOffset - car.LaneOffset) < 0.01f;
-                // No cruzar si el otro va justo al lado en el carril de destino: chocaríamos en el cruce.
-                if (!sameLane && Mathf.Abs(ds) < crossingGap) return false;
-                // Adelantar: lo lleva delante y cerca en el mismo carril.
-                if (sameLane && ds > 0f && ds < 1.0f) return Random.value < overtakeChance;
+                bool sameLane = Mathf.Abs(o.LaneOffset - car.LaneOffset) < 0.01f;
+                bool inTarget = Mathf.Abs(o.LaneOffset - otherLane) < 0.01f;
+                // No cruzar si hay alguien justo al lado en el carril de destino: chocaríamos en el cruce.
+                if (inTarget && Mathf.Abs(ds) < crossingGap) return false;
+                // Adelantar: lleva a alguien delante y cerca en el mismo carril (o parado en boxes).
+                if (sameLane && ds > 0f && ds < 1.0f) overtake = true;
                 // Cerrar la puerta: el otro viene pegado por detrás en el otro carril; cruzar a su carril
                 // le obliga a frenar detrás o a cambiar él.
-                if (!sameLane && ds < 0f && ds > -0.9f && Mathf.Abs(otherLane - opponent.LaneOffset) < 0.01f)
-                    return Random.value < blockChance;
+                if (inTarget && ds < 0f && ds > -0.9f) block = true;
             }
+            // En resistencia, con boxes pedido, no se cambia por capricho: se sigue en el carril.
+            if (overtake) return Random.value < overtakeChance;
+            if (block) return Random.value < blockChance;
+            if (PitRequested) return false;
             // Carril interior de la siguiente curva (más corto).
             for (float d = crossing.Length; d < crossing.Length + 2.5f; d += 0.1f)
             {

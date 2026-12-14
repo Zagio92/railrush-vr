@@ -27,6 +27,7 @@ namespace RailRush.Track
             var go = new GameObject("Ambientación");
             go.transform.SetParent(root, false);
             var ctx = new Context(path, area, seed) { Root = go.transform };
+            PitsAt = null;
 
             // Rally: diorama de montaña en vez de circuito (sin tribuna, boxes ni pancartas).
             if (path.Layout.rally)
@@ -53,6 +54,9 @@ namespace RailRush.Track
             ctx.CreateColliders(go.transform);
             return go;
         }
+
+        /// <summary>Boxes que dejó la última ambientación: x = punto de la vuelta (m) de su centro, y = largo (m); o null.</summary>
+        public static Vector2? PitsAt { get; private set; }
 
         /// <summary>Radio del helipuerto del comisario de pista (dron).</summary>
         public const float HelipadRadius = 0.11f;
@@ -660,6 +664,7 @@ namespace RailRush.Track
             float offset = 0f;
             while (len > 0.3f && !FitAlong(ctx, s, side, len, depth, EdgeHalf + 0.05f, out offset)) len -= 0.1f;
             if (len <= 0.3f) return;
+            PitsAt = new Vector2(ctx.Path.Wrap(s), len);
 
             var smp = ctx.Path.Evaluate(s);
             var fwd = smp.forward; fwd.y = 0f; fwd.Normalize();

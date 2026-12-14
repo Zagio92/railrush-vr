@@ -212,10 +212,12 @@ namespace RailRush.Core
             {
                 TrackScenery.Build(trackRoot, Path, areaRect);
                 helipad = TrackScenery.Helipad;
+                pitsDecor = TrackScenery.PitsAt;
             }
             else
             {
                 helipad = TrackScenery.FindHelipad(Path, areaRect);
+                pitsDecor = null;
             }
 
             this.trackRoot = trackRoot;
@@ -251,6 +253,14 @@ namespace RailRush.Core
                 outward.y = 0f;
                 var boardPos = side + outward.normalized * 0.25f + toPlayer.normalized * 0.35f;
                 Records = RecordsBoard.Build(boardPos, near - boardPos, Area.Surface.position.y + 0.6f, layout.trackId, layout.displayName, Rig);
+                // Race TV: pantalla grande al otro lateral, frente al tablón de récords, mirando al jugador.
+                var tvSide = root.TransformPoint(spots[(start + 1) % spots.Count].floorPosition);
+                var tvOut = tvSide - center;
+                tvOut.y = 0f;
+                var tvPos = tvSide + tvOut.normalized * 0.35f + toPlayer.normalized * 0.2f;
+                Tv = RaceTv.Build(tvPos, near - tvPos, Area.Surface.position.y + 1.15f, layout.displayName);
+                Tv.SetTrackId(layout.trackId);
+                worldObjects.Add(Tv.gameObject);
                 Records.CanInteract = () => Race == null || Race.Phase == RacePhase.Finished || (Menu != null && Menu.IsOpen);
                 worldObjects.Add(Records.gameObject);
             }
@@ -260,7 +270,7 @@ namespace RailRush.Core
             {
                 Menu = MainMenu.Build(Rig, track, Path.Layout.LaneCount);
                 worldObjects.Add(Menu.gameObject);
-                Menu.Play += sel => StartSession(sel.mode == RaceMode.ContraIA, sel.car, sel.laps, sel.rivals, sel.difficulty, sel.lane);
+                Menu.Play += sel => StartSession(sel.mode == RaceMode.ContraIA, sel.car, sel.laps, sel.rivals, sel.difficulty, sel.lane, sel.cars, sel.minutes);
                 Menu.LaneFinder = FindLane;
                 Menu.TrackChanged += ChangeTrack;
                 Menu.EditTrack += EnterWorkshop;
@@ -319,6 +329,8 @@ namespace RailRush.Core
 
         Transform trackRoot;
         Vector2? helipad;
+        /// <summary>Boxes del decorado (punto de la vuelta y largo), para la zona de repostaje.</summary>
+        Vector2? pitsDecor;
         StartLights lights;
         string trackId;
         readonly List<GameObject> sessionObjects = new List<GameObject>();
@@ -327,11 +339,22 @@ namespace RailRush.Core
         /// <summary>Polvo del rally (null en asfalto).</summary>
         public SurfacePowder Powder { get; private set; }
         public TimingBoard Board { get; private set; }
+        /// <summary>Pantalla grande de retransmisión: parrilla, posiciones en directo y resultados.</summary>
+        public RaceTv Tv { get; private set; }
+
+        /// <summary>Máximo de coches en pista (rendimiento en Quest).</summary>
+        public const int MaxCars = 6;
+        /// <summary>Hueco entre filas de la parrilla, además del largo del coche (m).</summary>
+        const float GridGap = 0.07f;
         public RecordsBoard Records { get; private set; }
 
         /// <summary>Monta una carrera: coches, marcador y semáforo. Se llama desde el menú.</summary>
         /// <param name="chosenLane">Carril del jugador elegido en el menú (dejando el coche en la pista); -1 = el de siempre.</param>
-        public void StartSession(bool withAI, CarModelChoice car, int lapCount, RivalMix rivals = RivalMix.Variados, AIDifficulty difficulty = AIDifficulty.Normal, int chosenLane = -1)
+        /// <param name="carCount">Coches en pista contra la IA, jugador incluido (0 = uno por carril). Con más coches que carriles
+        /// se sale en filas y varios comparten carril.</param>
+        /// <param name="enduranceMinutes">Carrera de resistencia de estos minutos, con gasolina y boxes (0 = por vueltas).</param>
+        public void StartSession(bool withAI, CarModelChoice car, int lapCount, RivalMix rivals = RivalMix.Variados, AIDifficulty difficulty = AIDifficulty.Normal, int chosenLane = -1,
+                                 int carCount = 0, int enduranceMinutes = 0)
         {
             EndSession();
             if (Menu != null) Menu.Close();
@@ -342,7 +365,10 @@ namespace RailRush.Core
             Race = new GameObject("Carrera").AddComponent<RaceController>();
             Race.TrackId = trackId;
             // La contrarreloj no tiene límite de vueltas: se sale con el botón Menú.
-            Race.Setup(lights, withAI ? lapCount : 0);
+            // La resistencia tampoco: termina por tiempo.
+            bool endurance = withAI && enduranceMinutes > 0;
+            Race.Setup(lights, withAI && !endurance ? lapCount : 0);
+            if (endurance) Race.RaceDuration = enduranceMinutes * 60f;
             sessionObjects.Add(Race.gameObject);
 
             // Contrarreloj: medallas a partir de la vuelta ideal con la física del coche del jugador.
@@ -372,6 +398,17 @@ namespace RailRush.Core
             rivalChoice = rivalCars[firstRival];
             CarCatalog.Apply(rivalCar, rivalChoice);
             int playerLaneUsed = Mathf.Clamp(chosenLane >= 0 ? chosenLane : Path.Layout.LaneCount > 2 ? playerLane + 1 : playerLane, 0, Path.Layout.LaneCount - 1);
+            // Parrilla: un coche por carril o, con más coches, en filas (el jugador sale el último de su carril).
+            int lanes = Path.Layout.LaneCount;
+            int cars = withAI ? Mathf.Clamp(carCount > 0 ? carCount : lanes, 2, MaxCars) : 1;
+            float maxLen = Mathf.Max(playerCar.Size.z, rivalCar.Size.z);
+            foreach (var c in CarCatalog.All)
+            {
+                var probe = new CarSpec();
+                CarCatalog.Apply(probe, c);
+                maxLen = Mathf.Max(maxLen, probe.Size.z);
+            }
+            var grid = StartingGrid.Build(cars, lanes, playerLaneUsed, maxLen + GridGap);
             // Mejoras del garaje, sobre una copia (el coche del Inspector y las medallas usan la física de serie).
             var playerSpec = CloneSpec(playerCar);
             Progression.ApplyUpgrades(playerSpec, car);
@@ -383,7 +420,9 @@ namespace RailRush.Core
             var playerCarObj = CreateCar("Coche jugador", trackRoot, playerLaneUsed, playerSpec, playerInput);
             playerCarObj.gameObject.AddComponent<CarFeedback>().playerInput = playerInput;
             sessionObjects.Add(playerCarObj.gameObject);
-            Race.AddRacer(T("Tú"), playerCarObj, playerInput, true, playerLaneUsed);
+            var playerRacer = Race.AddRacer(T("Tú"), playerCarObj, playerInput, true, playerLaneUsed, grid[0].back);
+            playerRacer.GridPosition = grid[0].position;
+            playerRacer.Color = RaceTv.PlayerColor;
 
             // Fantasma: se graba siempre la vuelta del jugador; en contrarreloj se ve la mejor.
             var bestGhost = GhostLap.Load(trackId);
@@ -398,32 +437,41 @@ namespace RailRush.Core
 
             if (withAI)
             {
-                // Un rival en cada carril libre (1 en pistas de 2 carriles, 3 en las de 4).
-                int lanes = Path.Layout.LaneCount;
-                int rivalCount = lanes - 1;
-                int n = 0;
+                // Un rival en cada plaza de la parrilla (por defecto, uno en cada carril libre).
+                int rivalCount = grid.Count - 1;
                 var names = new List<string>();
-                for (int lane = 0; lane < lanes; lane++)
+                var aiInputs = new List<AIRacerInput>();
+                var allCars = new List<SlotCar> { playerCarObj };
+                for (int n = 0; n < rivalCount; n++)
                 {
-                    if (lane == playerLaneUsed) continue;
+                    var slot = grid[n + 1];
                     var spec = n == 0 ? rivalCar : CloneSpec(rivalCar);
                     var choice = rivalCars[(firstRival + n) % rivalCars.Count];
                     CarCatalog.Apply(spec, choice);
                     int repeat = n / rivalCars.Count; // segundo coche igual: otra decoración
                     if (repeat > 0) CarCatalog.Livery(spec, choice, repeat);
-                    var aiCar = CreateCar("Coche IA " + (n + 1), trackRoot, lane, spec, null);
-                    var ai = new AIRacerInput(aiCar) { opponent = playerCarObj };
+                    var aiCar = CreateCar("Coche IA " + (n + 1), trackRoot, slot.lane, spec, null);
+                    var ai = new AIRacerInput(aiCar);
                     var profile = AIProfiles.ProfileFor(rivals, n, rivalCount);
                     ai.Apply(profile, difficulty);
                     aiCar.Driver = ai;
                     aiCar.gameObject.AddComponent<CarFeedback>();
                     sessionObjects.Add(aiCar.gameObject);
-                    string name = lanes > 2 ? $"{spec.displayName} {n + 1}" : spec.displayName;
-                    Race.AddRacer(name, aiCar, ai, false, lane);
+                    // Segundo coche del mismo modelo: con su número de unidad ("Saeta 57 #2").
+                    string name = repeat > 0 ? $"{spec.displayName} #{repeat + 1}" : spec.displayName;
+                    var racer = Race.AddRacer(name, aiCar, ai, false, slot.lane, slot.back);
+                    racer.GridPosition = slot.position;
+                    racer.Color = RaceTv.RivalColor(n);
                     names.Add(AIProfiles.Name(profile).ToLowerInvariant());
-                    n++;
+                    aiInputs.Add(ai);
+                    allCars.Add(aiCar);
                 }
-                startMessage = (names.Count == 1 ? T("Rival ") : T("Rivales: ")) + string.Join(", ", names) + " · " + AIProfiles.Name(difficulty);
+                // Cada piloto de la IA ve a todos los demás coches (tráfico, adelantamientos y cruces).
+                foreach (var ai in aiInputs) ai.others.AddRange(allCars);
+                // Con muchos rivales la lista de perfiles no cabe: se resume.
+                string who = names.Count <= 3 ? string.Join(", ", names) : F("{0} coches", names.Count);
+                startMessage = (names.Count == 1 ? T("Rival ") : T("Rivales: ")) + who + " · " + AIProfiles.Name(difficulty);
+                if (endurance) startMessage += "\n" + F("Resistencia {0} min · para en boxes a repostar", enduranceMinutes);
             }
             else
             {
@@ -440,6 +488,8 @@ namespace RailRush.Core
                 sessionObjects.Add(marshal.gameObject);
             }
             if (Powder != null) { Powder.ClearCars(); Powder.ResetPowder(); }
+            // Resistencia: gasolina y zona de boxes frente al edificio de boxes del decorado.
+            if (endurance) FuelSystem.Attach(Race, Path, trackRoot, pitsDecor);
             foreach (var go in sessionObjects.ToArray())
             {
                 if (go == null || !go.TryGetComponent<SlotCar>(out var sc)) continue;
@@ -456,6 +506,7 @@ namespace RailRush.Core
             if (!customTrack) ProgressTracker.Attach(Race, Race.TimeTrial, difficulty, layout.rally);
             sessionObjects.Add(RaceHud.Build(Race, Rig, Area).gameObject);
             if (Board != null) Board.SetRace(Race);
+            if (Tv != null) Tv.SetRace(Race);
             // Cada vuelta del jugador va a la clasificación (se queda la mejor por piloto y coche).
             string recordTrack = trackId;
             Race.LapCompleted += r =>
@@ -474,6 +525,7 @@ namespace RailRush.Core
             sessionObjects.Clear();
             Race = null;
             if (Board != null) Board.SetRace(null);
+            if (Tv != null) Tv.SetRace(null);
             Time.timeScale = 1f;
             Time.fixedDeltaTime = 1f / 72f;
         }
