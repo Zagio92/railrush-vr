@@ -27,6 +27,7 @@ namespace RailRush.Track
             var go = new GameObject("Ambientación");
             go.transform.SetParent(root, false);
             var ctx = new Context(path, area, seed) { Root = go.transform };
+            PitsAt = null;
 
             // Rally: diorama de montaña en vez de circuito (sin tribuna, boxes ni pancartas).
             if (path.Layout.rally)
@@ -37,6 +38,7 @@ namespace RailRush.Track
                 return go;
             }
 
+            ReservePitRoad(ctx);
             BuildGravelAndBarriers(ctx);
             BuildMainStraight(ctx);
             BuildAdBoards(ctx);
@@ -54,6 +56,9 @@ namespace RailRush.Track
             return go;
         }
 
+        /// <summary>Boxes que dejó la última ambientación: x = punto de la vuelta (m) de su centro, y = largo (m); o null.</summary>
+        public static Vector2? PitsAt { get; private set; }
+
         /// <summary>Radio del helipuerto del comisario de pista (dron).</summary>
         public const float HelipadRadius = 0.11f;
 
@@ -64,7 +69,9 @@ namespace RailRush.Track
         public static Vector2? FindHelipad(TrackPath path, Rect area)
         {
             EdgeHalf = path.Layout.trackWidth * 0.5f + path.MaxLaneSplit * 0.5f + 0.022f;
-            return FindHelipad(new Context(path, area, 1));
+            var ctx = new Context(path, area, 1);
+            ReservePitRoad(ctx);
+            return FindHelipad(ctx);
         }
 
         /// <summary>
@@ -484,7 +491,14 @@ namespace RailRush.Track
             // Tribuna en el lado con más sitio y boxes en el otro. Si al otro lado no caben,
             // ambos van en el mismo lado: tribuna tras la meta y boxes antes (el pórtico queda entre medias).
             float standSide = Room(ctx, mid, +1f) >= Room(ctx, mid, -1f) ? 1f : -1f;
-            if (Room(ctx, mid, -standSide) >= 0.3f)
+            if (path.HasPitLane)
+            {
+                // Con calle de boxes: el edificio de boxes detrás de ella y la tribuna enfrente.
+                standSide = -path.PitSide;
+                Grandstand(ctx, mid + 0.1f, standSide, Mathf.Min(1.1f, total - 0.5f));
+                Pits(ctx, path.PitStopS, path.PitSide, Mathf.Clamp(path.PitLaneLength + 0.2f, 0.4f, 0.9f));
+            }
+            else if (Room(ctx, mid, -standSide) >= 0.3f)
             {
                 Grandstand(ctx, mid + 0.1f, standSide, Mathf.Min(1.1f, total - 0.5f));
                 Pits(ctx, mid, -standSide, Mathf.Min(0.9f, total - 0.6f));
@@ -521,6 +535,26 @@ namespace RailRush.Track
             return room;
         }
 
+        /// <summary>La calle de boxes es parte de la pista: ni decorado ni hierba encima.</summary>
+        static void ReservePitRoad(Context ctx)
+        {
+            var path = ctx.Path;
+            if (!path.HasPitLane) return;
+            float w = path.PitRoadWidth;
+            foreach (var span in path.Pieces)
+            {
+                if (!span.piece.IsPit) continue;
+                for (float s = span.start; s <= span.end; s += 0.03f)
+                {
+                    var smp = path.Evaluate(s);
+                    var p3 = smp.position + smp.right * path.PitSide * (path.HalfWidth(smp) + w * 0.5f);
+                    var p = new Vector2(p3.x, p3.z);
+                    ctx.Occupy(p, w * 0.5f + 0.012f);
+                    ctx.NoGrass(p, w * 0.5f + 0.02f);
+                }
+            }
+        }
+
         /// <summary>Busca a qué distancia lateral cabe un bloque de fondo <paramref name="depth"/> a lo largo de [s-len/2, s+len/2].</summary>
         static bool FitAlong(Context ctx, float s, float side, float len, float depth, float startOffset, out float offset)
         {
@@ -534,7 +568,7 @@ namespace RailRush.Track
                     {
                         var p3 = smp.position + smp.right * side * d;
                         var p = new Vector2(p3.x, p3.z);
-                        if (!ctx.InArea(p, 0.02f) || ctx.Clearance(p, 0.5f, s + u, d + 0.35f) < EdgeHalf + 0.03f) { ok = false; break; }
+                        if (!ctx.InArea(p, 0.02f) || ctx.Clearance(p, 0.5f, s + u, d + 0.35f) < EdgeHalf + 0.03f || !ctx.FreeOfDecor(p, 0.004f)) { ok = false; break; }
                     }
                 }
                 if (ok) return true;
@@ -660,6 +694,7 @@ namespace RailRush.Track
             float offset = 0f;
             while (len > 0.3f && !FitAlong(ctx, s, side, len, depth, EdgeHalf + 0.05f, out offset)) len -= 0.1f;
             if (len <= 0.3f) return;
+            PitsAt = new Vector2(ctx.Path.Wrap(s), len);
 
             var smp = ctx.Path.Evaluate(s);
             var fwd = smp.forward; fwd.y = 0f; fwd.Normalize();
@@ -711,7 +746,7 @@ namespace RailRush.Track
             foreach (var span in path.Pieces)
             {
                 if (span.piece.type == PieceType.Curve || span.piece.type == PieceType.Loop || span.Length < 0.5f) continue;
-                if (span.piece.label == "Recta de meta") continue; // ahí van tribuna y boxes
+                if (span.piece.label == "Recta de meta" || span.piece.IsPit) continue; // ahí van tribuna y boxes
                 for (float side = -1f; side <= 1f; side += 2f)
                 {
                     for (float s = span.start + 0.12f; s + 0.16f < span.end - 0.08f; s += 0.24f)

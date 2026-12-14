@@ -101,6 +101,19 @@ namespace RailRush.UI
             gl.text = T("Agarre");
         }
 
+        /// <summary>Sin avisos: puesto (contra la IA) y, en resistencia, la gasolina o el repostaje.</summary>
+        string Status(Racer p)
+        {
+            if (race.TimeTrial || race.Racers.Count < 2) return "";
+            string pos = F("P{0}/{1}", race.PositionOf(p), race.Racers.Count);
+            if (!race.Endurance) return pos;
+            if (p.Refuelling) return F("Repostando {0:0} %", p.Fuel * 100f);
+            if (p.Car.InPitLane) return T("En boxes: para con el gatillo suelto");
+            string fuel = F("Gasolina {0:0} %", p.Fuel * 100f);
+            if (p.Fuel < FuelSystem.LowFuel) fuel = "<color=#FF5544>" + fuel + "</color>";
+            return pos + "  ·  " + fuel;
+        }
+
         static RectTransform NewRect(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pos, Vector2 size)
         {
             var go = new GameObject(name, typeof(RectTransform));
@@ -187,7 +200,7 @@ namespace RailRush.UI
             else
             {
                 messageTimer -= Time.unscaledDeltaTime;
-                centerText.text = messageTimer > 0f ? message : (car.LaneChangeArmed ? T("Cambio de carril preparado") : "");
+                centerText.text = messageTimer > 0f ? message : car.LaneChangeArmed ? T("Cambio de carril preparado") : Status(p);
             }
 
             footerText.text = race.Phase == RacePhase.Finished

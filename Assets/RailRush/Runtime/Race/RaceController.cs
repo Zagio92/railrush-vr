@@ -39,6 +39,16 @@ namespace RailRush.Race
         /// <summary>Tiempos de las medallas de este circuito (solo en contrarreloj).</summary>
         public MedalTimes MedalTargets { get; set; }
 
+        /// <summary>Carrera de resistencia: duración en segundos (0 = carrera por vueltas).</summary>
+        public float RaceDuration { get; set; }
+        public bool Endurance => RaceDuration > 0f;
+        /// <summary>Segundos desde el verde.</summary>
+        public float RaceTime { get; private set; }
+        /// <summary>Resistencia: tiempo que queda (0 al cumplirse; entonces cada coche termina al cruzar la meta).</summary>
+        public float TimeLeft => Endurance ? Mathf.Max(0f, RaceDuration - RaceTime) : 0f;
+        /// <summary>Resistencia: se ha cumplido el tiempo y se corre la última vuelta.</summary>
+        public bool TimeUp { get; private set; }
+
         /// <summary>Mensaje temporal para el marcador ("¡Vuelta rápida!", "Fuera de pista"...).</summary>
         public event Action<string, float> Message;
         public event Action<Racer> LapCompleted;
@@ -51,6 +61,8 @@ namespace RailRush.Race
 
         readonly List<Racer> racers = new List<Racer>();
         readonly List<int> gridLanes = new List<int>();
+        readonly List<Racer> standings = new List<Racer>();
+        int standingsFrame = -1;
         StartLights lights;
         float timer;
         float greenDelay;
@@ -71,9 +83,15 @@ namespace RailRush.Race
             baseFixedDelta = Time.fixedDeltaTime;
         }
 
-        public Racer AddRacer(string name, SlotCar car, IRacerInput input, bool isPlayer, int lane)
+        /// <param name="gridBack">Metros por detrás de la meta en los que sale (filas de la parrilla).</param>
+        public Racer AddRacer(string name, SlotCar car, IRacerInput input, bool isPlayer, int lane, float gridBack = 0f)
         {
-            var r = new Racer(name, car, input, isPlayer);
+            var r = new Racer(name, car, input, isPlayer)
+            {
+                GridBack = Mathf.Max(0f, gridBack),
+                GridPosition = racers.Count + 1,
+                Number = isPlayer ? 25 : 7 + 4 * racers.Count,
+            };
             racers.Add(r);
             gridLanes.Add(lane);
             if (isPlayer)
@@ -86,6 +104,23 @@ namespace RailRush.Race
             return r;
         }
 
+        /// <summary>Pilotos en el orden de la carrera (se calcula una vez por frame).</summary>
+        public IReadOnlyList<Racer> Standings
+        {
+            get
+            {
+                if (standingsFrame != Time.frameCount || standings.Count != racers.Count)
+                {
+                    standingsFrame = Time.frameCount;
+                    RaceStandings.Sort(racers, standings);
+                }
+                return standings;
+            }
+        }
+
+        /// <summary>Puesto actual de un piloto (1 = primero).</summary>
+        public int PositionOf(Racer r) => RaceStandings.PositionOf(racers, r);
+
         /// <summary>Muestra un mensaje en el marcador.</summary>
         public void Announce(string text, float seconds) => Message?.Invoke(text, seconds);
 
@@ -93,11 +128,14 @@ namespace RailRush.Race
         {
             for (int i = 0; i < racers.Count; i++)
             {
-                racers[i].Car.ResetTo(0f, gridLanes[i]);
+                racers[i].Car.ResetTo(-racers[i].GridBack, gridLanes[i]);
+                racers[i].Car.PowerLimit = 1f;
                 racers[i].ResetTimes();
             }
             Phase = RacePhase.Countdown;
             timer = 0f;
+            RaceTime = 0f;
+            TimeUp = false;
             greenDelay = UnityEngine.Random.Range(0.3f, 1.1f);
             LightStage = 0;
             lastStage = -1;
@@ -152,10 +190,16 @@ namespace RailRush.Race
                 lights?.Show(0);
             }
             timer += dt;
+            RaceTime += dt;
+            if (Endurance && !TimeUp && RaceTime >= RaceDuration)
+            {
+                TimeUp = true;
+                Message?.Invoke(T("¡Tiempo! Última vuelta"), 2f);
+            }
 
             foreach (var r in racers)
             {
-                if (!r.Tick(dt, totalLaps)) continue;
+                if (!r.Tick(dt, totalLaps, TimeUp)) continue;
                 LapCompleted?.Invoke(r);
                 if (r.IsPlayer)
                 {
@@ -188,7 +232,8 @@ namespace RailRush.Race
                 }
                 else if (r.Finished)
                 {
-                    r.Car.InputEnabled = false;
+                    // Vuelta de enfriamiento a medio gas: parado en la pista estorbaría a los que comparten su carril.
+                    r.Car.PowerLimit = 0.5f;
                 }
             }
         }

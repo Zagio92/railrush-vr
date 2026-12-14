@@ -21,7 +21,8 @@ namespace RailRush.UI
     public enum RaceMode
     {
         Contrarreloj,   // solo, contra el reloj
-        ContraIA,       // un rival controlado por la IA
+        ContraIA,       // carrera por vueltas contra la IA
+        Resistencia,    // carrera por tiempo contra la IA, con gasolina y boxes
     }
 
     /// <summary>Lo que el jugador ha elegido en el menú.</summary>
@@ -31,6 +32,10 @@ namespace RailRush.UI
         public CarModelChoice car;
         public int laps;
         public RivalMix rivals;
+        /// <summary>Coches en pista contra la IA, jugador incluido (con más que carriles, varios comparten carril).</summary>
+        public int cars;
+        /// <summary>Resistencia: minutos de carrera (0 = carrera por vueltas).</summary>
+        public int minutes;
         public AIDifficulty difficulty;
         /// <summary>Carril elegido dejando el coche sobre la pista (-1 = el de siempre).</summary>
         public int lane;
@@ -70,12 +75,15 @@ namespace RailRush.UI
         TrackChoice track;
 
         static readonly int[] LapOptions = { 3, 5, 10, 20 };
+        /// <summary>Duración de las carreras de resistencia, en minutos.</summary>
+        static readonly int[] MinuteOptions = { 5, 10, 15 };
         const float Width = 1280f, Height = 1080f, Scale = 0.0007f;
         // Panel principal (el carril de iconos va a su izquierda y las pestañas debajo).
         const float PanelX = 0f, PanelY = 0f, PanelW = 1240f, PanelH = 1040f;
         const float Left = -470f, Right = 610f, ContentTop = 330f, ContentBottom = -375f;
         const string PrefCar = "railrush_coche", PrefLaps = "railrush_vueltas", PrefMode = "railrush_modo";
         const string PrefRivals = "railrush_rivales", PrefDifficulty = "railrush_dificultad";
+        const string PrefCars = "railrush_coches_en_pista", PrefMinutes = "railrush_resistencia_min";
         const float PaintInterval = 0.08f;
 
         enum Page { Car, Upgrades, Race, Tracks, Records, Settings, Shop, Create, Workshop }
@@ -142,7 +150,8 @@ namespace RailRush.UI
 
         // Carrera.
         RaceMode mode = RaceMode.ContraIA;
-        MenuButton lapsButton, rivalsButton, difficultyButton, goButton, timeTrialToggle, aiToggle;
+        MenuButton lapsButton, rivalsButton, difficultyButton, carsButton, goButton, timeTrialToggle, aiToggle, enduranceToggle;
+        int minutesIndex;
         Text raceTrackName, raceTrackInfo, raceDesc;
         RawImage raceMap;
 
@@ -153,6 +162,9 @@ namespace RailRush.UI
         int lapIndex = 1;
         int rivalsIndex;
         int difficultyIndex = 1;
+        int carsIndex;
+        int laneCount = 2;
+        int[] carOptions = { 2 };
 
         public bool IsOpen => gameObject.activeSelf;
 
@@ -163,6 +175,7 @@ namespace RailRush.UI
             var menu = go.AddComponent<MainMenu>();
             menu.rig = rig;
             menu.track = track;
+            menu.laneCount = Mathf.Max(1, laneCount);
             menu.workshop = workshop;
             menu.BuildInternal();
             return menu;
@@ -187,7 +200,11 @@ namespace RailRush.UI
             lapIndex = Mathf.Max(0, Array.IndexOf(LapOptions, PlayerPrefs.GetInt(PrefLaps, 5)));
             rivalsIndex = Mathf.Max(0, Array.IndexOf(AIProfiles.Mixes, (RivalMix)PlayerPrefs.GetInt(PrefRivals, 0)));
             difficultyIndex = Mathf.Max(0, Array.IndexOf(AIProfiles.Levels, (AIDifficulty)PlayerPrefs.GetInt(PrefDifficulty, (int)AIDifficulty.Normal)));
-            mode = PlayerPrefs.GetInt(PrefMode, (int)RaceMode.ContraIA) == (int)RaceMode.Contrarreloj ? RaceMode.Contrarreloj : RaceMode.ContraIA;
+            carOptions = StartingGrid.CarOptions(laneCount);
+            carsIndex = Mathf.Max(0, Array.IndexOf(carOptions, PlayerPrefs.GetInt(PrefCars, laneCount)));
+            int savedMode = PlayerPrefs.GetInt(PrefMode, (int)RaceMode.ContraIA);
+            mode = savedMode == (int)RaceMode.Contrarreloj ? RaceMode.Contrarreloj : savedMode == (int)RaceMode.Resistencia ? RaceMode.Resistencia : RaceMode.ContraIA;
+            minutesIndex = Mathf.Max(0, Array.IndexOf(MinuteOptions, PlayerPrefs.GetInt(PrefMinutes, 5)));
 
             BuildFrame();
             BuildRail();
@@ -477,20 +494,29 @@ namespace RailRush.UI
             const float rx0 = 180f, rx1 = Right;
             float rcx = (rx0 + rx1) * 0.5f, rw = rx1 - rx0;
             UiKit.Label(p, T("MODO"), UiKit.BodySemi, 22, new Vector2(rcx, ContentTop - 18f), new Vector2(rw, 30f), UiKit.Blue);
-            timeTrialToggle = AddButton(list, p, T("CONTRARRELOJ"), new Vector2(rx0 + rw * 0.25f - 4f, ContentTop - 72f), new Vector2(rw * 0.5f - 8f, 62f), () => SetMode(RaceMode.Contrarreloj), Style.Toggle);
+            // Tres modos (pedido de Sergio): contrarreloj, carrera por vueltas y resistencia.
+            float tw = rw / 3f;
+            timeTrialToggle = AddButton(list, p, T("CONTRARRELOJ"), new Vector2(rx0 + tw * 0.5f, ContentTop - 72f), new Vector2(tw - 8f, 62f), () => SetMode(RaceMode.Contrarreloj), Style.Toggle);
             timeTrialToggle.selected = () => mode == RaceMode.Contrarreloj;
-            aiToggle = AddButton(list, p, T("CONTRA LA IA"), new Vector2(rx0 + rw * 0.75f + 4f, ContentTop - 72f), new Vector2(rw * 0.5f - 8f, 62f), () => SetMode(RaceMode.ContraIA), Style.Toggle);
+            aiToggle = AddButton(list, p, T("POR VUELTAS"), new Vector2(rx0 + tw * 1.5f, ContentTop - 72f), new Vector2(tw - 8f, 62f), () => SetMode(RaceMode.ContraIA), Style.Toggle);
             aiToggle.selected = () => mode == RaceMode.ContraIA;
-            foreach (var tg in new[] { timeTrialToggle, aiToggle })
+            enduranceToggle = AddButton(list, p, T("RESISTENCIA"), new Vector2(rx0 + tw * 2.5f, ContentTop - 72f), new Vector2(tw - 8f, 62f), () => SetMode(RaceMode.Resistencia), Style.Toggle);
+            enduranceToggle.selected = () => mode == RaceMode.Resistencia;
+            foreach (var tg in new[] { timeTrialToggle, aiToggle, enduranceToggle })
             {
-                tg.label.fontSize = tg.label.resizeTextMaxSize = 22;
-                tg.label.horizontalOverflow = HorizontalWrapMode.Overflow;
+                // Tres botones en el ancho de dos: letra algo menor y, si no cabe, se reduce (nunca se sale del botón).
+                tg.label.fontSize = tg.label.resizeTextMaxSize = 19;
+                tg.label.horizontalOverflow = HorizontalWrapMode.Wrap;
+                tg.label.resizeTextForBestFit = true;
+                tg.label.resizeTextMinSize = 12;
+                tg.label.rectTransform.sizeDelta = new Vector2(tw - 18f, 56f);
             }
             UiKit.Label(p, T("AJUSTES DE CARRERA"), UiKit.BodySemi, 22, new Vector2(rcx, ContentTop - 140f), new Vector2(rw, 30f), UiKit.Blue);
             lapsButton = AddButton(list, p, "", new Vector2(rcx, ContentTop - 192f), new Vector2(rw, 58f), CycleLaps);
             rivalsButton = AddButton(list, p, "", new Vector2(rcx, ContentTop - 260f), new Vector2(rw, 58f), CycleRivals);
             difficultyButton = AddButton(list, p, "", new Vector2(rcx, ContentTop - 328f), new Vector2(rw, 58f), CycleDifficulty);
-            raceDesc = UiKit.Label(p, "", UiKit.Body, 20, new Vector2(rcx, -95f), new Vector2(rw, 100f), UiKit.Soft, TextAnchor.UpperLeft);
+            carsButton = AddButton(list, p, "", new Vector2(rcx, ContentTop - 396f), new Vector2(rw, 58f), CycleCars);
+            raceDesc = UiKit.Label(p, "", UiKit.Body, 20, new Vector2(rcx, -165f), new Vector2(rw, 100f), UiKit.Soft, TextAnchor.UpperLeft);
             // El botón de salir está en la barra inferior (BuildTabs).
         }
 
@@ -685,13 +711,18 @@ namespace RailRush.UI
             bool rally = TrackLibrary.IsRally(track);
             if (rally) mode = RaceMode.Contrarreloj;
             bool unlocked = Unlocks.IsUnlocked(track);
-            aiToggle.enabled = !rally;
-            bool ai = mode == RaceMode.ContraIA;
-            lapsButton.label.text = ai ? F("Vueltas:   {0}   ›", LapOptions[lapIndex]) : T("Vueltas:   sin límite");
+            aiToggle.enabled = enduranceToggle.enabled = !rally;
+            bool endurance = mode == RaceMode.Resistencia;
+            bool ai = mode == RaceMode.ContraIA || endurance;
+            lapsButton.label.text = !ai ? T("Vueltas:   sin límite")
+                : endurance ? F("Duración:   {0} min   ›", MinuteOptions[minutesIndex]) : F("Vueltas:   {0}   ›", LapOptions[lapIndex]);
+            int cars = carOptions[Mathf.Clamp(carsIndex, 0, carOptions.Length - 1)];
+            carsButton.label.text = cars > laneCount ? F("Coches en pista:   {0} ({1} carriles)   ›", cars, laneCount) : F("Coches en pista:   {0}   ›", cars);
             rivalsButton.label.text = F("Rivales:   {0}   ›", AIProfiles.Name(AIProfiles.Mixes[rivalsIndex]));
             difficultyButton.label.text = F("Dificultad:   {0}   ›", AIProfiles.Name(AIProfiles.Levels[difficultyIndex]));
-            lapsButton.enabled = rivalsButton.enabled = difficultyButton.enabled = ai;
+            lapsButton.enabled = rivalsButton.enabled = difficultyButton.enabled = carsButton.enabled = ai;
             raceDesc.text = !unlocked ? T("Circuito bloqueado: ") + Unlocks.Requirement(track)
+                : endurance ? T("Resistencia: gana quien más vueltas dé en el tiempo. El gatillo gasta gasolina: pulsa cambio de carril antes de la entrada a boxes y para en el carril de boxes para repostar.")
                 : ai ? RivalsDescription(AIProfiles.Mixes[rivalsIndex])
                 : rally ? T("El rally se corre solo contra el crono. Gana medallas para abrir la siguiente superficie.")
                 : T("Tú solo contra el reloj, con tu mejor vuelta como fantasma. Vuelve al menú cuando quieras.");
@@ -794,7 +825,7 @@ namespace RailRush.UI
 
         void SetMode(RaceMode m)
         {
-            if (m == RaceMode.ContraIA && TrackLibrary.IsRally(track)) return;
+            if (m != RaceMode.Contrarreloj && TrackLibrary.IsRally(track)) return;
             mode = m;
             PlayerPrefs.SetInt(PrefMode, (int)m);
             RefreshLabels();
@@ -947,8 +978,22 @@ namespace RailRush.UI
             RefreshLabels();
         }
 
+        void CycleCars()
+        {
+            carsIndex = (carsIndex + 1) % carOptions.Length;
+            PlayerPrefs.SetInt(PrefCars, carOptions[carsIndex]);
+            RefreshLabels();
+        }
+
         void CycleLaps()
         {
+            if (mode == RaceMode.Resistencia)
+            {
+                minutesIndex = (minutesIndex + 1) % MinuteOptions.Length;
+                PlayerPrefs.SetInt(PrefMinutes, MinuteOptions[minutesIndex]);
+                RefreshLabels();
+                return;
+            }
             lapIndex = (lapIndex + 1) % LapOptions.Length;
             PlayerPrefs.SetInt(PrefLaps, LapOptions[lapIndex]);
             RefreshLabels();
@@ -1045,6 +1090,8 @@ namespace RailRush.UI
                 mode = m,
                 car = SelectedCar,
                 laps = LapOptions[lapIndex],
+                minutes = m == RaceMode.Resistencia ? MinuteOptions[minutesIndex] : 0,
+                cars = carOptions[Mathf.Clamp(carsIndex, 0, carOptions.Length - 1)],
                 rivals = AIProfiles.Mixes[rivalsIndex],
                 difficulty = AIProfiles.Levels[difficultyIndex],
                 lane = chosenLane,
