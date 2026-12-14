@@ -709,7 +709,7 @@ namespace RailRush.UI
             difficultyButton.label.text = F("Dificultad:   {0}   ›", AIProfiles.Name(AIProfiles.Levels[difficultyIndex]));
             lapsButton.enabled = rivalsButton.enabled = difficultyButton.enabled = carsButton.enabled = ai;
             raceDesc.text = !unlocked ? T("Circuito bloqueado: ") + Unlocks.Requirement(track)
-                : ai && lapOpt < 0 ? T("Resistencia: gana quien más vueltas dé en el tiempo. El gatillo gasta gasolina: para en la zona amarilla de la recta para repostar.")
+                : ai && lapOpt < 0 ? T("Resistencia: gana quien más vueltas dé en el tiempo. El gatillo gasta gasolina: pulsa cambio de carril antes de la entrada a boxes y para en el carril de boxes para repostar.")
                 : ai ? RivalsDescription(AIProfiles.Mixes[rivalsIndex])
                 : rally ? T("El rally se corre solo contra el crono. Gana medallas para abrir la siguiente superficie.")
                 : T("Tú solo contra el reloj, con tu mejor vuelta como fantasma. Vuelve al menú cuando quieras.");

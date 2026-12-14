@@ -331,6 +331,8 @@ namespace RailRush.Util
 
             // Race TV, resistencia (gasolina y boxes) y parrilla con varios coches por carril.
             { "¡Tiempo! Última vuelta", "Time's up! Last lap" },
+            { "Poca gasolina: cambio de carril antes de la entrada a boxes", "Low fuel: lane change before the pit entry" },
+            { "En boxes: para con el gatillo suelto", "In the pits: release the trigger to stop" },
             { "Repostando…", "Refuelling…" },
             { "Depósito al {0:0} %", "Tank at {0:0} %" },
             { "¡Sin gasolina! Llega como puedas a boxes", "Out of fuel! Limp back to the pits" },
@@ -370,7 +372,7 @@ namespace RailRush.Util
             { "Resistencia:   {0} min   ›", "Endurance:   {0} min   ›" },
             { "Coches en pista:   {0} ({1} carriles)   ›", "Cars on track:   {0} ({1} lanes)   ›" },
             { "Coches en pista:   {0}   ›", "Cars on track:   {0}   ›" },
-            { "Resistencia: gana quien más vueltas dé en el tiempo. El gatillo gasta gasolina: para en la zona amarilla de la recta para repostar.", "Endurance: whoever does the most laps in the time wins. The trigger burns fuel: stop in the yellow zone on the straight to refuel." },
+            { "Resistencia: gana quien más vueltas dé en el tiempo. El gatillo gasta gasolina: pulsa cambio de carril antes de la entrada a boxes y para en el carril de boxes para repostar.", "Endurance: whoever does the most laps in the time wins. The trigger burns fuel: press lane change before the pit entry and stop in the pit lane to refuel." },
             { "P{0}/{1}", "P{0}/{1}" },
             { "Repostando {0:0} %", "Refuelling {0:0} %" },
             { "Gasolina {0:0} %", "Fuel {0:0} %" },

@@ -108,6 +108,7 @@ namespace RailRush.UI
             string pos = F("P{0}/{1}", race.PositionOf(p), race.Racers.Count);
             if (!race.Endurance) return pos;
             if (p.Refuelling) return F("Repostando {0:0} %", p.Fuel * 100f);
+            if (p.Car.InPitLane) return T("En boxes: para con el gatillo suelto");
             string fuel = F("Gasolina {0:0} %", p.Fuel * 100f);
             if (p.Fuel < FuelSystem.LowFuel) fuel = "<color=#FF5544>" + fuel + "</color>";
             return pos + "  ·  " + fuel;

@@ -48,6 +48,8 @@ namespace RailRush.Input
         public bool PitRequested;
         /// <summary>Punto de la vuelta (m) donde se para a repostar.</summary>
         public float PitStopS;
+        /// <summary>Velocidad (m/s) a la que entra en el carril de boxes.</summary>
+        public float PitEntrySpeed = 1.3f;
 
         public float Throttle { get; private set; }
         public bool LaneChangePressed { get; private set; }
@@ -139,10 +141,19 @@ namespace RailRush.Input
             allowed = Mathf.Min(allowed, TrafficLimit(path, brake));
             if (PitRequested)
             {
-                // Frenar para quedarse parado en el punto de repostaje (y no salir hasta tener gasolina).
-                float toPit = path.Wrap(PitStopS - car.S);
-                if (toPit > path.Length - 0.12f) toPit = 0f; // se ha pasado un poco: ya está dentro de la zona
-                if (toPit < 3f) allowed = Mathf.Min(allowed, brake * Mathf.Max(0f, toPit - 0.02f));
+                if (path.HasPitLane && !car.InPitLane)
+                {
+                    // Hacia la entrada a boxes: llegar a ella a velocidad de calle de boxes.
+                    float d = path.DistanceToPitEntry(car.S);
+                    if (d >= 0f && d < 2.5f) allowed = Mathf.Min(allowed, PitEntrySpeed + brake * d);
+                }
+                else
+                {
+                    // Frenar para quedarse parado en el punto de repostaje (y no salir hasta tener gasolina).
+                    float toPit = path.Wrap(PitStopS - car.S);
+                    if (toPit > path.Length * 0.5f) toPit = 0f; // se ha pasado un poco: para ya
+                    if (toPit < 3f) allowed = Mathf.Min(allowed, brake * Mathf.Max(0f, toPit - 0.02f));
+                }
             }
 
             float throttle = allowed / spec.maxSpeed;
@@ -242,20 +253,27 @@ namespace RailRush.Input
         void DecideLaneChange(TrackPath path)
         {
             if (car.State != CarState.OnTrack || car.IsChangingLane) return;
-            // Siguiente pieza de cambio de carril por delante, a menos de 0,8 m.
+            // La siguiente pieza que usa el cambio de carril (cambio de carril o, con boxes abiertos, entrada a boxes):
+            // solo la más cercana, para no deshacer lo decidido para un cambio de carril con la entrada que viene detrás.
+            int next = -1;
+            float nextAhead = float.MaxValue;
             for (int i = 0; i < path.Pieces.Count; i++)
             {
                 var span = path.Pieces[i];
-                if (span.piece.type != PieceType.LaneChange || i == decidedCrossing) continue;
+                bool pitEntry = span.piece.type == PieceType.PitEntry && car.PitLaneOpen && !car.InPitLane;
+                if (span.piece.type != PieceType.LaneChange && !pitEntry) continue;
                 float ahead = span.start - car.S;
                 if (ahead < 0f) ahead += path.Length;
-                if (ahead > 0.8f || ahead < 0.05f) continue;
-
-                decidedCrossing = i;
-                bool want = WantsToCross(path, span);
-                if (want != car.LaneChangeArmed) LaneChangePressed = true;
-                return;
+                if (ahead < 0.05f) continue;
+                if (ahead < nextAhead) { nextAhead = ahead; next = i; }
             }
+            if (next < 0 || next == decidedCrossing || nextAhead > 0.8f) return;
+
+            var chosen = path.Pieces[next];
+            decidedCrossing = next;
+            // Entrada a boxes: el cambio de carril pulsado lleva dentro (solo si quiere repostar).
+            bool want = chosen.piece.type == PieceType.PitEntry ? PitRequested : WantsToCross(path, chosen);
+            if (want != car.LaneChangeArmed) LaneChangePressed = true;
         }
 
         bool WantsToCross(TrackPath path, TrackPath.PieceSpan crossing)

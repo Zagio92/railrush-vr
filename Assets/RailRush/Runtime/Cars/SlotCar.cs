@@ -63,6 +63,12 @@ namespace RailRush.Cars
 
         /// <summary>Está cruzando de un carril a otro en una pieza de cambio.</summary>
         public bool IsChangingLane => changingLane;
+        /// <summary>Va por el carril de boxes (desde que empieza a entrar hasta que termina de salir).</summary>
+        public bool InPitLane { get; private set; }
+        /// <summary>Boxes abiertos (carreras con gasolina): con el cambio de carril pulsado, la entrada a boxes lleva dentro.</summary>
+        [System.NonSerialized] public bool PitLaneOpen;
+        /// <summary>El cambio de carril en curso es la entrada o la salida de boxes (no avisa de "cambio de carril").</summary>
+        bool pitMove;
 
         BoxCollider trackCollider;
 
@@ -91,6 +97,7 @@ namespace RailRush.Cars
             Driver = driver;
             Lane = lane;
             LaneOffset = path.Layout.LaneOffset(lane);
+            InPitLane = false;
             S = path.Wrap(startS);
             TotalDistance = 0f;
             transform.SetParent(trackRoot, false);
@@ -144,6 +151,7 @@ namespace RailRush.Cars
             LateralAccel = 0f;
             Lane = lane;
             LaneOffset = Path.Layout.LaneOffset(lane);
+            InPitLane = false;
             changingLane = false;
             LaneChangeArmed = false;
             S = Path.Wrap(startS);
@@ -385,14 +393,44 @@ namespace RailRush.Cars
             if (piece != lastPieceIndex)
             {
                 var span = Path.Pieces[piece];
-                if (span.piece.type == PieceType.LaneChange && LaneChangeArmed && !changingLane)
+                if (span.piece.type == PieceType.LaneChange && LaneChangeArmed && !changingLane && !InPitLane)
                 {
                     changingLane = true;
+                    pitMove = false;
                     LaneChangeArmed = false;
                     laneChangeSpan = span;
                     laneFrom = LaneOffset;
                     laneTarget = Path.Layout.CrossLane(Lane);
                     laneTo = Path.Layout.LaneOffset(laneTarget);
+                }
+                else if (span.piece.type == PieceType.PitEntry && LaneChangeArmed && PitLaneOpen && !changingLane && !InPitLane && Path.HasPitLane)
+                {
+                    // Entrada a boxes: de cualquier carril al carril de boxes, a lo largo de la pieza.
+                    changingLane = true;
+                    pitMove = true;
+                    InPitLane = true;
+                    LaneChangeArmed = false;
+                    laneChangeSpan = span;
+                    laneFrom = LaneOffset;
+                    laneTarget = Path.PitReturnLane;
+                    laneTo = Path.PitLaneOffset;
+                }
+                else if (span.piece.type == PieceType.PitExit && InPitLane && !changingLane)
+                {
+                    // Salida de boxes: al carril exterior de ese lado.
+                    changingLane = true;
+                    pitMove = true;
+                    laneChangeSpan = span;
+                    laneFrom = LaneOffset;
+                    laneTarget = Path.PitReturnLane;
+                    laneTo = Path.Layout.LaneOffset(laneTarget);
+                }
+                else if (InPitLane && !changingLane && !span.piece.IsPit)
+                {
+                    // Por si acaso (coche recolocado a mano): fuera de las piezas de boxes no hay carril de boxes.
+                    InPitLane = false;
+                    Lane = Path.PitReturnLane;
+                    LaneOffset = Path.Layout.LaneOffset(Lane);
                 }
                 lastPieceIndex = piece;
             }
@@ -405,7 +443,13 @@ namespace RailRush.Cars
                     changingLane = false;
                     Lane = laneTarget;
                     LaneOffset = laneTo;
-                    LaneChanged?.Invoke(this);
+                    if (pitMove)
+                    {
+                        // Termina la salida de boxes: vuelve a la pista.
+                        if (laneChangeSpan.piece.type == PieceType.PitExit) InPitLane = false;
+                        pitMove = false;
+                    }
+                    else LaneChanged?.Invoke(this);
                 }
                 else
                 {
@@ -663,6 +707,7 @@ namespace RailRush.Cars
             if (delta < 0f) TotalDistance += delta;
             Lane = Mathf.Clamp(lane, 0, Path.Layout.LaneCount - 1);
             LaneOffset = Path.Layout.LaneOffset(Lane);
+            InPitLane = false;
             // Si se deja dentro de un rizo, desde parado no lo subiría: atrás, antes del rizo.
             float safe = RecoverBeforeLoop(Path, Spec, LaneOffset, Path.Wrap(s));
             if (safe != Path.Wrap(s))
@@ -685,6 +730,7 @@ namespace RailRush.Cars
             recoverFromRot = transform.localRotation;
             S = pickupS;
             LaneOffset = Path.Layout.LaneOffset(Lane);
+            InPitLane = false;
             var smp = Path.Evaluate(S);
             recoverToPos = smp.position + smp.right * Path.LaneLateral(smp, LaneOffset);
             recoverToRot = Quaternion.LookRotation(smp.forward, smp.up);
@@ -715,6 +761,7 @@ namespace RailRush.Cars
             if (back > 0f) TotalDistance -= back;
             S = recoverS;
             LaneOffset = Path.Layout.LaneOffset(Lane);
+            InPitLane = false;
             var smp = Path.Evaluate(S);
             recoverToPos = smp.position + smp.right * Path.LaneLateral(smp, LaneOffset);
             recoverToRot = Quaternion.LookRotation(smp.forward, smp.up);

@@ -4,6 +4,7 @@ using RailRush.Race;
 using RailRush.Track;
 using RailRush.UI;
 using RailRush.Util;
+using UnityEngine;
 
 namespace RailRush.Tests
 {
@@ -76,8 +77,32 @@ namespace RailRush.Tests
                 for (float d = 0f; d <= len; d += 0.05f)
                 {
                     var smp = path.Evaluate(start + d);
-                    Assert.That(System.Math.Abs(smp.curvature), Is.LessThan(0.2f), layout.displayName + ": la zona de boxes tiene que ser recta");
+                    Assert.That(Mathf.Abs(smp.curvature), Is.LessThan(0.2f), layout.displayName + ": la zona de boxes tiene que ser recta");
                 }
+            }
+        }
+
+        [Test]
+        public void Boxes_CircuitosDelLanzamiento()
+        {
+            foreach (var layout in new[] { TrackLibrary.CircuitoDelSur(), TrackLibrary.CircuitoDelValle(2), TrackLibrary.CircuitoDelValle(4), TrackLibrary.CircuitoDelPinar() })
+            {
+                var path = new TrackPath(layout);
+                string n = layout.displayName;
+                Assert.IsTrue(path.HasPitLane, n + ": sin boxes");
+                Assert.Less(path.ClosureError, 0.01f, n + ": no cierra");
+                Assert.IsTrue(path.IsPitAt(0f), n + ": la meta está en la recta de boxes");
+                Assert.That(path.PitLaneLength, Is.GreaterThanOrEqualTo(0.4f), n + ": carril de boxes corto");
+                // La entrada está antes de la meta (por detrás, al final de la vuelta).
+                Assert.Greater(path.DistanceToPitEntry(0f), path.Length * 0.5f, n + ": la entrada a boxes tiene que ir antes de meta");
+                Assert.IsTrue(path.IsPitAt(path.PitStopS), n);
+                // La calle de boxes no pisa otro tramo del circuito.
+                Assert.Greater(path.PitClearance(path.PitSide), 0.02f, n + ": la calle de boxes choca con otra parte de la pista");
+                Assert.That(Mathf.Abs(path.PitLaneOffset), Is.EqualTo(layout.trackWidth * 0.5f + layout.laneSpacing * 0.5f).Within(1e-4f), n);
+                // Todo recto en las piezas de boxes.
+                foreach (var span in path.Pieces)
+                    if (span.piece.IsPit)
+                        Assert.Less(Mathf.Abs(path.Evaluate((span.start + span.end) * 0.5f).curvature), 0.01f, n);
             }
         }
 

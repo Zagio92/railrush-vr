@@ -376,7 +376,7 @@ namespace RailRush.UI
             string tag = null;
             Color tagColor = UiKit.Amber;
             if (r.Finished && phase != RacePhase.Countdown) { tag = T("META"); tagColor = Color.white; }
-            else if (r.Refuelling) { tag = T("BOXES"); tagColor = UiKit.Amber; }
+            else if (r.Refuelling || (r.Car != null && r.Car.InPitLane)) { tag = T("BOXES"); tagColor = UiKit.Amber; }
             else if (r.Car != null && r.Car.State != CarState.OnTrack && phase == RacePhase.Racing) { tag = T("FUERA"); tagColor = Down; }
             else if (endurance && r.Fuel <= 0f && phase == RacePhase.Racing) { tag = T("SECO"); tagColor = Down; }
             row.tagBox.gameObject.SetActive(tag != null);

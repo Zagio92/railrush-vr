@@ -12,10 +12,10 @@ namespace RailRush.Race
     /// Gasolina y boxes de las carreras de resistencia (idea de Sergio, como en el Carrera Digital):
     /// - el depósito se gasta con el gatillo (a fondo dura unos dos minutos y medio; levantando el dedo, más);
     /// - sin gasolina, el coche solo avanza a ritmo de reserva (35 % del gatillo) hasta llegar a boxes;
-    /// - para repostar, se para el coche en la zona de boxes de la recta (marcada en amarillo en la pista)
-    ///   con el gatillo suelto: se llena en unos cinco segundos y se sale cuando se quiera;
+    /// - para repostar, se entra en boxes (cambio de carril pulsado antes de la pieza de entrada a boxes), se para el
+    ///   coche en el carril de boxes con el gatillo suelto (se llena en unos cinco segundos) y se sale cuando se quiera;
     /// - la IA para cuando no le llega para otra vuelta y media, y solo pone lo que necesita para acabar.
-    /// La zona de boxes está en los carriles de la recta, frente al edificio de boxes del decorado.
+    /// En los circuitos sin piezas de boxes (pruebas, pistas propias) se reposta parando en una zona amarilla de la recta.
     /// </summary>
     public class FuelSystem : MonoBehaviour
     {
@@ -31,6 +31,7 @@ namespace RailRush.Race
         public const float StoppedSpeed = 0.04f;
 
         RaceController race;
+        TrackPath path;
         /// <summary>Zona de boxes: desde PitStart, PitLength metros (puntos de la vuelta).</summary>
         public float PitStart { get; private set; }
         public float PitLength { get; private set; }
@@ -42,6 +43,18 @@ namespace RailRush.Race
         {
             var fs = race.gameObject.AddComponent<FuelSystem>();
             fs.race = race;
+            fs.path = path;
+            if (path.HasPitLane)
+            {
+                // Carril de boxes: se para en cualquier punto de él; la IA, en el centro.
+                fs.markings = BuildPitBox(path, trackRoot);
+                foreach (var r in race.Racers)
+                {
+                    if (r.Car != null) r.Car.PitLaneOpen = true;
+                    if (r.Input is AIRacerInput ai) ai.PitStopS = path.PitStopS;
+                }
+                return fs;
+            }
             FindPitZone(path, pitsDecor, out float start, out float len);
             fs.PitStart = start;
             fs.PitLength = len;
@@ -57,7 +70,7 @@ namespace RailRush.Race
             if (race == null) return;
             foreach (var r in race.Racers)
             {
-                if (r.Car != null) r.Car.PowerLimit = 1f;
+                if (r.Car != null) { r.Car.PowerLimit = 1f; r.Car.PitLaneOpen = false; }
                 if (r.Input is AIRacerInput ai) ai.PitRequested = false;
             }
         }
@@ -88,8 +101,11 @@ namespace RailRush.Race
                 if (car.State == CarState.OnTrack) r.Fuel = Mathf.Max(0f, r.Fuel - Consumption(car.Throttle, dt));
 
                 // Repostaje: parado en la zona de boxes, sin gatillo.
+                bool inBox = path.HasPitLane
+                    ? car.InPitLane && !car.IsChangingLane && path.Pieces[path.PieceIndexAt(car.S)].piece.type == PieceType.PitLane
+                    : InPitZone(car.Path, car.S);
                 bool stopped = car.State == CarState.OnTrack && !car.Airborne && car.Speed < StoppedSpeed
-                               && (r.Input == null || r.Input.Throttle < 0.05f) && InPitZone(car.Path, car.S);
+                               && (r.Input == null || r.Input.Throttle < 0.05f) && inBox;
                 bool wasRefuelling = r.Refuelling;
                 r.Refuelling = stopped && r.Fuel < 0.999f && (!(r.Input is AIRacerInput a0) || a0.PitRequested || r.IsPlayer);
                 if (r.Refuelling)
@@ -114,7 +130,8 @@ namespace RailRush.Race
                 if (r.IsPlayer)
                 {
                     if (r.Fuel <= 0f && emptyWarned.Add(r)) race.Announce(T("¡Sin gasolina! Llega como puedas a boxes"), 2.5f);
-                    else if (r.Fuel < LowFuel && r.Fuel > 0f && warned.Add(r)) race.Announce(T("Poca gasolina: para en boxes"), 2f);
+                    else if (r.Fuel < LowFuel && r.Fuel > 0f && warned.Add(r))
+                        race.Announce(path.HasPitLane ? T("Poca gasolina: cambio de carril antes de la entrada a boxes") : T("Poca gasolina: para en boxes"), 2.5f);
                 }
                 else if (r.Input is AIRacerInput ai)
                 {
@@ -199,6 +216,30 @@ namespace RailRush.Race
                     float x = path.LaneLateral(smp, layout.LaneOffset(lane)) + side * layout.trackWidth / layout.LaneCount * 0.36f;
                     Stripe(root.transform, yellow, smp.position + smp.right * x + smp.up * lift, smp.forward, smp.up, new Vector3(0.003f, 0.0008f, length), "Borde boxes");
                 }
+            }
+            return root;
+        }
+
+        /// <summary>Plaza de repostaje en el carril de boxes: rectángulo amarillo alrededor del punto de parada.</summary>
+        static GameObject BuildPitBox(TrackPath path, Transform trackRoot)
+        {
+            var root = new GameObject("Plaza de boxes");
+            root.transform.SetParent(trackRoot, false);
+            var yellow = MaterialLibrary.Unlit(new Color(1f, 0.78f, 0.1f));
+            const float lift = 0.0008f, line = 0.004f;
+            float half = Mathf.Min(0.12f, path.PitLaneLength * 0.3f);
+            float w = path.PitRoadWidth * 0.8f;
+            foreach (float d in new[] { -half, half })
+            {
+                var smp = path.Evaluate(path.PitStopS + d);
+                var c = smp.position + smp.right * path.PitLaneOffset + smp.up * lift;
+                Stripe(root.transform, yellow, c, smp.forward, smp.up, new Vector3(w, 0.0008f, line), "Linea plaza");
+            }
+            var mid = path.Evaluate(path.PitStopS);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var c = mid.position + mid.right * (path.PitLaneOffset + side * w * 0.5f) + mid.up * lift;
+                Stripe(root.transform, yellow, c, mid.forward, mid.up, new Vector3(line, 0.0008f, half * 2f), "Borde plaza");
             }
             return root;
         }
