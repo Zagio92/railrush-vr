@@ -129,8 +129,14 @@ namespace RailRush.Track
             SetupPitLane();
             var b = new Bounds();
             b.SetMinMax(min, max);
-            float pitExtra = HasPitLane ? 2f * layout.laneSpacing : 0f;
-            b.Expand(new Vector3(layout.trackWidth + MaxLaneSplit + pitExtra, 0f, layout.trackWidth + MaxLaneSplit + pitExtra));
+            b.Expand(new Vector3(layout.trackWidth + MaxLaneSplit, 0f, layout.trackWidth + MaxLaneSplit));
+            // Calle de boxes: solo por su lado y solo donde está (no ensancha todo el circuito).
+            if (HasPitLane)
+            {
+                float reach = layout.trackWidth * 0.5f + PitRoadWidth;
+                foreach (var smp in samples)
+                    if (pieces[smp.pieceIndex].piece.IsPit) b.Encapsulate(smp.position + smp.right * PitSide * reach);
+            }
             LocalBounds = b;
         }
 
