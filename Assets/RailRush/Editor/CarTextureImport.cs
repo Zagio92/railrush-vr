@@ -10,7 +10,7 @@ namespace RailRush.EditorTools
     public class CarTextureImport : AssetPostprocessor
     {
         /// <summary>Al cambiar las reglas se sube la versión para que Unity reimporte las texturas afectadas.</summary>
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 5;
 
         void OnPreprocessTexture()
         {
@@ -53,6 +53,17 @@ namespace RailRush.EditorTools
                     gt.isReadable = true;
                     gt.textureCompression = TextureImporterCompression.Uncompressed;
                 }
+                return;
+            }
+            if (path.Contains("/Resources/RailRush/Props/"))
+            {
+                // Decorados del creador de pistas: yeso, tejas y maderas se repiten en mosaico por la fachada.
+                var pt = (TextureImporter)assetImporter;
+                pt.mipmapEnabled = true;
+                pt.wrapMode = path.Contains("/cartel_") || path.EndsWith("/pancarta.png")
+                    ? UnityEngine.TextureWrapMode.Clamp : UnityEngine.TextureWrapMode.Repeat;
+                pt.anisoLevel = 8;
+                if (path.EndsWith("_normal.png")) pt.textureType = TextureImporterType.NormalMap;
                 return;
             }
             if (!path.Contains("/Resources/RailRush/Cars/") && !path.Contains("/Resources/RailRush/Drone/") && !path.Contains("/Resources/RailRush/Rocks/")

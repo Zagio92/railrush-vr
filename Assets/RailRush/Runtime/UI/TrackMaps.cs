@@ -29,15 +29,30 @@ namespace RailRush.UI
             return lengths[c];
         }
 
+        /// <summary>Olvida el plano guardado (la pista propia cambia al editarla).</summary>
+        public static void Forget(TrackChoice c)
+        {
+            if (maps.TryGetValue(c, out var t) && t != null) Object.Destroy(t);
+            maps.Remove(c);
+            lengths.Remove(c);
+        }
+
         static void Build(TrackChoice c)
         {
             var layout = TrackLibrary.Get(c);
+            maps[c] = Draw(layout, out float length, "RR_Plano_" + c);
+            lengths[c] = length;
+            if (Application.isPlaying) Object.Destroy(layout); else Object.DestroyImmediate(layout);
+        }
+
+        /// <summary>Plano de un circuito cualquiera (textura nueva: quien la pide la destruye).</summary>
+        public static Texture2D Draw(TrackLayout layout, out float length, string name = "RR_Plano")
+        {
             var path = new TrackPath(layout, 0.02f);
             float width = layout.trackWidth;
-            lengths[c] = path.Length;
+            length = path.Length;
             var pts = new List<Vector3>();
             foreach (var s in path.Samples) pts.Add(s.position);
-            if (Application.isPlaying) Object.Destroy(layout); else Object.DestroyImmediate(layout);
 
             // Encaje: el lado largo del circuito a lo ancho de la textura.
             Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = new Vector2(float.MinValue, float.MinValue);
@@ -99,10 +114,10 @@ namespace RailRush.UI
                 Segment(line, p0 - n * (rOut + 2f), p0 + n * (rOut + 2f), 2.6f);
                 for (int i = 0; i < px.Length; i++) px[i] = Over(px[i], amber, line[i]);
             }
-            var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = "RR_Plano_" + c, wrapMode = TextureWrapMode.Clamp, anisoLevel = 2 };
+            var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = name, wrapMode = TextureWrapMode.Clamp, anisoLevel = 2 };
             tex.SetPixels(px);
             tex.Apply(true, true);
-            maps[c] = tex;
+            return tex;
         }
 
         static Color Over(Color dst, Color src, float a)

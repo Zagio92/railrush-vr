@@ -56,7 +56,7 @@ namespace RailRush.UI
     /// con el joystick + A, o en el PC con el ratón o las flechas + Intro. El agarre mueve el panel.
     /// </summary>
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
-    public class MainMenu : MonoBehaviour
+    public partial class MainMenu : MonoBehaviour
     {
         public event Action<MenuSelection> Play;
         /// <summary>El jugador ha elegido otro circuito (hay que reconstruir la pista).</summary>
@@ -65,6 +65,8 @@ namespace RailRush.UI
         public Func<Vector3, LaneHit?> LaneFinder;
         /// <summary>El jugador ha cambiado de idioma (hay que reconstruir los textos: se rehace el mundo).</summary>
         public event Action LanguageChanged;
+        /// <summary>El jugador ha cambiado la realidad mixta en Ajustes (hay que rehacer el mundo: sala virtual o habitación real).</summary>
+        public event Action MixedRealityChanged;
         TrackChoice track;
 
         static readonly int[] LapOptions = { 3, 5, 10, 20 };
@@ -76,7 +78,7 @@ namespace RailRush.UI
         const string PrefRivals = "railrush_rivales", PrefDifficulty = "railrush_dificultad";
         const float PaintInterval = 0.08f;
 
-        enum Page { Car, Upgrades, Race, Tracks, Records, Settings, Shop }
+        enum Page { Car, Upgrades, Race, Tracks, Records, Settings, Shop, Create, Workshop }
         enum Style { Normal, Primary, Rail, Tab, Arrow, Card, Toggle, Slider, Swatch }
 
         class MenuButton
@@ -145,7 +147,7 @@ namespace RailRush.UI
         RawImage raceMap;
 
         // Récords y ajustes.
-        Text recordsText, heightText;
+        Text recordsText, heightText, mixedRealityNote;
 
         int carIndex;
         int lapIndex = 1;
@@ -154,12 +156,14 @@ namespace RailRush.UI
 
         public bool IsOpen => gameObject.activeSelf;
 
-        public static MainMenu Build(PlayerRig rig, TrackChoice track = TrackChoice.Sur, int laneCount = 2)
+        /// <param name="workshop">Taller del creador de pistas: el menú solo enseña su página (y no deja correr).</param>
+        public static MainMenu Build(PlayerRig rig, TrackChoice track = TrackChoice.Sur, int laneCount = 2, RailRush.Create.TrackWorkshop workshop = null)
         {
             var go = new GameObject("Menu principal", typeof(RectTransform));
             var menu = go.AddComponent<MainMenu>();
             menu.rig = rig;
             menu.track = track;
+            menu.workshop = workshop;
             menu.BuildInternal();
             return menu;
         }
@@ -195,6 +199,8 @@ namespace RailRush.UI
             BuildTracksPage();
             BuildRecordsPage();
             BuildSettingsPage();
+            BuildCreatePage();
+            BuildWorkshopPage();
             BuildTurntable();
 
             // Rayo del mando.
@@ -207,7 +213,8 @@ namespace RailRush.UI
             laser.enabled = false;
 
             RefreshLabels();
-            ShowPage(Page.Race);
+            if (workshop != null) LockToWorkshop();
+            ShowPage(workshop != null ? Page.Workshop : Page.Race);
         }
 
         // Marco propio (diseño "muro de boxes"): cabecera con el logotipo y las secciones en texto, título de sección con
@@ -266,7 +273,7 @@ namespace RailRush.UI
                 ("circuitos", "Circuitos", Page.Tracks),
                 ("records", "Récords", Page.Records),
                 ("tienda", "Tienda", Page.Shop),
-                ("crear", "Crear pistas", null),
+                ("crear", "Crear pistas", Page.Create),
                 ("multijugador", "Multijugador", null),
                 ("ajustes", "Ajustes", Page.Settings),
             };
@@ -288,7 +295,8 @@ namespace RailRush.UI
                 if (target.HasValue)
                 {
                     var pg = target.Value;
-                    b.selected = () => page == pg || (pg == Page.Car && page == Page.Upgrades);
+                    b.selected = () => page == pg || (pg == Page.Car && page == Page.Upgrades) || (pg == Page.Create && page == Page.Workshop);
+                    if (pg == Page.Create) { createRail = b; b.onClick = () => ShowPage(workshop != null ? Page.Workshop : Page.Create); }
                 }
                 else
                 {
@@ -540,8 +548,13 @@ namespace RailRush.UI
 
             UiKit.Box("Mixta", p, new Vector2(cx, ContentTop - 245f), new Vector2(w, 150f), UiKit.Card, 22f);
             UiKit.Label(p, T("REALIDAD MIXTA"), UiKit.BodySemi, 22, new Vector2(Left + 230f, ContentTop - 200f), new Vector2(420f, 30f), UiKit.Blue);
-            UiKit.Label(p, T("La pista sobre tu mesa o tu suelo de verdad."), UiKit.Body, 20, new Vector2(Left + 300f, ContentTop - 250f), new Vector2(560f, 40f), UiKit.Soft, TextAnchor.UpperLeft);
-            AddButton(list, p, T("Próximamente"), new Vector2(Right - 160f, ContentTop - 245f), new Vector2(260f, 62f), null).enabled = false;
+            mixedRealityNote = UiKit.Label(p, T("La pista sobre tu mesa o tu suelo de verdad."), UiKit.Body, 20, new Vector2(Left + 300f, ContentTop - 262f), new Vector2(560f, 64f), UiKit.Soft, TextAnchor.UpperLeft);
+            var mrOff = AddButton(list, p, T("Apagada"), new Vector2(Right - 405f, ContentTop - 245f), new Vector2(150f, 62f), () => SetMixedReality(RailRush.Modes.MixedRealityChoice.Apagada), Style.Toggle);
+            mrOff.selected = () => RailRush.Modes.MixedRealityPrefs.Current == RailRush.Modes.MixedRealityChoice.Apagada;
+            var mrTable = AddButton(list, p, T("Mesa"), new Vector2(Right - 245f, ContentTop - 245f), new Vector2(150f, 62f), () => SetMixedReality(RailRush.Modes.MixedRealityChoice.Mesa), Style.Toggle);
+            mrTable.selected = () => RailRush.Modes.MixedRealityPrefs.Current == RailRush.Modes.MixedRealityChoice.Mesa;
+            var mrFloor = AddButton(list, p, T("Suelo"), new Vector2(Right - 85f, ContentTop - 245f), new Vector2(150f, 62f), () => SetMixedReality(RailRush.Modes.MixedRealityChoice.Suelo), Style.Toggle);
+            mrFloor.selected = () => RailRush.Modes.MixedRealityPrefs.Current == RailRush.Modes.MixedRealityChoice.Suelo;
 
             // Idioma: al cambiarlo se reconstruye el mundo (menú, marcadores y tablones) con los textos nuevos.
             UiKit.Box("Idioma", p, new Vector2(cx, ContentTop - 420f), new Vector2(w, 150f), UiKit.Card, 22f);
@@ -648,6 +661,8 @@ namespace RailRush.UI
             (Page.Tracks, "CORRER  ›  CIRCUITOS", "CIRCUITOS"),
             (Page.Records, "RÉCORDS Y RETOS", "RÉCORDS Y RETOS"),
             (Page.Settings, "AJUSTES", "AJUSTES"),
+            (Page.Create, "CREAR  ›  MIS PISTAS", "CREAR PISTAS"),
+            (Page.Workshop, "CREAR  ›  TALLER", "TALLER DE PISTAS"),
         };
 
         void RefreshLabels()
@@ -700,7 +715,10 @@ namespace RailRush.UI
             foreach (var t in Titles)
                 if (t.page == page) { breadcrumb.text = "RAILRUSH VR  ›  " + T(t.crumb); title.text = T(t.title); }
             coins.text = F("{0} monedas", Progression.Data.coins);
-            hint.text = XRControllers.XRActive
+            hint.text = workshop != null
+                ? (XRControllers.XRActive ? T("Apunta y aprieta el gatillo  ·  Joystick: girar el decorado  ·  Agarre: mover el menú")
+                                          : T("Ratón: clic en el menú o en la mesa  ·  Flechas: girar el decorado"))
+                : XRControllers.XRActive
                 ? T("Apunta y aprieta el gatillo  ·  Agarre: mover el menú  ·  B: carrera")
                 : T("Ratón: clic y arrastrar  ·  Flechas e Intro  ·  Esc: carrera");
         }
@@ -744,6 +762,8 @@ namespace RailRush.UI
             if (p == Page.Car || p == Page.Upgrades) RefreshGarage();
             if (p == Page.Records) RefreshRecords();
             if (p == Page.Settings) RefreshHeight();
+            if (p == Page.Create) RefreshCreate();
+            if (p == Page.Workshop) RefreshWorkshop();
             RefreshLabels();
             RefreshHeader();
             PlayerPrefs.SetInt(PrefCar, (int)SelectedCar);
@@ -879,6 +899,20 @@ namespace RailRush.UI
             Loc.Current = l;
             pendingPage = Page.Settings;
             LanguageChanged?.Invoke();
+        }
+
+        void SetMixedReality(RailRush.Modes.MixedRealityChoice choice)
+        {
+            if (RailRush.Modes.MixedRealityPrefs.Current == choice) return;
+            RailRush.Modes.MixedRealityPrefs.Current = choice;
+            pendingPage = Page.Settings;
+            MixedRealityChanged?.Invoke();
+        }
+
+        /// <summary>Texto bajo «Realidad mixta» en Ajustes: dónde ha quedado la pista o por qué no hay mesa.</summary>
+        public void SetMixedRealityNote(string text)
+        {
+            if (mixedRealityNote != null && !string.IsNullOrEmpty(text)) mixedRealityNote.text = text;
         }
 
         void AdjustTable(float delta)
@@ -1031,7 +1065,7 @@ namespace RailRush.UI
         public void Open()
         {
             gameObject.SetActive(true);
-            ShowPage(pendingPage ?? Page.Race);
+            ShowPage(workshop != null ? Page.Workshop : pendingPage ?? Page.Race);
             pendingPage = null;
             Reposition();
         }
@@ -1093,6 +1127,7 @@ namespace RailRush.UI
             if (laser != null) Destroy(laser.gameObject);
             if (placedCar != null) Destroy(placedCar);
             if (carHand != null && previewCar != null) Destroy(previewCar);
+            OnDestroyCreate();
         }
 
         // ------------------------------------------------------------------ entrada
@@ -1104,6 +1139,9 @@ namespace RailRush.UI
 
             int hovered = -1;
             bool click = false, held = false;
+            // Rayo hacia el mundo (taller: colocar decorados en la mesa).
+            Ray worldRay = default;
+            bool worldRayOk = false, worldClick = false;
             Vector3 point = default;
             bool hasPoint = false;
             float stepX = 0f;
@@ -1138,6 +1176,8 @@ namespace RailRush.UI
                     DrawLaser(rayR, onR ? pR : rayR.GetPoint(0.6f));
                     click = hitR >= 0 && r.trigger > 0.7f && prevTriggerR <= 0.7f;
                     held = r.trigger > 0.3f;
+                    worldRay = rayR; worldRayOk = true;
+                    worldClick = r.trigger > 0.7f && prevTriggerR <= 0.7f;
                 }
                 else if (leftOk)
                 {
@@ -1146,6 +1186,8 @@ namespace RailRush.UI
                     DrawLaser(rayL, onL ? pL : rayL.GetPoint(0.6f));
                     click = hitL >= 0 && l.trigger > 0.7f && prevTriggerL <= 0.7f;
                     held = l.trigger > 0.3f;
+                    worldRay = rayL; worldRayOk = true;
+                    worldClick = l.trigger > 0.7f && prevTriggerL <= 0.7f;
                 }
                 prevTriggerL = l.trigger;
                 prevTriggerR = r.trigger;
@@ -1161,7 +1203,7 @@ namespace RailRush.UI
                 if (Mathf.Abs(sx) > 0.6f && stickTimerX <= 0f) { stepX = Mathf.Sign(sx); stickTimerX = 0.12f; }
                 if (Mathf.Abs(sx) < 0.3f) stickTimerX = 0f;
                 if (l.primaryDown || r.primaryDown) ActivateFocus();
-                if ((l.secondaryDown || r.secondaryDown) && page != Page.Race) ShowPage(Page.Race);
+                if ((l.secondaryDown || r.secondaryDown) && page != Page.Race && workshop == null) ShowPage(Page.Race);
             }
             else
             {
@@ -1175,6 +1217,8 @@ namespace RailRush.UI
                     hovered = hasPoint ? HitButton(point) : -1;
                     click = hovered >= 0 && ms.leftButton.wasPressedThisFrame;
                     held = ms.leftButton.isPressed;
+                    worldRay = ray; worldRayOk = true;
+                    worldClick = ms.leftButton.wasPressedThisFrame;
                 }
                 var kb = Keyboard.current;
                 if (kb != null)
@@ -1184,7 +1228,7 @@ namespace RailRush.UI
                     if (kb.leftArrowKey.wasPressedThisFrame) stepX = -1f;
                     if (kb.rightArrowKey.wasPressedThisFrame) stepX = 1f;
                     if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) ActivateFocus();
-                    if (kb.escapeKey.wasPressedThisFrame && page != Page.Race) ShowPage(Page.Race);
+                    if (kb.escapeKey.wasPressedThisFrame && page != Page.Race && workshop == null) ShowPage(Page.Race);
                 }
 #elif ENABLE_LEGACY_INPUT_MANAGER
                 if (rig.Camera != null)
@@ -1194,13 +1238,15 @@ namespace RailRush.UI
                     hovered = hasPoint ? HitButton(point) : -1;
                     click = hovered >= 0 && UnityEngine.Input.GetMouseButtonDown(0);
                     held = UnityEngine.Input.GetMouseButton(0);
+                    worldRay = ray; worldRayOk = true;
+                    worldClick = UnityEngine.Input.GetMouseButtonDown(0);
                 }
                 if (UnityEngine.Input.GetKeyDown(KeyCode.UpArrow)) MoveFocus(-1);
                 if (UnityEngine.Input.GetKeyDown(KeyCode.DownArrow)) MoveFocus(1);
                 if (UnityEngine.Input.GetKeyDown(KeyCode.LeftArrow)) stepX = -1f;
                 if (UnityEngine.Input.GetKeyDown(KeyCode.RightArrow)) stepX = 1f;
                 if (UnityEngine.Input.GetKeyDown(KeyCode.Return)) ActivateFocus();
-                if (UnityEngine.Input.GetKeyDown(KeyCode.Escape) && page != Page.Race) ShowPage(Page.Race);
+                if (UnityEngine.Input.GetKeyDown(KeyCode.Escape) && page != Page.Race && workshop == null) ShowPage(Page.Race);
 #endif
             }
 
@@ -1212,6 +1258,14 @@ namespace RailRush.UI
                 else if (hasPoint) DragTo(dragging, point);
             }
             else if (hovered >= 0 && active[hovered].enabled) focus = hovered;
+
+            // Taller: el rayo que no señala ningún botón coloca o quita decorados en la mesa.
+            if (page == Page.Workshop && workshop != null && worldRayOk && dragging == null)
+            {
+                var hit = hovered < 0 ? workshop.Pointer(worldRay, worldClick) : workshop.Pointer(default, false);
+                if (hovered < 0 && hit.HasValue && XRControllers.XRActive) DrawLaser(worldRay, hit.Value);
+                if (hovered < 0 && hit.HasValue && worldClick && XRControllers.XRActive) XRControllers.Haptic(XRNode.RightHand, 0.35f, 0.05f);
+            }
 
             if (stepX != 0f) StepFocused(stepX);
             if (click && hovered >= 0 && dragging == null) Activate(active[hovered]);
@@ -1231,6 +1285,7 @@ namespace RailRush.UI
         /// <summary>Izquierda/derecha: mueve el deslizador señalado o cambia de coche.</summary>
         void StepFocused(float dir)
         {
+            if (page == Page.Workshop && workshop != null && workshop.Placing.HasValue) { workshop.Rotate(dir); return; }
             var f = focus >= 0 && focus < active.Count ? active[focus] : null;
             if (f != null && f.style == Style.Slider)
             {
@@ -1422,6 +1477,7 @@ namespace RailRush.UI
 
         void Paint()
         {
+            PaintWorkshop();
             if (page == Page.Upgrades && upgradesEffect != null)
             {
                 string text = T("Señala una pieza para ver qué cambia. Las compradas se pueden montar y desmontar cuando quieras.");

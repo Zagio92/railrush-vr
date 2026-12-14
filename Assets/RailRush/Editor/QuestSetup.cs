@@ -22,6 +22,7 @@ namespace RailRush.EditorTools
     /// - Windows: Direct3D 11 (lo que pide Quest Link).
     /// - XR Plug-in Management: OpenXR en Android y en Windows.
     /// - OpenXR: soporte de Meta Quest, perfiles de mando Touch / Touch Plus y render en una pasada (multiview).
+    /// - Meta (OVRProjectConfig): passthrough y datos espaciales (escena y anclas) para la realidad mixta.
     /// Se puede repetir sin romper nada. Al final conviene pasar el Project Setup Tool de Meta (Fix All).
     /// </summary>
     public static class QuestSetup
@@ -62,6 +63,7 @@ namespace RailRush.EditorTools
             ApplyXRManagement(sb, BuildTargetGroup.Standalone);
             ApplyOpenXR(sb, BuildTargetGroup.Android, AndroidFeatures);
             ApplyOpenXR(sb, BuildTargetGroup.Standalone, WindowsFeatures);
+            ApplyMixedReality(sb);
             CheckWindowsRuntime(sb);
             CheckAudio(sb);
             AssetDatabase.SaveAssets();
@@ -150,6 +152,47 @@ namespace RailRush.EditorTools
                 sb.AppendLine("✗ El runtime de OpenXR del PC no es Meta Quest Link (" + System.IO.Path.GetFileName(runtime) + "). " +
                               "Con él, Play se queda en el monitor. En la app Meta Quest Link: Ajustes > General > OpenXR Runtime > " +
                               "«Establecer Meta Quest Link como activo».");
+        }
+
+        /// <summary>
+        /// Realidad mixta: passthrough y escena (mesas y suelo de la configuración del espacio) como «Supported», no
+        /// «Required», para que el juego siga funcionando en modo inmersivo si el visor no los tiene. Esto añade al
+        /// manifiesto de Android com.oculus.feature.PASSTHROUGH y el permiso com.oculus.permission.USE_SCENE.
+        /// </summary>
+        static void ApplyMixedReality(StringBuilder sb)
+        {
+#if RAILRUSH_META_CORE
+            var cfg = OVRProjectConfig.CachedProjectConfig;
+            if (cfg == null)
+            {
+                sb.AppendLine("✗ Realidad mixta: la configuración de Meta aún no está lista. Repite este menú en unos segundos.");
+                return;
+            }
+            if (cfg.insightPassthroughSupport == OVRProjectConfig.FeatureSupport.None)
+                cfg.insightPassthroughSupport = OVRProjectConfig.FeatureSupport.Supported;
+            if (cfg.sceneSupport == OVRProjectConfig.FeatureSupport.None)
+                cfg.sceneSupport = OVRProjectConfig.FeatureSupport.Supported;
+            cfg.anchorSupport = OVRProjectConfig.AnchorSupport.Enabled;
+            OVRProjectConfig.CommitProjectConfig(cfg);
+            sb.AppendLine("✓ Realidad mixta: passthrough y datos espaciales (escena y anclas) activados en la configuración de Meta.");
+#else
+            sb.AppendLine("✗ Realidad mixta: falta el SDK de Meta (com.meta.xr.sdk.core); sin él no hay passthrough.");
+#endif
+        }
+
+        /// <summary>Antes de cada APK de Android se asegura de que passthrough y escena estén en el manifiesto.</summary>
+        internal class MixedRealityPreBuild : IPreprocessBuildWithReport
+        {
+            public int callbackOrder => -1000;
+
+            public void OnPreprocessBuild(UnityEditor.Build.Reporting.BuildReport report)
+            {
+                if (report.summary.platform != BuildTarget.Android) return;
+                var sb = new StringBuilder();
+                ApplyMixedReality(sb);
+                AssetDatabase.SaveAssets();
+                Debug.Log("[RailRush] " + sb.ToString().TrimEnd());
+            }
         }
 
         /// <summary>El audio de Unity tiene que estar activado (si "Disable Unity Audio" está marcado, no suena nada).</summary>

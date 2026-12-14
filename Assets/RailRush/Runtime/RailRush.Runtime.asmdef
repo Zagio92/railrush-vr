@@ -5,7 +5,9 @@
         "Unity.InputSystem",
         "UnityEngine.UI",
         "Unity.XR.Management",
-        "Oculus.Platform"
+        "Oculus.Platform",
+        "Oculus.VR",
+        "meta.xr.mrutilitykit"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -24,6 +26,16 @@
             "name": "com.meta.xr.sdk.platform",
             "expression": "1.0.0",
             "define": "RAILRUSH_META_PLATFORM"
+        },
+        {
+            "name": "com.meta.xr.sdk.core",
+            "expression": "1.0.0",
+            "define": "RAILRUSH_META_CORE"
+        },
+        {
+            "name": "com.meta.xr.mrutilitykit",
+            "expression": "1.0.0",
+            "define": "RAILRUSH_MRUK"
         }
     ],
     "noEngineReferences": false
