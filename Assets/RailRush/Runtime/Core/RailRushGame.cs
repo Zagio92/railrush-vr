@@ -160,8 +160,17 @@ namespace RailRush.Core
 
             // 1) Dónde se juega: sala virtual (inmersivo) o mesa / suelo reales con passthrough (realidad mixta).
             var bounds = Path.LocalBounds;
+            // Escenario modelado (bosque): la mesa se ajusta al diorama, que se apoya en ella con la pradera 22 cm más arriba.
+            bool forest = layout.sceneModel == ForestScenery.ModelName;
+            float lift = 0f;
+            if (forest)
+            {
+                var r = ForestScenery.Bounds;
+                lift = ForestScenery.BaseDepth;
+                bounds = new Bounds(new Vector3(r.center.x, 0f, r.center.y), new Vector3(r.width, 0.5f, r.height));
+            }
             var trackSize = new Vector2(bounds.size.x, bounds.size.z);
-            float margin = layout.rally ? 0.45f : 0.3f;
+            float margin = forest ? 0.06f : layout.rally ? 0.45f : 0.3f;
             var mrChoice = CurrentMixedReality();
             MixedRealityPassthrough.Set(gameObject, mrChoice != MixedRealityChoice.Apagada);
             MixedRealityArea mixed = null;
@@ -174,7 +183,8 @@ namespace RailRush.Core
             }
             else
             {
-                var room = VirtualRoom.Build(trackSize, margin: margin);
+                // Con diorama, la mesa más baja para que la pista quede a la altura de siempre (92 cm).
+                var room = VirtualRoom.Build(trackSize, tableHeight: 0.92f - lift, margin: margin);
                 Area = room;
                 worldObjects.Add(room.gameObject);
             }
@@ -184,7 +194,7 @@ namespace RailRush.Core
             trackRoot.SetParent(Area.Surface, false);
             float scale = Mathf.Min(1f, Area.SurfaceSize.x / bounds.size.x, Area.SurfaceSize.y / bounds.size.z);
             trackRoot.localScale = Vector3.one * scale;
-            trackRoot.localPosition = new Vector3(-bounds.center.x * scale, 0f, -bounds.center.z * scale);
+            trackRoot.localPosition = new Vector3(-bounds.center.x * scale, lift * scale, -bounds.center.z * scale);
 
             var meshGo = new GameObject("Malla pista");
             meshGo.transform.SetParent(trackRoot, false);
@@ -208,7 +218,13 @@ namespace RailRush.Core
             bool custom = trackOverride == null && track == TrackChoice.Custom;
             CustomTrackData customData = custom ? CustomTracks.Load(CustomTracks.ActiveSlot) : null;
             if (custom) DecorCatalog.BuildAll(trackRoot, customData.decor);
-            if (scenery && (customData == null || customData.scenery))
+            if (forest)
+            {
+                // El escenario del bosque ya trae su terreno, árboles, rocas y el lago; el helipuerto va en su claro.
+                ForestScenery.Build(trackRoot);
+                helipad = layout.helipad;
+            }
+            else if (scenery && (customData == null || customData.scenery))
             {
                 TrackScenery.Build(trackRoot, Path, areaRect);
                 helipad = TrackScenery.Helipad;
@@ -436,7 +452,7 @@ namespace RailRush.Core
             TrackMarshal marshal = null;
             if (trackMarshal && helipad.HasValue)
             {
-                marshal = TrackMarshal.Build(trackRoot, helipad.Value);
+                marshal = TrackMarshal.Build(trackRoot, helipad.Value, Path.GroundAt(new Vector3(helipad.Value.x, 0f, helipad.Value.y)));
                 sessionObjects.Add(marshal.gameObject);
             }
             if (Powder != null) { Powder.ClearCars(); Powder.ResetPowder(); }

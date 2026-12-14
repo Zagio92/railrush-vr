@@ -48,13 +48,13 @@ namespace RailRush.Race
         Vector3 lastPos, velocity;
         float heading;
 
-        /// <summary>Crea el dron y su helipuerto en <paramref name="pad"/> (x, z locales de la pista).</summary>
-        public static TrackMarshal Build(Transform trackRoot, Vector2 pad)
+        /// <summary>Crea el dron y su helipuerto en <paramref name="pad"/> (x, z locales de la pista), a la altura <paramref name="padY"/> (suelo del escenario).</summary>
+        public static TrackMarshal Build(Transform trackRoot, Vector2 pad, float padY = 0f)
         {
             var go = new GameObject("Comisario de pista");
             go.transform.SetParent(trackRoot, false);
             var m = go.AddComponent<TrackMarshal>();
-            m.padPos = new Vector3(pad.x, 0f, pad.y);
+            m.padPos = new Vector3(pad.x, padY, pad.y);
             m.BuildPad(go.transform);
             m.BuildModel();
             m.drone.localPosition = m.ParkedPosition;

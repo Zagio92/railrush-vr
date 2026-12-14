@@ -1,0 +1,126 @@
+{
+  "comment": "Circuito del Lago sobre el escenario del bosque. Piezas idénticas a TrackLibrary.CircuitoDelLago() (C#). Tipos: S recta, L cambio de carril, C curva (ang + izquierda). bridge = tramo sobre el agua (no se rellena el terreno debajo).",
+  "scene": {
+    "obj_scale": 2.0,
+    "obj_meadow_y": -0.195,
+    "start_xz": [
+      -0.55,
+      1.3
+    ],
+    "start_yaw": 90.0
+  },
+  "trackWidth": 0.156,
+  "pieces": [
+    {
+      "t": "S",
+      "len": 0.35,
+      "label": "Recta de meta"
+    },
+    {
+      "t": "L",
+      "len": 0.35,
+      "label": "Cambio de carril"
+    },
+    {
+      "t": "S",
+      "len": 0.5,
+      "label": "Recta de meta"
+    },
+    {
+      "t": "C",
+      "r": 0.4,
+      "ang": -90,
+      "label": "Curva del Embarcadero"
+    },
+    {
+      "t": "S",
+      "len": 1.55,
+      "rise": 0.1,
+      "label": "Puente del Lago",
+      "bridge": true
+    },
+    {
+      "t": "C",
+      "r": 0.4,
+      "ang": -90,
+      "rise": 0.02,
+      "label": "Curva de las Rocas"
+    },
+    {
+      "t": "S",
+      "len": 0.4,
+      "label": "Trinchera"
+    },
+    {
+      "t": "L",
+      "len": 0.35,
+      "label": "Cambio de carril"
+    },
+    {
+      "t": "S",
+      "len": 0.45,
+      "label": "Trinchera"
+    },
+    {
+      "t": "C",
+      "r": 0.4,
+      "ang": -90,
+      "label": "Curva del Mirador"
+    },
+    {
+      "t": "S",
+      "len": 0.2,
+      "label": "Bajada"
+    },
+    {
+      "t": "C",
+      "r": 0.3,
+      "ang": -40,
+      "rise": -0.02,
+      "label": "Eses del Pinar"
+    },
+    {
+      "t": "C",
+      "r": 0.3,
+      "ang": 40,
+      "rise": -0.03,
+      "label": "Eses del Pinar"
+    },
+    {
+      "t": "S",
+      "len": 0.35,
+      "rise": -0.04,
+      "label": "Eses del Pinar"
+    },
+    {
+      "t": "C",
+      "r": 0.3,
+      "ang": 40,
+      "rise": -0.02,
+      "label": "Eses del Pinar"
+    },
+    {
+      "t": "C",
+      "r": 0.3,
+      "ang": -40,
+      "rise": -0.01,
+      "label": "Eses del Pinar"
+    },
+    {
+      "t": "S",
+      "len": 0.229,
+      "label": "Bajada"
+    },
+    {
+      "t": "C",
+      "r": 0.4,
+      "ang": -90,
+      "label": "Curva de la Meta"
+    }
+  ],
+  "helipad": [
+    0.45,
+    0.3
+  ],
+  "waterLevel": -0.07
+}

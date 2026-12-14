@@ -18,6 +18,7 @@ namespace RailRush.Track
         [InspectorName("Rally de la Sierra (tierra)")] RallyTierra = 6,
         [InspectorName("Rally de la Sierra (nieve)")] RallyNieve = 7,
         [InspectorName("Circuito del Ocho")] Ocho = 8,
+        [InspectorName("Circuito del Lago (bosque)")] Lago = 9,
         /// <summary>Pista del creador de pistas (la del hueco activo, ver <see cref="CustomTracks.ActiveSlot"/>).</summary>
         [InspectorName("Pista propia (creador)")] Custom = 100,
     }
@@ -377,6 +378,44 @@ namespace RailRush.Track
             return t;
         }
 
+        /// <summary>
+        /// "Circuito del Lago": la pista va sobre el escenario modelado del bosque (diorama de Meshy que pasó Sergio, ver
+        /// <see cref="ForestScenery"/>), unos 3,8 × 3,4 m con la pista de 2,5 × 2,9 m y 8,1 m por vuelta. Sale por la pradera
+        /// norte, cruza el lago por un puente de 1,55 m que va subiendo 10 cm, pasa por una trinchera abierta en las rocas
+        /// del sur y baja por unas eses entre los pinos. Las piezas son las mismas que Tools/forest_scene/lago_layout.json,
+        /// con las que se esculpió el terreno: si se cambian aquí hay que cambiarlas allí y volver a generar el escenario.
+        /// </summary>
+        public static TrackLayout CircuitoDelLago()
+        {
+            var t = ScriptableObject.CreateInstance<TrackLayout>();
+            t.name = "CircuitoDelLago";
+            t.trackId = "circuito-del-lago-v1";
+            t.displayName = T("Circuito del Lago");
+            t.sceneModel = ForestScenery.ModelName;
+            t.ground = ForestScenery.GroundHeight;
+            t.helipad = new Vector2(0.45f, 0.30f);   // claro llano preparado en lago_layout.json
+            var p = t.pieces;
+            p.Add(TrackPiece.Straight(0.35f, "Recta de meta"));
+            p.Add(TrackPiece.LaneChange(0.35f, "Cambio de carril"));
+            p.Add(TrackPiece.Straight(0.5f, "Recta de meta"));
+            p.Add(TrackPiece.Arc(0.4f, -90.0f, "Curva del Embarcadero"));
+            p.Add(TrackPiece.Straight(1.55f, "Puente del Lago", 0.1f));
+            p.Add(TrackPiece.Arc(0.4f, -90.0f, "Curva de las Rocas", rise: 0.02f));
+            p.Add(TrackPiece.Straight(0.4f, "Trinchera"));
+            p.Add(TrackPiece.LaneChange(0.35f, "Cambio de carril"));
+            p.Add(TrackPiece.Straight(0.45f, "Trinchera"));
+            p.Add(TrackPiece.Arc(0.4f, -90.0f, "Curva del Mirador"));
+            p.Add(TrackPiece.Straight(0.2f, "Bajada"));
+            p.Add(TrackPiece.Arc(0.3f, -40.0f, "Eses del Pinar", rise: -0.02f));
+            p.Add(TrackPiece.Arc(0.3f, 40.0f, "Eses del Pinar", rise: -0.03f));
+            p.Add(TrackPiece.Straight(0.35f, "Eses del Pinar", -0.04f));
+            p.Add(TrackPiece.Arc(0.3f, 40.0f, "Eses del Pinar", rise: -0.02f));
+            p.Add(TrackPiece.Arc(0.3f, -40.0f, "Eses del Pinar", rise: -0.01f));
+            p.Add(TrackPiece.Straight(0.229f, "Bajada"));
+            p.Add(TrackPiece.Arc(0.4f, -90.0f, "Curva de la Meta"));
+            return t;
+        }
+
         /// <summary>Superficie del circuito sin construirlo.</summary>
         public static TrackSurface Surface(TrackChoice c) => c switch
         {
@@ -388,7 +427,7 @@ namespace RailRush.Track
         public static bool IsRally(TrackChoice c) => c == TrackChoice.RallyAsfalto || c == TrackChoice.RallyTierra || c == TrackChoice.RallyNieve;
 
         /// <summary>Circuitos que se pueden elegir en el menú, en orden (de más corto y fácil a más largo).</summary>
-        public static readonly TrackChoice[] All = { TrackChoice.Pinar, TrackChoice.Sur, TrackChoice.Valle, TrackChoice.Valle4, TrackChoice.RallyAsfalto, TrackChoice.RallyTierra, TrackChoice.RallyNieve, TrackChoice.Ocho, TrackChoice.Rizo };
+        public static readonly TrackChoice[] All = { TrackChoice.Pinar, TrackChoice.Sur, TrackChoice.Valle, TrackChoice.Valle4, TrackChoice.RallyAsfalto, TrackChoice.RallyTierra, TrackChoice.RallyNieve, TrackChoice.Lago, TrackChoice.Ocho, TrackChoice.Rizo };
 
         public static TrackLayout Get(TrackChoice c) => c switch
         {
@@ -397,6 +436,7 @@ namespace RailRush.Track
             TrackChoice.Pinar => CircuitoDelPinar(),
             TrackChoice.Rizo => CircuitoDelRizo(),
             TrackChoice.Ocho => CircuitoDelOcho(),
+            TrackChoice.Lago => CircuitoDelLago(),
             TrackChoice.RallyAsfalto => RallyDeLaSierra(TrackSurface.Asfalto),
             TrackChoice.RallyTierra => RallyDeLaSierra(TrackSurface.Tierra),
             TrackChoice.RallyNieve => RallyDeLaSierra(TrackSurface.Nieve),
@@ -432,6 +472,7 @@ namespace RailRush.Track
             TrackChoice.Pinar => T("Del Pinar"),
             TrackChoice.Rizo => T("Rizo (pruebas)"),
             TrackChoice.Ocho => T("Del Ocho"),
+            TrackChoice.Lago => T("Del Lago"),
             TrackChoice.RallyAsfalto => T("Rally Sierra (asfalto)"),
             TrackChoice.RallyTierra => T("Rally Sierra (tierra)"),
             TrackChoice.RallyNieve => T("Rally Sierra (nieve)"),

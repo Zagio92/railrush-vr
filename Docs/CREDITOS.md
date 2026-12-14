@@ -26,6 +26,8 @@ Todo lo demás (código, pista, ambientación, sonidos) está generado por el pr
 | Barriles "Barrel 01" y "Barrel 03" (grupo de tres bidones; texturas a 1k) | `Assets/RailRush/Resources/RailRush/Props/barriles.json`, `barrel_01_*`, `barrel_03_*` | Poly Haven (https://polyhaven.com/a/Barrel_01, https://polyhaven.com/a/barrel_03), autores Jorge Camacho y Serhii Khromov | **CC0** (dominio público) |
 | Neumático "Old Tyre" (muro de neumáticos apilados; textura a 1k) | `Assets/RailRush/Resources/RailRush/Props/neumaticos.json`, `old_tyre_*` | Poly Haven (https://polyhaven.com/a/old_tyre), autor MP | **CC0** (dominio público) |
 | Texturas de la casa y el molino: "White Rough Plaster" (yeso), "Clay Roof Tiles 02" (tejas), "Wood Shutter" (contraventanas), "Green Rough Planks" (puerta) y "Dark Wooden Planks" (madera de las aspas); 1k, el yeso suavizado | `Assets/RailRush/Resources/RailRush/Props/{yeso,tejas,contraventana,tablas_verdes,madera_oscura}_*` | Poly Haven (https://polyhaven.com/a/white_rough_plaster, https://polyhaven.com/a/clay_roof_tiles_02, https://polyhaven.com/a/wood_shutter, https://polyhaven.com/a/green_rough_planks, https://polyhaven.com/a/dark_wooden_planks), autores Rob Tuytel, Amal Kumar, Dimitrios Savva, Rob Tuytel y Amal Kumar | **CC0** (dominio público) |
+| Escenario del bosque del "Circuito del Lago" (diorama con lago, terrazas de roca y árboles; solo la forma: esculpido a lo largo de la pista, árboles que la pisaban quitados, reducido de 7,5 M a 300 000 triángulos, pintado por zonas por el proyecto y relieve horneado en un mapa de normales) | `Assets/RailRush/Resources/RailRush/Forest/bosque_*` | Generado por Sergio con **Meshy** (https://www.meshy.ai), plan gratuito (`escenariobosque.obj`). Procesado con `Tools/forest_scene` | **CC BY 4.0** (plan gratuito de Meshy, https://help.meshy.ai/en/articles/9992001-can-i-use-my-generated-assets-for-commercial-projects): uso comercial permitido, **obliga a citar a Meshy** (ver abajo) |
+| Texturas "Rock Face 03", "Forest Ground 04" y "Bark Brown 02" (solo para pintar el escenario del bosque; horneadas en su atlas) | `Tools/forest_scene/textures/*` | Poly Haven (https://polyhaven.com/a/rock_face_03, https://polyhaven.com/a/forest_ground_04, https://polyhaven.com/a/bark_brown_02) | **CC0** (dominio público) |
 | Iconos del menú (coche, garaje, circuitos, récords, multijugador, ajustes, pintura, flechas, bandera, llave, piezas y decorados del creador de pistas) | `Assets/RailRush/Resources/RailRush/UI/icon_*` | Dibujados por el proyecto con `Tools/ui_icons/make_icons.py` | Propios |
 
 ## Notas sobre la licencia de Pixabay
@@ -37,7 +39,7 @@ Resumen (comprobar siempre el texto vigente antes de publicar):
 
 ## Atribución obligatoria (CC BY 4.0)
 
-El "Chispa", el "Filigrana GT" y el dron del comisario son modelos con licencia Creative Commons Atribución 4.0. Hay que
+El "Chispa", el "Filigrana GT", el dron del comisario y el escenario del bosque (Meshy) son modelos con licencia Creative Commons Atribución 4.0. Hay que
 mostrar estos textos en los créditos del juego (pantalla de créditos o ficha de la tienda), y señalar que los modelos se
 han modificado:
 
@@ -51,6 +53,10 @@ han modificado:
 > "Me A Police Drone" by VertexLarry, generated with Sloyd, licensed under CC BY 4.0
 > (https://creativecommons.org/licenses/by/4.0/). Modificado para RailRush VR (sin rótulos, franja y barra de luces
 > propias, hélices separadas).
+
+> Escenario del bosque del Circuito del Lago: modelo generado con Meshy (https://www.meshy.ai), licensed under CC BY 4.0
+> (https://creativecommons.org/licenses/by/4.0/). Modificado para RailRush VR (esculpido para la pista, reducido y
+> pintado).
 
 En el juego se llaman "Chispa", "Filigrana GT" y "comisario de pista", y no se usa el nombre de ninguna marca ni juego
 de terceros.

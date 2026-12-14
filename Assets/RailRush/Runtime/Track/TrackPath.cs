@@ -223,6 +223,15 @@ namespace RailRush.Track
             }
         }
 
+        /// <summary>Altura del suelo bajo el punto (x, z): la mesa (0) o el terreno del escenario si el circuito lo tiene.</summary>
+        public float GroundAt(Vector3 p) => Layout.ground != null ? Layout.ground(p.x, p.z) : 0f;
+
+        /// <summary>Hasta dónde bajan los laterales macizos de la pista: la mesa, o un poco por debajo del terreno.</summary>
+        public float BaseAt(Vector3 p) => Layout.ground != null ? Layout.ground(p.x, p.z) - 0.004f : 0f;
+
+        /// <summary>Hueco entre la base de la pista y el suelo de debajo (más de 3 cm = tablero con pilares).</summary>
+        public float Clearance(Sample smp) => smp.position.y - SurfaceHeight - GroundAt(smp.position);
+
         /// <summary>Altura de la pista sobre la mesa en la distancia s (para pilares y decorado).</summary>
         public float HeightAtS(float s)
         {

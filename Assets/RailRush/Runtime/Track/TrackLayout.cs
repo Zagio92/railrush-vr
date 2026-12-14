@@ -40,6 +40,18 @@ namespace RailRush.Track
         [Tooltip("Rally: se corre solo contra el crono (sin rivales de la IA).")]
         public bool rally;
 
+        [Tooltip("Escenario modelado en el que va la pista (p. ej. \"Bosque\", ver ForestScenery). Vacío = tablero liso con la ambientación de siempre.")]
+        public string sceneModel = "";
+
+        /// <summary>
+        /// Altura del suelo del escenario en (x, z) locales de la pista (null = tablero liso, y = 0). La usan los laterales
+        /// de la pista y los pilares de los puentes, que bajan hasta el terreno.
+        /// </summary>
+        [System.NonSerialized] public System.Func<float, float, float> ground;
+
+        /// <summary>Sitio fijo del helipuerto del comisario (x, z locales), para escenarios modelados con su claro preparado.</summary>
+        [System.NonSerialized] public Vector2? helipad;
+
         public List<TrackPiece> pieces = new List<TrackPiece>();
 
         public int LaneCount => Mathf.Max(2, laneCount);

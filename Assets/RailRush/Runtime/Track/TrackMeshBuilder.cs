@@ -233,7 +233,7 @@ namespace RailRush.Track
                     {
                         var s0 = path.Samples[k];
                         var s1 = path.Samples[k + 1];
-                        if (!loopPiece && (s0.position.y - TrackPath.SurfaceHeight > 0.03f || s1.position.y - TrackPath.SurfaceHeight > 0.03f))
+                        if (!loopPiece && (path.Clearance(s0) > 0.03f || path.Clearance(s1) > 0.03f))
                         {
                             Parapet(b, path, s0, s1, side);
                             continue;
@@ -252,7 +252,7 @@ namespace RailRush.Track
                 }
             }
 
-            // Laterales: de los bordes de la pista hasta la base (y = 0), para dar volumen y tapar rampas.
+            // Laterales: de los bordes de la pista hasta la base (la mesa, o el suelo del escenario), para dar volumen y tapar rampas.
             // En los tramos altos (puentes) la pista es un tablero de grosor fijo con su cara inferior,
             // para que por debajo pueda pasar otro tramo; lo sujetan pilares.
             for (int k = 0; k < last; k++)
@@ -270,11 +270,11 @@ namespace RailRush.Track
                 // En los rizos la pista es siempre un tablero, con su grosor hacia "abajo" de la propia pista.
                 bool loop = path.Pieces[s0.pieceIndex].piece.type == PieceType.Loop
                             || path.Pieces[s1.pieceIndex].piece.type == PieceType.Loop;
-                bool deck = loop || (s0.position.y - TrackPath.SurfaceHeight > 0.03f && s1.position.y - TrackPath.SurfaceHeight > 0.03f);
+                bool deck = loop || (path.Clearance(s0) > 0.03f && path.Clearance(s1) > 0.03f);
                 Vector3 Bottom(TrackPath.Sample smp, Vector3 top)
                 {
                     if (loop) return top - smp.up * BridgeDeck;
-                    return new Vector3(top.x, deck ? smp.position.y - BridgeDeck : 0f, top.z);
+                    return new Vector3(top.x, deck ? smp.position.y - BridgeDeck : path.BaseAt(top), top.z);
                 }
                 foreach (float side in new[] { -1f, 1f })
                 {
@@ -384,13 +384,13 @@ namespace RailRush.Track
                 {
                     var smp = samples[k];
                     bool loop = path.Pieces[smp.pieceIndex].piece.type == PieceType.Loop;
-                    bool deck = loop || smp.position.y - TrackPath.SurfaceHeight > 0.03f;
+                    bool deck = loop || path.Clearance(smp) > 0.03f;
                     float hw = path.HalfWidth(smp);
                     Vector3 l = smp.position - smp.right * hw, r = smp.position + smp.right * hw;
                     // En el rizo, la colisión es más gruesa que el tablero visible: un coche que se cae desde arriba
                     // va rápido y no debe colarse a través de una lámina de 12 mm.
                     float thick = loop ? LoopColliderDeck : BridgeDeck;
-                    Vector3 Bottom(Vector3 top) => deck ? top - smp.up * thick : new Vector3(top.x, 0f, top.z);
+                    Vector3 Bottom(Vector3 top) => deck ? top - smp.up * thick : new Vector3(top.x, path.BaseAt(top), top.z);
                     verts.Add(l); verts.Add(r); verts.Add(Bottom(r)); verts.Add(Bottom(l));
                 }
                 for (int i = 0; i + 1 < idx.Count; i++)
@@ -444,7 +444,7 @@ namespace RailRush.Track
         {
             float hw = path.HalfWidth(smp);
             Vector3 l = smp.position - smp.right * hw, r = smp.position + smp.right * hw;
-            Vector3 lb = new Vector3(l.x, 0f, l.z), rb = new Vector3(r.x, 0f, r.z);
+            Vector3 lb = new Vector3(l.x, path.BaseAt(l), l.z), rb = new Vector3(r.x, path.BaseAt(r), r.z);
             Vector3 n = facingForward ? smp.forward : -smp.forward;
             n.y = 0f;
             n = n.sqrMagnitude > 1e-6f ? n.normalized : Vector3.forward;
@@ -508,7 +508,7 @@ namespace RailRush.Track
             for (int k = 0; k < path.Samples.Count; k++)
             {
                 var smp = path.Samples[k];
-                float h = smp.position.y - TrackPath.SurfaceHeight - BridgeDeck;
+                float h = path.Clearance(smp) - BridgeDeck;
                 // Los rizos se sostienen solos (y llevan sus propios soportes, ver BuildLoopSupports).
                 if (path.Pieces[smp.pieceIndex].piece.type == PieceType.Loop) { lastS = -1f; continue; }
                 if (h < 0.03f) { lastS = -1f; continue; }
@@ -519,7 +519,7 @@ namespace RailRush.Track
                     Vector3 top = smp.position + smp.right * side * (path.HalfWidth(smp) - size);
                     top.y -= BridgeDeck;
                     if (OverOtherTrack(path, top, smp.s, half + size)) continue;
-                    Vector3 bottom = new Vector3(top.x, TrackPath.SurfaceHeight, top.z);
+                    Vector3 bottom = new Vector3(top.x, path.Layout.ground != null ? path.GroundAt(top) - 0.01f : TrackPath.SurfaceHeight, top.z);
                     Box(b, (top + bottom) * 0.5f, new Vector3(size, top.y - bottom.y, size), smp.forward);
                 }
             }
