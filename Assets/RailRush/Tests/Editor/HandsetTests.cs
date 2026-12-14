@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using RailRush.Cars;
 using RailRush.Player;
 using UnityEngine;
 
@@ -28,6 +29,22 @@ namespace RailRush.Tests
             Vector3 a = Vector3.up, b = Vector3.up + Vector3.right * (SlotHandset.CableLength + 0.5f);
             SlotHandset.CablePoints(a, Vector3.right, b, Vector3.left, SlotHandset.CableLength, 0f, pts);
             foreach (var p in pts) Assert.AreEqual(1f, p.y, 1e-3f);
+        }
+
+        [Test]
+        public void ModeloImportado_CargaLigeroParaQuest()
+        {
+            var body = CarModelLibrary.Load("mando_body", "RailRush/Controllers/");
+            var trig = CarModelLibrary.Load("mando_trigger", "RailRush/Controllers/");
+            Assert.IsNotNull(body, "Falta mando_body");
+            Assert.IsNotNull(trig, "Falta mando_trigger");
+            Assert.IsNotNull(Resources.Load<TextAsset>("RailRush/Controllers/mando_rig"), "Falta mando_rig");
+            int tris = 0;
+            for (int s = 0; s < body.mesh.subMeshCount; s++) tris += (int)body.mesh.GetIndexCount(s) / 3;
+            tris += (int)trig.mesh.GetIndexCount(0) / 3;
+            Assert.Less(tris, 40000, "El mando debe ser ligero para Quest");
+            // Mide como un mando de verdad: unos 15 cm de alto.
+            Assert.AreEqual(0.155f, body.mesh.bounds.size.z, 0.01f);
         }
     }
 }

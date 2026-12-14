@@ -1,3 +1,5 @@
+using System;
+using RailRush.Cars;
 using RailRush.Input;
 using RailRush.UI;
 using RailRush.Util;
@@ -11,6 +13,8 @@ namespace RailRush.Player
     /// a la toma de la caja de conexiones, como en un circuito real. Va en la mano con la que se acelera;
     /// si no hay mando seguido (sin visor o sin seguimiento), queda colgado del gancho de la caja.
     /// El cable cuelga con su peso y nunca baja del suelo.
+    /// El modelo es el mando.glb de Sergio, reducido con Tools/controller_model/import_mando.py
+    /// (Resources/RailRush/Controllers/mando_*); si faltara, se monta uno sencillo con primitivas.
     /// </summary>
     public class SlotHandset : MonoBehaviour
     {
@@ -27,11 +31,28 @@ namespace RailRush.Player
         const float HandleHalf = 0.055f;
         static Vector3 HandleAxis => HandleTilt * Vector3.up;
 
+        /// <summary>Giro máximo del gatillo de palanca sobre su pasador (grados) con el gatillo a fondo.</summary>
+        public const float TriggerMaxAngle = 18f;
+        const string ModelFolder = "RailRush/Controllers/";
+
+        /// <summary>Datos de montaje del modelo importado (mando_rig.json).</summary>
+        [Serializable]
+        class RigData
+        {
+            public float[] triggerPivot, triggerAxis, cableExit, cableDir, top;
+        }
+
+        static Vector3 V(float[] a) => a != null && a.Length >= 3 ? new Vector3(a[0], a[1], a[2]) : Vector3.zero;
+
         ConnectionBox box;
         PlayerRig rig;
         PlayerRacerInput input;
         Transform trigger;
         Vector3 triggerRest;
+        /// <summary>Modelo importado: el gatillo gira sobre este eje (local del gatillo). Cero = mando de primitivas.</summary>
+        Vector3 triggerAxis;
+        /// <summary>Punto más alto del mando (de él cuelga en el gancho).</summary>
+        Vector3 hangTop;
         Transform cableExit;
         Mesh cableMesh;
         GameObject cableGo;
@@ -53,6 +74,71 @@ namespace RailRush.Player
         }
 
         void BuildModel()
+        {
+            if (!BuildImportedModel()) BuildPrimitiveModel();
+        }
+
+        /// <summary>Mando importado: carcasa con sus materiales y gatillo de palanca que gira en su pasador.</summary>
+        bool BuildImportedModel()
+        {
+            var bodyModel = CarModelLibrary.Load("mando_body", ModelFolder);
+            var trigModel = CarModelLibrary.Load("mando_trigger", ModelFolder);
+            var rigText = Resources.Load<TextAsset>(ModelFolder + "mando_rig");
+            if (bodyModel == null || trigModel == null || rigText == null) return false;
+            RigData rigData;
+            try { rigData = JsonUtility.FromJson<RigData>(rigText.text); }
+            catch (Exception) { return false; }
+            if (rigData == null) return false;
+
+            var body = new GameObject("Carcasa");
+            body.transform.SetParent(transform, false);
+            body.AddComponent<MeshFilter>().sharedMesh = bodyModel.mesh;
+            var mats = new Material[bodyModel.materialNames.Length];
+            for (int i = 0; i < mats.Length; i++) mats[i] = HandsetMaterial(bodyModel.materialNames[i]);
+            body.AddComponent<MeshRenderer>().sharedMaterials = mats;
+
+            trigger = new GameObject("Gatillo").transform;
+            trigger.SetParent(transform, false);
+            triggerRest = V(rigData.triggerPivot);
+            trigger.localPosition = triggerRest;
+            triggerAxis = V(rigData.triggerAxis);
+            if (triggerAxis.sqrMagnitude < 1e-6f) triggerAxis = Vector3.right;
+            var tg = new GameObject("Palanca");
+            tg.transform.SetParent(trigger, false);
+            tg.AddComponent<MeshFilter>().sharedMesh = trigModel.mesh;
+            tg.AddComponent<MeshRenderer>().sharedMaterial = HandsetMaterial("trigger");
+
+            // Salida del cable por el culo, con su manguito de goma.
+            Vector3 exit = V(rigData.cableExit), dir = V(rigData.cableDir).normalized;
+            if (dir.sqrMagnitude < 0.5f) dir = Vector3.back;
+            var boot = MaterialLibrary.Primitive(PrimitiveType.Cylinder, transform, exit + dir * 0.004f,
+                new Vector3(0.009f, 0.007f, 0.009f), HandsetMaterial("rubber"), "Manguito");
+            boot.transform.localRotation = Quaternion.FromToRotation(Vector3.up, dir);
+            cableExit = new GameObject("SalidaCable").transform;
+            cableExit.SetParent(transform, false);
+            cableExit.localPosition = exit + dir * 0.011f;
+            cableExit.localRotation = Quaternion.LookRotation(dir);
+            hangTop = V(rigData.top);
+            return true;
+        }
+
+        /// <summary>Materiales del mando con la paleta de RailRush VR (azul #29A8FF, ámbar #FFB31A, fondo oscuro).</summary>
+        static Material HandsetMaterial(string slot)
+        {
+            switch (slot)
+            {
+                case "panel": return MaterialLibrary.Lit(new Color(0.161f, 0.659f, 1f), 0.62f);
+                case "accent":
+                case "trigger": return MaterialLibrary.Lit(new Color(1f, 0.702f, 0.102f), 0.55f);
+                case "rubber": return MaterialLibrary.Lit(new Color(0.045f, 0.047f, 0.055f), 0.12f);
+                case "chrome": return MaterialLibrary.Lit(new Color(0.78f, 0.8f, 0.83f), 0.85f, 1f);
+                case "cap": return MaterialLibrary.Lit(new Color(0.16f, 0.18f, 0.22f), 0.35f);
+                default: return MaterialLibrary.Lit(new Color(0.105f, 0.12f, 0.16f), 0.5f);
+            }
+        }
+
+        /// <summary>Mando de reserva hecho con primitivas (si falta el modelo importado).</summary>
+        void BuildPrimitiveModel()
         {
             var body = MaterialLibrary.Lit(new Color(0.07f, 0.075f, 0.085f), 0.35f);
             var grip = MaterialLibrary.Lit(new Color(0.03f, 0.03f, 0.035f), 0.1f);
@@ -145,7 +231,13 @@ namespace RailRush.Player
             if (hand != heldBy) Attach(hand);
 
             if (trigger != null && input != null)
-                trigger.localPosition = triggerRest - (HandleTilt * Vector3.forward) * (0.012f * input.RawTrigger);
+            {
+                if (triggerAxis != Vector3.zero)
+                    // Gatillo de palanca: gira sobre el pasador hacia la empuñadura.
+                    trigger.localRotation = Quaternion.AngleAxis(TriggerMaxAngle * input.RawTrigger, triggerAxis);
+                else
+                    trigger.localPosition = triggerRest - (HandleTilt * Vector3.forward) * (0.012f * input.RawTrigger);
+            }
 
             UpdateCable();
         }
@@ -166,7 +258,7 @@ namespace RailRush.Player
                 // Colgado del gancho por la cabeza, con la empuñadura hacia abajo.
                 transform.SetParent(box.transform, false);
                 var rot = Quaternion.FromToRotation(HandleAxis, Vector3.up);
-                Vector3 top = HandleCenter + HandleAxis * (HandleHalf + 0.01f);
+                Vector3 top = triggerAxis != Vector3.zero ? hangTop + HandleAxis * 0.004f : HandleCenter + HandleAxis * (HandleHalf + 0.01f);
                 transform.SetLocalPositionAndRotation(box.Hook.localPosition - rot * top, rot);
             }
         }

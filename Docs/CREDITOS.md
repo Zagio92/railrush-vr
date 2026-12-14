@@ -20,6 +20,7 @@ Todo lo demás (código, pista, ambientación, sonidos) está generado por el pr
 | Textura "Concrete Wall 008" (muros de hormigón de los puentes) | `Assets/RailRush/Resources/RailRush/Ground/hormigon*` | Poly Haven (https://polyhaven.com/a/concrete_wall_008), autores Dario Barresi y Charlotte Baglioni | **CC0** (dominio público) |
 | Rocas "Boulder 01", "Namaqualand Boulder 03" y "Rock 09" (reducidas a 700 triángulos con su textura y normales a 512) | `Assets/RailRush/Resources/RailRush/Rocks/roca_*` | Poly Haven (https://polyhaven.com/a/boulder_01, https://polyhaven.com/a/namaqualand_boulder_03, https://polyhaven.com/a/rock_09), autores Rico Cilliers; Jenelle van Heerden y Dario Barresi; Jenelle van Heerden. Importadas con `Tools/rock_model/import_rocks.py` | **CC0** (dominio público) |
 | Mandos de Meta Quest 3 (Touch Plus) de las manos virtuales (sin cambios de forma; textura reducida a 1024; gatillo, agarre, botones y joystick separados para que se muevan con el mando real) | `Assets/RailRush/Resources/RailRush/Controllers/quest_*` | WebXR Input Profiles, paquete npm `@webxr-input-profiles/assets` 1.0.20, perfil `meta-quest-touch-plus` (https://github.com/immersive-web/webxr-input-profiles). Importado con `Tools/controller_model/import_controllers.py` | **MIT** (texto en `Docs/Licencias/WebXR-Input-Profiles-MIT.txt`). El modelo representa el mando de Meta: la licencia no da permiso para usar sus marcas, así que no se usan logos ni nombres de Meta para promocionar el juego |
+| Mando de slot del jugador (empuñadura de pistola con gatillo de palanca; reducido de 1,3 millones a unos 32 000 triángulos, sin el cable en espiral, gatillo separado para que gire, colores propios con la paleta de RailRush VR) | `Assets/RailRush/Resources/RailRush/Controllers/mando_*` | Generado por Sergio con Meshy (https://www.meshy.ai) con la suscripción gratuita (`mando.glb`). Importado con `Tools/controller_model/import_mando.py` | **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/), que Meshy aplica a lo creado con el plan gratuito: uso comercial permitido, **obliga a citar** (ver abajo) |
 | Fuente "Rajdhani" (Bold y SemiBold; títulos del menú) | `Assets/RailRush/Resources/RailRush/Fonts/Rajdhani-*` | Indian Type Foundry, Google Fonts (https://fonts.google.com/specimen/Rajdhani) | **SIL Open Font License 1.1** (texto en `Docs/Licencias/Rajdhani-OFL.txt`): uso comercial permitido, hay que distribuir la licencia con la fuente |
 | Fuente "Inter" (Regular y SemiBold, instancias fijas de la variable; textos del menú) | `Assets/RailRush/Resources/RailRush/Fonts/Inter-*` | The Inter Project Authors (https://github.com/rsms/inter) | **SIL Open Font License 1.1** (texto en `Docs/Licencias/Inter-OFL.txt`) |
 | Decorados del creador de pistas hechos por el proyecto: cono, semáforo de salida (pórtico), casa de campo, molino manchego (con aspas que giran), torre de focos y cartel publicitario con 5 anuncios inventados | `Assets/RailRush/Resources/RailRush/Props/{cono,semaforo,casa,molino,molino_aspas,focos,cartel}.json`, `cartel_*.png`, `pancarta.png` | Modelados con `Tools/props/build_props.py` (Blender como módulo de Python) y anuncios dibujados con `Tools/props/make_ad_textures.py` (marcas inventadas: RailRush VR, Bestia, Saeta, Chispa, Filigrana) | Propios |
@@ -37,7 +38,7 @@ Resumen (comprobar siempre el texto vigente antes de publicar):
 
 ## Atribución obligatoria (CC BY 4.0)
 
-El "Chispa", el "Filigrana GT" y el dron del comisario son modelos con licencia Creative Commons Atribución 4.0. Hay que
+El "Chispa", el "Filigrana GT", el dron del comisario y el mando de slot son modelos con licencia Creative Commons Atribución 4.0. Hay que
 mostrar estos textos en los créditos del juego (pantalla de créditos o ficha de la tienda), y señalar que los modelos se
 han modificado:
 
@@ -52,12 +53,17 @@ han modificado:
 > (https://creativecommons.org/licenses/by/4.0/). Modificado para RailRush VR (sin rótulos, franja y barra de luces
 > propias, hélices separadas).
 
+> Mando de slot: modelo 3D generado con Meshy (https://www.meshy.ai), licensed under CC BY 4.0
+> (https://creativecommons.org/licenses/by/4.0/). Modificado para RailRush VR (menos polígonos, sin el cable en
+> espiral, gatillo separado, colores).
+
 En el juego se llaman "Chispa", "Filigrana GT" y "comisario de pista", y no se usa el nombre de ninguna marca ni juego
 de terceros.
 
 ## Pendiente antes de publicar
 
+
 - **Pantalla de créditos:** el juego aún no tiene; hace falta una (o la ficha de la tienda) con la atribución del
-  "Chispa", el "Filigrana GT" y el dron de arriba, que exige la licencia CC BY 4.0.
+  "Chispa", el "Filigrana GT", el dron y el mando de slot de arriba, que exige la licencia CC BY 4.0.
 - **Interruptor de desarrollo:** `Progress/DevFlags.UnlockAll` está a `true` para probar (todo desbloqueado y
   mejoras gratis). Ponerlo a `false` o borrarlo antes de publicar.
