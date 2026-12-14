@@ -59,11 +59,17 @@ namespace RailRush.Tests
         [Test]
         public void Gasolina_DepositoYReserva()
         {
-            Assert.That(FuelSystem.Consumption(1f, FuelSystem.TankSeconds), Is.EqualTo(1f).Within(1e-4f));
-            Assert.That(FuelSystem.Consumption(0f, 10f), Is.EqualTo(0f));
-            // Con un 75 % de gatillo medio, un depósito da para más de 3 minutos: 1 parada en 5 min, unas 4 en 15.
-            float seconds = 1f / FuelSystem.Consumption(0.75f, 1f);
-            Assert.That(seconds, Is.InRange(180f, 240f));
+            foreach (int minutes in new[] { 5, 10, 15 })
+            {
+                float race = minutes * 60f, tank = FuelSystem.TankFor(race);
+                // A ritmo normal: al menos dos paradas (pedido de Sergio).
+                float normal = race * FuelSystem.Consumption(0.75f, 0.6f, 1f, tank);
+                Assert.That(normal, Is.InRange(3.0f, 3.5f), minutes + " min: depósitos a ritmo normal");
+                // Siempre a tope: bastante más gasto (más paradas).
+                float flatOut = race * FuelSystem.Consumption(1f, 1f, 1f, tank);
+                Assert.Greater(flatOut, normal * 2f, minutes + " min: ir a tope tiene que gastar mucho más");
+            }
+            Assert.That(FuelSystem.Consumption(0f, 1f, 10f, 100f), Is.EqualTo(0f));
         }
 
         [Test]
@@ -120,7 +126,7 @@ namespace RailRush.Tests
             foreach (var es in new[]
             {
                 "PARRILLA DE SALIDA", "RESULTADOS", "CLASIFICACIÓN", "EN DIRECTO", "BOXES", "GASOLINA", "DIF.",
-                "Resistencia:   {0} min   ›", "Coches en pista:   {0}   ›", "Poca gasolina: para en boxes", "¡Tiempo! Última vuelta",
+                "Duración:   {0} min   ›", "POR VUELTAS", "Coches en pista:   {0}   ›", "Poca gasolina: para en boxes", "¡Tiempo! Última vuelta",
             })
                 Assert.IsTrue(Loc.HasEnglish(es), es);
         }

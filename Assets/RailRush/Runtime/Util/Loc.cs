@@ -370,6 +370,8 @@ namespace RailRush.Util
             { "¡Has ganado!", "You won!" },
             { "Gana {0}", "{0} wins" },
             { "Resistencia:   {0} min   ›", "Endurance:   {0} min   ›" },
+            { "Duración:   {0} min   ›", "Duration:   {0} min   ›" },
+            { "POR VUELTAS", "LAP RACE" },
             { "Coches en pista:   {0} ({1} carriles)   ›", "Cars on track:   {0} ({1} lanes)   ›" },
             { "Coches en pista:   {0}   ›", "Cars on track:   {0}   ›" },
             { "Resistencia: gana quien más vueltas dé en el tiempo. El gatillo gasta gasolina: pulsa cambio de carril antes de la entrada a boxes y para en el carril de boxes para repostar.", "Endurance: whoever does the most laps in the time wins. The trigger burns fuel: press lane change before the pit entry and stop in the pit lane to refuel." },

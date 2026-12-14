@@ -10,7 +10,9 @@ namespace RailRush.Race
 {
     /// <summary>
     /// Gasolina y boxes de las carreras de resistencia (idea de Sergio, como en el Carrera Digital):
-    /// - el depósito se gasta con el gatillo (a fondo dura unos dos minutos y medio; levantando el dedo, más);
+    /// - el depósito se gasta con el gatillo y, sobre todo, yendo rápido mucho rato (la gasolina sube con el cuadrado de
+    ///   la velocidad): a ritmo normal da para un tercio de la carrera, así que hacen falta al menos dos paradas
+    ///   (pedido de Sergio), y quien va siempre a tope para más;
     /// - sin gasolina, el coche solo avanza a ritmo de reserva (35 % del gatillo) hasta llegar a boxes;
     /// - para repostar, se entra en boxes (cambio de carril pulsado antes de la pieza de entrada a boxes), se para el
     ///   coche en el carril de boxes con el gatillo suelto (se llena en unos cinco segundos) y se sale cuando se quiera;
@@ -19,8 +21,15 @@ namespace RailRush.Race
     /// </summary>
     public class FuelSystem : MonoBehaviour
     {
-        /// <summary>Segundos a fondo que dura un depósito lleno.</summary>
-        public const float TankSeconds = 150f;
+        /// <summary>Tramos por carrera a ritmo normal: un depósito da para 1/3,2 de la carrera (2 paradas, 3 si se va a tope).</summary>
+        public const float StintsPerRace = 3.2f;
+        /// <summary>Gasto "a ritmo normal" (75 % de gatillo a un 60 % de la punta): con él, el depósito dura Tank segundos.</summary>
+        public const float TypicalRate = 0.75f * (0.35f + 0.65f * 0.36f);
+        /// <summary>Segundos que dura un depósito a ritmo normal en esta carrera.</summary>
+        public float Tank { get; private set; } = 90f;
+
+        /// <summary>Depósito para una carrera de esa duración (segundos a ritmo normal).</summary>
+        public static float TankFor(float raceSeconds) => Mathf.Max(45f, raceSeconds / StintsPerRace);
         /// <summary>Gatillo máximo sin gasolina.</summary>
         public const float ReservePower = 0.35f;
         /// <summary>Segundos para llenar el depósito vacío.</summary>
@@ -44,6 +53,7 @@ namespace RailRush.Race
             var fs = race.gameObject.AddComponent<FuelSystem>();
             fs.race = race;
             fs.path = path;
+            fs.Tank = TankFor(race.RaceDuration > 0f ? race.RaceDuration : 300f);
             if (path.HasPitLane)
             {
                 // Carril de boxes: se para en cualquier punto de él; la IA, en el centro.
@@ -78,8 +88,15 @@ namespace RailRush.Race
         /// <summary>¿Está el punto s de la vuelta dentro de la zona de boxes?</summary>
         public bool InPitZone(TrackPath path, float s) => path.Wrap(s - PitStart) <= PitLength;
 
-        /// <summary>Gasolina que se gasta en dt segundos con ese gatillo.</summary>
-        public static float Consumption(float throttle, float dt) => Mathf.Clamp01(throttle) * dt / TankSeconds;
+        /// <summary>
+        /// Gasolina (fracción del depósito) que se gasta en dt segundos con ese gatillo y esa velocidad (fracción de la punta):
+        /// algo por acelerar y mucho más por ir rápido. A fondo y a la punta gasta 2,3 veces el ritmo normal.
+        /// </summary>
+        public static float Consumption(float throttle, float speedRatio, float dt, float tank)
+        {
+            float v = Mathf.Clamp(speedRatio, 0f, 1.3f);
+            return Mathf.Clamp01(throttle) * (0.35f + 0.65f * v * v) / TypicalRate * dt / Mathf.Max(1f, tank);
+        }
 
         void Update()
         {
@@ -98,7 +115,8 @@ namespace RailRush.Race
                 }
 
                 // Gasto: lo que pide el motor de verdad (con PowerLimit aplicado).
-                if (car.State == CarState.OnTrack) r.Fuel = Mathf.Max(0f, r.Fuel - Consumption(car.Throttle, dt));
+                if (car.State == CarState.OnTrack)
+                    r.Fuel = Mathf.Max(0f, r.Fuel - Consumption(car.Throttle, car.Speed / Mathf.Max(0.1f, car.Spec.maxSpeed), dt, Tank));
 
                 // Repostaje: parado en la zona de boxes, sin gatillo.
                 bool inBox = path.HasPitLane
@@ -147,7 +165,7 @@ namespace RailRush.Race
         bool AIWantsPit(Racer r, bool already)
         {
             float lapFuel = r.LastLapFuel > 0f ? r.LastLapFuel
-                : r.LastLapTime > 0f ? Consumption(0.8f, r.LastLapTime) : Consumption(0.8f, 15f);
+                : (r.LastLapTime > 0f ? r.LastLapTime : 15f) / Tank;
             float lapTime = r.LastLapTime > 0f ? r.LastLapTime : 15f;
             float lapsLeft = race.TimeUp ? 1f : race.TimeLeft / lapTime + 1f;
             float needed = Mathf.Min(1f, lapsLeft * lapFuel * 1.1f + 0.03f);

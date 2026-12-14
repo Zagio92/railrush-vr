@@ -122,6 +122,7 @@ namespace RailRush.Core
             worldObjects.Clear();
             Menu = null;
             Board = null;
+            Tv = null;
             Records = null;
             BuildWorld();
         }
@@ -242,8 +243,10 @@ namespace RailRush.Core
                 var near = root.TransformPoint(spots[start].floorPosition);
                 var toPlayer = near - far;
                 toPlayer.y = 0f;
-                Board = TimingBoard.Build(far - toPlayer.normalized * 0.15f, toPlayer, Area.Surface.position.y + 1.2f, layout.trackId);
-                worldObjects.Add(Board.gameObject);
+                // Enfrente, la Race TV (pedido de Sergio: sustituye al tablón de tiempos LED, es más útil y con mejor diseño).
+                Tv = RaceTv.Build(far - toPlayer.normalized * 0.15f, toPlayer, Area.Surface.position.y + 1.15f, layout.displayName);
+                Tv.SetTrackId(layout.trackId);
+                worldObjects.Add(Tv.gameObject);
 
                 // Tablón de récords en el lateral izquierdo del jugador, mirando hacia donde está él.
                 var side = root.TransformPoint(spots[(start + 3) % spots.Count].floorPosition);
@@ -253,14 +256,6 @@ namespace RailRush.Core
                 outward.y = 0f;
                 var boardPos = side + outward.normalized * 0.25f + toPlayer.normalized * 0.35f;
                 Records = RecordsBoard.Build(boardPos, near - boardPos, Area.Surface.position.y + 0.6f, layout.trackId, layout.displayName, Rig);
-                // Race TV: pantalla grande al otro lateral, frente al tablón de récords, mirando al jugador.
-                var tvSide = root.TransformPoint(spots[(start + 1) % spots.Count].floorPosition);
-                var tvOut = tvSide - center;
-                tvOut.y = 0f;
-                var tvPos = tvSide + tvOut.normalized * 0.35f + toPlayer.normalized * 0.2f;
-                Tv = RaceTv.Build(tvPos, near - tvPos, Area.Surface.position.y + 1.15f, layout.displayName);
-                Tv.SetTrackId(layout.trackId);
-                worldObjects.Add(Tv.gameObject);
                 Records.CanInteract = () => Race == null || Race.Phase == RacePhase.Finished || (Menu != null && Menu.IsOpen);
                 worldObjects.Add(Records.gameObject);
             }
@@ -270,7 +265,7 @@ namespace RailRush.Core
             {
                 Menu = MainMenu.Build(Rig, track, Path.Layout.LaneCount);
                 worldObjects.Add(Menu.gameObject);
-                Menu.Play += sel => StartSession(sel.mode == RaceMode.ContraIA, sel.car, sel.laps, sel.rivals, sel.difficulty, sel.lane, sel.cars, sel.minutes);
+                Menu.Play += sel => StartSession(sel.mode != RaceMode.Contrarreloj, sel.car, sel.laps, sel.rivals, sel.difficulty, sel.lane, sel.cars, sel.minutes);
                 Menu.LaneFinder = FindLane;
                 Menu.TrackChanged += ChangeTrack;
                 Menu.EditTrack += EnterWorkshop;
