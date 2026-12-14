@@ -44,9 +44,13 @@ namespace RailRush.Track
 
             var p = t.pieces;
             // 61 piezas, 16.37 m por vuelta, error de cierre 0.03 mm
-            p.Add(TrackPiece.Straight(0.2000f, "Recta de meta"));
+            // Boxes (pedido de Sergio): entrada antes de meta, carril de boxes paralelo a la recta y salida después.
+            // Las piezas de boxes son rectas: ocupan los mismos 1,96 m de recta de meta que antes (el cambio de carril
+            // pasa al final de la recta).
+            p.Add(TrackPiece.PitLane(0.4000f, "Boxes"));
+            p.Add(TrackPiece.PitExit(0.3500f, "Salida de boxes"));
             p.Add(TrackPiece.LaneChange(0.3500f, "Cambio de carril"));
-            p.Add(TrackPiece.Straight(0.7315f, "Recta de meta"));
+            p.Add(TrackPiece.Straight(0.1815f, "Recta de meta"));
             p.Add(TrackPiece.Arc(0.2153f, -13.46f));
             p.Add(TrackPiece.Arc(0.2100f, -62.38f));
             p.Add(TrackPiece.Arc(0.2176f, -35.52f));
@@ -104,7 +108,8 @@ namespace RailRush.Track
             p.Add(TrackPiece.Straight(0.9072f, null));
             p.Add(TrackPiece.Arc(0.2170f, 13.35f));
             p.Add(TrackPiece.Arc(0.2100f, 149.13f));
-            p.Add(TrackPiece.Straight(0.6810f, "Recta de meta"));
+            p.Add(TrackPiece.PitEntry(0.3500f, "Entrada a boxes"));
+            p.Add(TrackPiece.PitLane(0.3310f, "Boxes"));
             return t;
         }
     
@@ -122,18 +127,16 @@ namespace RailRush.Track
             var t = ScriptableObject.CreateInstance<TrackLayout>();
             lanes = lanes >= 4 ? 4 : 2;
             t.name = "CircuitoDelValle" + lanes;
-            t.trackId = lanes == 4 ? "circuito-del-valle-4c-v1" : "circuito-del-valle-2c-v1";
+            t.trackId = lanes == 4 ? "circuito-del-valle-4c-v2" : "circuito-del-valle-2c-v2";
             t.displayName = lanes == 4 ? T("Circuito del Valle (4 carriles)") : T("Circuito del Valle");
             t.laneCount = lanes;
             t.trackWidth = 0.078f * lanes;
 
             var p = t.pieces;
-            // 83 piezas, 20.44 m por vuelta; puente de 9 cm en s = 8.88 m
-            p.Add(TrackPiece.Straight(0.0818f, "Recta de meta"));
-            p.Add(TrackPiece.Arc(4.5618f, -1.00f));
-            p.Add(TrackPiece.Straight(0.0385f, null));
-            p.Add(TrackPiece.LaneChange(0.3500f, "Cambio de carril"));
-            p.Add(TrackPiece.Straight(1.6971f, null));
+            // 83 piezas + boxes, 20.44 m por vuelta. v2 (pedido de Sergio): la meta pasa a la recta larga, con boxes
+            // (entrada antes de meta, carril de boxes paralelo y salida después) en los mismos 1,70 m de recta.
+            p.Add(TrackPiece.PitLane(0.4500f, "Boxes"));
+            p.Add(TrackPiece.PitExit(0.3500f, "Salida de boxes"));
             p.Add(TrackPiece.Arc(0.2500f, 37.39f));
             p.Add(TrackPiece.Arc(0.3449f, 9.04f));
             p.Add(TrackPiece.Arc(0.2500f, -21.30f));
@@ -212,11 +215,17 @@ namespace RailRush.Track
             p.Add(TrackPiece.Arc(0.8871f, 5.05f));
             p.Add(TrackPiece.Arc(0.3205f, 46.88f));
             p.Add(TrackPiece.Straight(0.2213f, "Recta de meta"));
+            p.Add(TrackPiece.Straight(0.0818f, "Recta de meta"));
+            p.Add(TrackPiece.Arc(4.5618f, -1.00f));
+            p.Add(TrackPiece.Straight(0.0385f, null));
+            p.Add(TrackPiece.LaneChange(0.3500f, "Cambio de carril"));
+            p.Add(TrackPiece.PitEntry(0.3500f, "Entrada a boxes"));
+            p.Add(TrackPiece.PitLane(0.5471f, "Boxes"));
             return t;
         }
 
         /// <summary>
-        /// "Circuito del Pinar": circuito corto y técnico de mesa (unos 2,75 × 1,0 m, 6,4 m por vuelta), a partir
+        /// "Circuito del Pinar": circuito corto y técnico de mesa (unos 3,3 × 0,9 m, 7,8 m por vuelta, con boxes), a partir
         /// de la ampliación de catálogo que pasó Sergio: dos horquillas de 180° con una recta en diagonal, la
         /// recta larga de atrás y una ese en la recta de meta. Dos cambios de carril: al empezar la recta de
         /// atrás y en la subida de la ese. Todas las curvas son de 45° y 30 cm de radio (como la curva estándar).
@@ -226,20 +235,23 @@ namespace RailRush.Track
         {
             var t = ScriptableObject.CreateInstance<TrackLayout>();
             t.name = "CircuitoDelPinar";
-            t.trackId = "circuito-del-pinar-v1";
+            t.trackId = "circuito-del-pinar-v2";
             t.displayName = T("Circuito del Pinar");
 
             const float R = 0.30f;    // radio de la línea central
             const float L = 0.35f;    // recta estándar
             var p = t.pieces;
-            p.Add(TrackPiece.Straight(L, "Recta de meta"));
+            // v2 (pedido de Sergio): recta de meta alargada 70 cm para los boxes (y la recta de atrás otro tanto, para
+            // que siga cerrando): salida de boxes tras la meta y entrada antes de ella.
+            p.Add(TrackPiece.PitLane(0.2000f, "Boxes"));
+            p.Add(TrackPiece.PitExit(L, "Salida de boxes"));
             // Horquilla de la derecha: 45°, recta en diagonal y 135°.
             p.Add(TrackPiece.Arc(R, 45f, "Horquilla del lago"));
             p.Add(TrackPiece.Straight(L, "Horquilla del lago"));
             for (int i = 0; i < 3; i++) p.Add(TrackPiece.Arc(R, 45f, "Horquilla del lago"));
             // Recta de atrás, con el primer cambio de carril.
             p.Add(TrackPiece.LaneChange(L, "Cambio de carril"));
-            for (int i = 0; i < 4; i++) p.Add(TrackPiece.Straight(L, "Recta de los pinos"));
+            for (int i = 0; i < 6; i++) p.Add(TrackPiece.Straight(L, "Recta de los pinos"));
             // Horquilla de la izquierda (igual que la otra).
             p.Add(TrackPiece.Arc(R, 45f, "Horquilla del refugio"));
             p.Add(TrackPiece.Straight(L, "Horquilla del refugio"));
@@ -251,8 +263,9 @@ namespace RailRush.Track
             p.Add(TrackPiece.Arc(R, -45f, "La ese"));
             p.Add(TrackPiece.Straight(L, "La ese"));
             p.Add(TrackPiece.Arc(R, 45f, "La ese"));
-            // Recta corta que cierra la vuelta (calculada para que cierre exacto).
-            p.Add(TrackPiece.Straight(0.0565f, "Recta de meta"));
+            // Entrada a boxes y carril de boxes hasta la meta (la recta corta de antes, alargada).
+            p.Add(TrackPiece.PitEntry(L, "Entrada a boxes"));
+            p.Add(TrackPiece.PitLane(0.2065f, "Boxes"));
             return t;
         }
 

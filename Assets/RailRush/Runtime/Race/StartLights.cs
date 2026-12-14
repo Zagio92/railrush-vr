@@ -20,7 +20,8 @@ namespace RailRush.Race
             go.transform.localPosition = smp.position - smp.up * TrackPath.SurfaceHeight;
             go.transform.localRotation = Quaternion.LookRotation(smp.forward, Vector3.up);
             var sl = go.AddComponent<StartLights>();
-            sl.BuildInternal(path.Layout.trackWidth);
+            // Si la meta está en la recta de boxes, el pórtico cruza también la calle de boxes.
+            sl.BuildInternal(path.Layout.trackWidth + (path.IsPitAt(0f) ? 2f * path.PitRoadWidth : 0f));
             return sl;
         }
 

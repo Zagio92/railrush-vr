@@ -62,20 +62,21 @@ namespace RailRush.Progress
         {
             var p = race.Player;
             if (p == null) return;
-            int position = 1, n = race.Racers.Count;
-            foreach (var r in race.Racers)
-                if (!r.IsPlayer && r.Finished) position++;
+            // Puesto final con la clasificación de la carrera (vueltas y orden de llegada; vale también para resistencia).
+            int position = race.PositionOf(p), n = race.Racers.Count;
             if (timeTrial || n < 2) return;
+            // En resistencia no hay vueltas fijadas: cuentan las que ha dado el jugador.
+            int laps = race.totalLaps > 0 ? race.totalLaps : p.LapsCompleted;
 
             // Las monedas solo se ganan ganando la carrera (y con los retos).
-            int coins = Progression.RaceReward(position, n, difficulty, race.totalLaps, p.Deslots);
+            int coins = Progression.RaceReward(position, n, difficulty, laps, p.Deslots);
             Progression.AddCoins(coins);
             if (position == 1)
             {
                 Progression.Data.racesWon++;
                 Progression.Save();
                 if (difficulty >= AIDifficulty.Dificil) coins += Complete(Challenge.GanarEnDificil, false);
-                if (p.Deslots == 0 && race.totalLaps >= 5) coins += Complete(Challenge.GanarSinSalirse, false);
+                if (p.Deslots == 0 && laps >= 5) coins += Complete(Challenge.GanarSinSalirse, false);
             }
             Say(coins > 0 ? F("¡Bandera a cuadros!  {0}º  ·  +{1} monedas", position, coins) : F("¡Bandera a cuadros!  {0}º  ·  Gana para llevarte monedas", position), 4f);
         }

@@ -126,10 +126,97 @@ namespace RailRush.Track
                 max = Vector3.Max(max, smp.position);
                 MaxLaneSplit = Mathf.Max(MaxLaneSplit, smp.laneSplit);
             }
+            SetupPitLane();
             var b = new Bounds();
             b.SetMinMax(min, max);
             b.Expand(new Vector3(layout.trackWidth + MaxLaneSplit, 0f, layout.trackWidth + MaxLaneSplit));
+            // Calle de boxes: solo por su lado y solo donde está (no ensancha todo el circuito).
+            if (HasPitLane)
+            {
+                float reach = layout.trackWidth * 0.5f + PitRoadWidth;
+                foreach (var smp in samples)
+                    if (pieces[smp.pieceIndex].piece.IsPit) b.Encapsulate(smp.position + smp.right * PitSide * reach);
+            }
             LocalBounds = b;
+        }
+
+        // ------------------------------------------------------------------ boxes
+
+        /// <summary>El circuito tiene piezas de boxes (entrada, carril de boxes y salida).</summary>
+        public bool HasPitLane { get; private set; }
+        /// <summary>Lado del carril de boxes: +1 derecha, −1 izquierda (el que tiene más sitio libre); 0 sin boxes.</summary>
+        public float PitSide { get; private set; }
+        /// <summary>Desplazamiento lateral del carril de boxes: un carril más allá del carril exterior de ese lado.</summary>
+        public float PitLaneOffset => PitSide * ((Layout.LaneCount - 1) * 0.5f * Layout.laneSpacing + Layout.laneSpacing);
+        /// <summary>Carril al que se vuelve al salir de boxes (el exterior del lado de los boxes).</summary>
+        public int PitReturnLane => PitSide > 0f ? Layout.LaneCount - 1 : 0;
+        /// <summary>Ancho extra del tablero en las piezas de boxes, por el lado de los boxes (calle de un carril).</summary>
+        public float PitRoadWidth => Layout.laneSpacing;
+        /// <summary>Punto de la vuelta en el centro del carril de boxes (donde se para a repostar).</summary>
+        public float PitStopS { get; private set; }
+        /// <summary>Largo total de las piezas de carril de boxes (sin entrada ni salida).</summary>
+        public float PitLaneLength { get; private set; }
+
+        /// <summary>¿Es de boxes (entrada, carril o salida) la pieza en el punto s?</summary>
+        public bool IsPitAt(float s) => HasPitLane && pieces[PieceIndexAt(s)].piece.IsPit;
+
+        /// <summary>Distancia por delante desde s hasta el principio de la siguiente entrada a boxes (o −1 si no hay).</summary>
+        public float DistanceToPitEntry(float s)
+        {
+            float best = -1f;
+            foreach (var span in pieces)
+            {
+                if (span.piece.type != PieceType.PitEntry) continue;
+                float d = Wrap(span.start - s);
+                if (best < 0f || d < best) best = d;
+            }
+            return best;
+        }
+
+        void SetupPitLane()
+        {
+            HasPitLane = false;
+            foreach (var span in pieces) if (span.piece.IsPit) HasPitLane = true;
+            if (!HasPitLane) return;
+
+            // Centro del carril de boxes: tras la entrada, las piezas de carril seguidas (pueden pasar por la meta).
+            int entry = pieces.FindIndex(x => x.piece.type == PieceType.PitEntry);
+            int first = entry >= 0 ? (entry + 1) % pieces.Count : pieces.FindIndex(x => x.piece.type == PieceType.PitLane);
+            float total = 0f;
+            for (int k = 0; k < pieces.Count; k++)
+            {
+                var span = pieces[(first + k) % pieces.Count];
+                if (span.piece.type != PieceType.PitLane) break;
+                total += span.Length;
+            }
+            PitLaneLength = total;
+            PitStopS = first >= 0 ? Wrap(pieces[first].start + total * 0.5f) : 0f;
+
+            // Lado: el que deja más sitio libre hasta otros tramos del circuito (que no choque la calle de boxes).
+            float clearR = PitClearance(+1f), clearL = PitClearance(-1f);
+            PitSide = clearR >= clearL ? 1f : -1f;
+        }
+
+        /// <summary>Menor distancia (en planta) del borde exterior de la calle de boxes a otro tramo de la pista.</summary>
+        public float PitClearance(float side)
+        {
+            float best = float.MaxValue;
+            float reach = Layout.trackWidth * 0.5f + Layout.laneSpacing + 0.04f;
+            for (int i = 0; i < samples.Count; i += 2)
+            {
+                var a = samples[i];
+                if (!pieces[a.pieceIndex].piece.IsPit) continue;
+                var p = a.position + a.right * side * reach;
+                for (int j = 0; j < samples.Count; j += 3)
+                {
+                    var o = samples[j];
+                    float ds = Mathf.Abs(o.s - a.s);
+                    if (Mathf.Min(ds, Length - ds) < 0.6f) continue;
+                    float d = new Vector2(p.x - o.position.x, p.z - o.position.z).magnitude - HalfWidth(o);
+                    if (d < best) best = d;
+                }
+            }
+            return best;
         }
 
         public float PieceLength(TrackPiece piece)

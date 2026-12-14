@@ -15,6 +15,15 @@ namespace RailRush.Track
         Crossing,
         /// <summary>Salto: rampa de subida, hueco sin pista y rampa de bajada. Hay que llegar con la velocidad justa.</summary>
         Jump,
+        /// <summary>
+        /// Entrada a boxes: recta en la que, con el cambio de carril pulsado (y los boxes abiertos), el coche pasa de su
+        /// carril al carril de boxes, un carril único paralelo a la pista por el lado de fuera.
+        /// </summary>
+        PitEntry,
+        /// <summary>Recta con el carril de boxes al lado (donde se para a repostar).</summary>
+        PitLane,
+        /// <summary>Salida de boxes: el carril de boxes vuelve al carril exterior de la pista.</summary>
+        PitExit,
     }
 
     /// <summary>
@@ -91,6 +100,21 @@ namespace RailRush.Track
         /// </summary>
         public static TrackPiece Jump(float length, float height, string label = null) =>
             new TrackPiece { type = PieceType.Jump, length = length, jumpHeight = height, label = label };
+
+        /// <summary>Entrada a boxes (recta de <paramref name="length"/> m): ver <see cref="PieceType.PitEntry"/>.</summary>
+        public static TrackPiece PitEntry(float length, string label = null) =>
+            new TrackPiece { type = PieceType.PitEntry, length = length, label = label };
+
+        /// <summary>Recta con carril de boxes paralelo.</summary>
+        public static TrackPiece PitLane(float length, string label = null) =>
+            new TrackPiece { type = PieceType.PitLane, length = length, label = label };
+
+        /// <summary>Salida de boxes (recta de <paramref name="length"/> m).</summary>
+        public static TrackPiece PitExit(float length, string label = null) =>
+            new TrackPiece { type = PieceType.PitExit, length = length, label = label };
+
+        /// <summary>Pieza del complejo de boxes (entrada, carril o salida): todas son rectas con el carril de boxes al lado.</summary>
+        public bool IsPit => type == PieceType.PitEntry || type == PieceType.PitLane || type == PieceType.PitExit;
 
         /// <summary>Copia con turbo (ver <see cref="boost"/>).</summary>
         public TrackPiece Boost() { var p = this; p.boost = true; return p; }

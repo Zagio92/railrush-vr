@@ -145,15 +145,8 @@ namespace RailRush.UI
         void Refresh()
         {
             order.Clear();
-            if (race != null) order.AddRange(race.Racers);
-            // Clasificación: más vueltas y, a igualdad, más distancia recorrida.
-            order.Sort((a, b) =>
-            {
-                int byLaps = b.LapsCompleted.CompareTo(a.LapsCompleted);
-                if (byLaps != 0) return byLaps;
-                float da = a.Car != null ? a.Car.TotalDistance : 0f, db = b.Car != null ? b.Car.TotalDistance : 0f;
-                return db.CompareTo(da);
-            });
+            // Clasificación de la carrera (la misma que la Race TV y las monedas).
+            if (race != null) order.AddRange(race.Standings);
 
             float bestOverall = float.MaxValue;
             foreach (var r in order) if (r.BestLapTime > 0f) bestOverall = Mathf.Min(bestOverall, r.BestLapTime);
@@ -163,6 +156,7 @@ namespace RailRush.UI
                 int lead = order.Count > 0 ? order[0].LapsCompleted + 1 : 0;
                 if (race.totalLaps > 0) lead = Mathf.Min(lead, race.totalLaps);
                 lapInfo.text = race.Phase == RacePhase.Finished ? T("FINAL")
+                    : race.Endurance ? (race.TimeUp ? T("ÚLTIMA VUELTA") : RaceTv.FormatClock(race.TimeLeft))
                     : race.totalLaps > 0 ? F("VUELTA {0}/{1}", lead, race.totalLaps) : F("VUELTA {0}", lead);
             }
             else
@@ -192,7 +186,7 @@ namespace RailRush.UI
                 {
                     var r = order[row];
                     Set(row, 0, (row + 1).ToString(), row == 0 ? LedGreen : LedRed);
-                    Set(row, 1, r.IsPlayer ? "25" : (7 + row * 4).ToString(), LedYellow);
+                    Set(row, 1, r.Number.ToString(), LedYellow);
                     Set(row, 2, r.IsPlayer ? T("TÚ") : r.Name.ToUpperInvariant(), Header);
                     Set(row, 3, r.Deslots.ToString(), r.Deslots > 0 ? LedRed : LedGreen);
                     Set(row, 4, r.LastLapTime > 0f ? RaceController.FormatTime(r.LastLapTime) : "--", LedGreen);

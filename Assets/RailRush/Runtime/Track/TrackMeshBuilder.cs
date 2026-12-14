@@ -112,7 +112,9 @@ namespace RailRush.Track
                 int t0 = Mathf.Clamp(Mathf.CeilToInt(span.end / path.Length * last), 0, last);
                 if (span.piece.slippery)
                     for (int k = f0; k <= t0; k++) isSlick[k] = true;
-                if (span.piece.type != PieceType.LaneChange && span.piece.type != PieceType.Crossing) continue;
+                // La entrada y la salida de boxes también llevan ranuras cruzadas pintadas encima.
+                if (span.piece.type != PieceType.LaneChange && span.piece.type != PieceType.Crossing
+                    && span.piece.type != PieceType.PitEntry && span.piece.type != PieceType.PitExit) continue;
                 bool second = false;
                 if (span.piece.type == PieceType.Crossing)
                 {
@@ -174,6 +176,8 @@ namespace RailRush.Track
                 }
                 runStart = k;
             }
+
+            if (path.HasPitLane) BuildPitRoad(b, path, lanes);
 
             // Líneas de borde: blancas, negras en los superdeslizantes y sin línea en los cruces
             // (cruzarían el asfalto del otro paso).
@@ -278,8 +282,11 @@ namespace RailRush.Track
                 }
                 foreach (float side in new[] { -1f, 1f })
                 {
-                    Vector3 top0 = s0.position + s0.right * side * path.HalfWidth(s0);
-                    Vector3 top1 = s1.position + s1.right * side * path.HalfWidth(s1);
+                    // Por el lado de los boxes, el tablero es más ancho en sus piezas (calle de boxes).
+                    float extra0 = side == path.PitSide && path.Pieces[s0.pieceIndex].piece.IsPit ? path.PitRoadWidth : 0f;
+                    float extra1 = side == path.PitSide && path.Pieces[s1.pieceIndex].piece.IsPit ? path.PitRoadWidth : 0f;
+                    Vector3 top0 = s0.position + s0.right * side * (path.HalfWidth(s0) + extra0);
+                    Vector3 top1 = s1.position + s1.right * side * (path.HalfWidth(s1) + extra1);
                     Vector3 bot0 = Bottom(s0, top0);
                     Vector3 bot1 = Bottom(s1, top1);
                     Vector3 n = s0.right * side;
@@ -559,6 +566,42 @@ namespace RailRush.Track
         }
 
         /// <summary>Banda paralela a una ranura cruzada (centro de la ranura + desplazamientos).</summary>
+        /// <summary>
+        /// Calle de boxes: tablero de un carril más por el lado de los boxes en sus piezas, con el carril de boxes (ranura y
+        /// pletinas), las ranuras de entrada (de cada carril al de boxes) y de salida (al carril exterior) y la línea de borde.
+        /// </summary>
+        static void BuildPitRoad(Builder b, TrackPath path, float[] lanes)
+        {
+            int last = path.Samples.Count - 1;
+            float side = path.PitSide, pit = path.PitLaneOffset, w = path.PitRoadWidth;
+            float back = path.Layout.LaneOffset(path.PitReturnLane);
+            (float, float) Range(float a, float c) => a < c ? (a, c) : (c, a);
+            foreach (var span in path.Pieces)
+            {
+                if (!span.piece.IsPit) continue;
+                int from = Mathf.Clamp(Mathf.FloorToInt(span.start / path.Length * last), 0, last);
+                int to = Mathf.Clamp(Mathf.CeilToInt(span.end / path.Length * last), 0, last);
+                if (to <= from) continue;
+                var sp = span;
+                b.Strip(Sub.Road, path, from, to, smp => Range(side * path.HalfWidth(smp), side * (path.HalfWidth(smp) + w)), 0f);
+                b.Strip(Sub.Line, path, from, to, smp => Range(side * (path.HalfWidth(smp) + w - LineInset - LineHalfWidth),
+                                                                side * (path.HalfWidth(smp) + w - LineInset + LineHalfWidth)), Lift);
+                var grooves = new List<System.Func<TrackPath.Sample, (float, float)>>();
+                if (span.piece.type == PieceType.PitLane)
+                    grooves.Add(smp => (pit - GrooveHalfWidth, pit + GrooveHalfWidth));
+                else if (span.piece.type == PieceType.PitEntry)
+                    foreach (float o in lanes) { float from0 = o; grooves.Add(smp => CrossOffsets(smp, sp, from0, pit)); }
+                else
+                    grooves.Add(smp => CrossOffsets(smp, sp, pit, back));
+                foreach (var g in grooves)
+                {
+                    b.Strip(Sub.Groove, path, from, to, g, Lift * 1.5f);
+                    b.Strip(Sub.Rail, path, from, to, smp => Shift(g(smp), -GrooveHalfWidth - RailWidth, -GrooveHalfWidth), Lift * 1.2f);
+                    b.Strip(Sub.Rail, path, from, to, smp => Shift(g(smp), GrooveHalfWidth, GrooveHalfWidth + RailWidth), Lift * 1.2f);
+                }
+            }
+        }
+
         static (float, float) Shift((float l, float r) groove, float a, float bOff)
         {
             float c = (groove.l + groove.r) * 0.5f;
